@@ -884,14 +884,19 @@ what ships: `extension/src/components/Composer.tsx` on `lexical`,
   chip left selected by undo, which that engine's End did not collapse, so
   the next key replaced the chip. The composer now owns Home and End, and
   treats a caret at a chip's edge as beside it; the key, caret, undo, paste
-  and preview cases of `compose.spec.ts` pass in that engine (its axe scan
-  crashes the page on the farm).
+  and preview cases of `compose.spec.ts` pass in that engine. Its axe scan
+  crashed the page because of an engine defect. After Playwright's world
+  reads `ariaLabelledByElements`, a read from the page crashes it. Since the
+  repair after the gate, the scan reads the attributes there, and all eight
+  tests pass.
 - *WebKit* (project `compose-webkit`): Playwright's WebKit build could not
   set up a page against the farm site (the fixture timed out before the
   editor loaded), so the key script did not run there. Run again in review
   round 2 (2026-11-23): the same timeout setting up the page, before any
-  step. It cannot run on the farm; the key script in a WebKit browser joins
-  the owner's merge check below.
+  step. It cannot run on the farm: the engine's network process never
+  finishes starting there (it waits forever on a look-up of the system's
+  analytics service), so no page opens, even a blank one. The key script in a
+  WebKit browser joins the owner's merge check below.
 - *Platform insertions* (review round 2, Chromium, through the protocol's
   text input, the path input methods use): a smart quote right after a
   chip and a text replacement of a selected word keep every chip whole; a
@@ -902,8 +907,8 @@ what ships: `extension/src/components/Composer.tsx` on `lexical`,
   brace over it.
 - *468 px*: eight chips wrap whole in the dialog, none split, nothing
   sideways.
-- Phase 3 was built on these results; the WebKit run and Firefox's axe
-  step are the open part of the gate (task 1.5). The PR body records that
+- Phase 3 was built on these results. The WebKit run is the open part of
+  the gate (task 1.5). The PR body records that
   WebKit coverage of the composer's keys, caret and selection is part of the
   owner's merge check, beside the screen reader steps (fix round 3).
 - *Screen readers*: none runs on the farm. Whether a chip can be told from a
@@ -919,7 +924,7 @@ step over a chip with one Arrow press and hear its whole name; type a word
 equal to a chip's label and confirm the two can be told apart; remove a chip
 with Backspace and hear "‹Source› removed from Title."; and type with a real
 Japanese input method beside a chip without losing a key. A failure is a
-blocking follow-up before merge, recorded here. Also run `compose.spec.ts` in the `compose-webkit` project, and Firefox's axe step, where those engines run (not on the farm).
+blocking follow-up before merge, recorded here. Also run `compose.spec.ts` in the `compose-webkit` project where WebKit runs (not on the farm), and copy and paste by hand in Firefox.
 
 ### D11. Checks
 

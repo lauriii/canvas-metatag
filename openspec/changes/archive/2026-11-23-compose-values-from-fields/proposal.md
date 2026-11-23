@@ -337,20 +337,25 @@ are each releasable:
 
 ## Follow-ups (from the gate, 23 Nov 2026)
 
-- The composer in WebKit (`compose-webkit`) never ran: Playwright's WebKit
-  cannot open a browser context on the farm's host (a bare launch and
-  `newContext()` outside the test runner hang the same way), so it is not a
-  defect of the composer that a fix here could reach. It joins the owner's
-  merge check beside the screen reader steps (design D10): run the
-  `compose-webkit` project where WebKit runs, before merge.
-- Firefox's axe step (`compose-firefox`, `compose.spec.ts` test 3) crashes
-  that engine's page inside axe on the farm (`Target crashed`), and stops the
-  serial file. Run without it, the other seven tests pass in Firefox. A
-  clipboard event made by a script carries no data in that engine, so its
-  scripted copy and paste steps are annotated as not run there, as test 3
-  already did (the gate guarded the paste on a box in test 5 the same way).
-  Run the project where the engine is stable, before merge, with the WebKit
-  run, and copy and paste by hand in Firefox.
+- The composer in WebKit (`compose-webkit`) never ran. Playwright's WebKit
+  build cannot create any page on the farm's host, even a blank one in a bare
+  script. The repair after the gate traced it: the engine's network process
+  hangs while it starts, before any page exists. Its loader thread waits
+  forever on a look-up of the system's analytics service, a look-up an
+  ordinary process gets at once. No fix in this module can reach that. It
+  joins the owner's merge check beside the screen reader steps (design D10):
+  run the `compose-webkit` project where WebKit runs, before merge.
+- Firefox's axe step (`compose-firefox`, `compose.spec.ts` test 3) crashed
+  that engine's page (`Target crashed`). The repair after the gate found the
+  cause, an engine defect: once Playwright's own world reads an element's
+  `ariaLabelledByElements` (every query by role and name does), a read from
+  the page crashes it. A blank page with one labelled `div` crashes the same
+  way, so the composer is not the cause. The scan now hides those properties
+  from the page in Firefox, so axe reads the `aria-*` attributes. The
+  extension only sets attributes, so the scan sees the same names. All eight
+  Firefox tests pass. A clipboard event made by a script carries no data in
+  that engine, so its scripted copy and paste steps are annotated as not run
+  there. Copy and paste by hand in Firefox before merge.
 
 ## Out of scope and non-goals
 

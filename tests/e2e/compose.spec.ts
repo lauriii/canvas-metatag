@@ -50,6 +50,25 @@ const syntheticClipboard = (frame: FrameLocator) =>
     return new ClipboardEvent('paste', { clipboardData: data }).clipboardData?.getData('text/plain') === 'x';
   });
 
+/**
+ * Lets the accessibility scan run in Firefox. Its ARIA element reflection
+ * (`ariaLabelledByElements` and the like) crashes the page when the page reads
+ * a property that Playwright's own world read first, which every query by
+ * role and name does. The scan then reads the `aria-*` attributes instead,
+ * as it does in an engine without the properties. The extension sets only
+ * the attributes, so the scan finds the same names and references.
+ */
+const hideAriaElementReflection = (page: Page) =>
+  Promise.all(
+    page.frames().map((one) =>
+      one.evaluate(() => {
+        for (const name of Object.getOwnPropertyNames(Element.prototype).filter((property) => /^aria\w*Elements?$/.test(property))) {
+          Object.defineProperty(Element.prototype, name, { configurable: true, get: () => null });
+        }
+      }),
+    ),
+  );
+
 /** Starts a log of what the dialog's polite live regions say. */
 async function listen(frame: FrameLocator) {
   await frame.locator('body').evaluate((body) => {
@@ -377,6 +396,9 @@ test('paste, input methods, assistive technology and small frames', async ({ dru
     await frame.locator('body').evaluate((body) =>
       Promise.all(body.ownerDocument.getAnimations().filter((one) => one.effect?.getComputedTiming().endTime !== Infinity).map((one) => one.finished.catch(() => undefined))),
     );
+    if (browserName === 'firefox') {
+      await hideAriaElementReflection(page);
+    }
     return (await new AxeBuilder({ page }).include(SEO_IFRAME).analyze()).violations.filter((one) => one.impact === 'serious' || one.impact === 'critical');
   };
   expect(await scan()).toEqual([]);
