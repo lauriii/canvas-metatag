@@ -85,6 +85,15 @@ async function listen(frame: FrameLocator) {
 }
 const said = (frame: FrameLocator) => frame.locator('body').evaluate(() => (window as unknown as { said: string[] }).said);
 
+/**
+ * Tab, or Shift+Tab with `back`, as a keyboard user presses it. WebKit's
+ * desktop default moves Tab only between text fields, past buttons and
+ * links; Alt+Tab is its key for every control, as Tab is once the user has
+ * turned on Tab to every item.
+ */
+const tab = (page: Page, back = false) =>
+  page.keyboard.press(`${back ? 'Shift+' : ''}${page.context().browser()?.browserType().name() === 'webkit' ? 'Alt+' : ''}Tab`);
+
 /** The text of each range a composer has marked with a CSS highlight. */
 const highlighted = (frame: FrameLocator, name: string) =>
   frame.locator('body').evaluate((_, key) => {
@@ -724,7 +733,7 @@ test('a brace by layout, a box stepped out of, Tab order, announcements and a pa
   await settled(frame);
   await title.focus();
   // Nothing added: Tab shows the box again and goes on to the ending.
-  await page.keyboard.press('Tab');
+  await tab(page);
   await expect(titleBox).toBeVisible();
   await expect(ending).toBeFocused();
   await expect.poll(async () => (await seoState(page, templateQuery)).target?.values?.title, { timeout: 30_000 }).toBeUndefined();
@@ -734,7 +743,7 @@ test('a brace by layout, a box stepped out of, Tab order, announcements and a pa
   await page.keyboard.press('ArrowRight');
   await expect(title).toBeFocused();
   expect((await caret(title)).before).toBe('Title');
-  await page.keyboard.press('Shift+Tab');
+  await tab(page, true);
   await expect(titleBox).toBeVisible();
   await expect(button(frame, 'Change the link for Title')).toBeFocused();
 
@@ -756,14 +765,14 @@ test('a brace by layout, a box stepped out of, Tab order, announcements and a pa
 
   // Tabbing through a composed title: its button, the composer, the ending.
   await button(frame, 'Add a field to Title').focus();
-  await page.keyboard.press('Tab');
+  await tab(page);
   await expect(composed).toBeFocused();
   // Tabbed in, the caret is at the end: `{` adds after the last part.
   await page.keyboard.type('{');
   await expect(add.locator('.seo-menu-where')).toHaveText(/^After “…?.*Helsinki · .+”$/);
   await page.keyboard.press('Escape');
   await expect(composed).toBeFocused();
-  await page.keyboard.press('Tab');
+  await tab(page);
   await expect(ending).toBeFocused();
 
   // A field selected whole shows a ring; its tooltip says what the event
@@ -812,7 +821,7 @@ test('a brace by layout, a box stepped out of, Tab order, announcements and a pa
   await expect(chips(composer(frame, 'Description'))).toHaveText(['Status']);
   expect((await caret(composer(frame, 'Description'))).before).toBe('Status');
   // Nothing added: the box again.
-  await page.keyboard.press('Shift+Tab');
+  await tab(page, true);
   await expect(description).toBeVisible();
   await description.focus();
   // Arrow right: the field as a chip, the caret after it.
@@ -825,7 +834,7 @@ test('a brace by layout, a box stepped out of, Tab order, announcements and a pa
   await page.keyboard.type(' x');
   await page.keyboard.press('Backspace');
   await page.keyboard.press('Backspace');
-  await page.keyboard.press('Tab');
+  await tab(page);
   await expect(description).toBeVisible();
   await expect(description).not.toBeFocused();
   expect(await frame.locator('body').evaluate(() => document.activeElement !== document.body && !document.activeElement?.closest('.seo-field[data-path="description"]'))).toBe(true);
@@ -843,7 +852,7 @@ test('a brace by layout, a box stepped out of, Tab order, announcements and a pa
   await descriptionComposer.focus();
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.press('Backspace');
-  await page.keyboard.press('Tab');
+  await tab(page);
   await expect(description).toBeVisible();
 
   // An emptied composer shows what the event gets instead, and the brace.
@@ -893,7 +902,15 @@ test('another event, a conflict, and a type with nothing to preview', async ({ d
   await expect(result).toHaveCount(0);
   // Another event, with the dialog open: its venue is unpublished, so Venue
   // › City is hidden for it. Every composed result follows.
+  const layoutLoaded = page.waitForResponse((response) => response.url().endsWith(`/layout-content-template/node.event.full/${eventHidden.id}`));
   await previewNode(page, 'event', eventHidden);
+  // The editor's load of its layout sets off the dialog's read-back of the
+  // state, 300 ms on. The other session below writes after that read-back:
+  // before it, the read-back would bring that write in and leave nothing to
+  // refuse.
+  const loaded = await layoutLoaded;
+  const loadedAt = loaded.request().timing().startTime + loaded.request().timing().responseStart;
+  const readBack = page.waitForResponse((response) => response.url().includes('/canvas-metatag/api/state?') && response.request().timing().startTime >= loadedAt);
   // At rest, beside the preview that shows the result: only what is left out.
   await expect(result).toHaveText('Venue › City left out for this event');
   await expect(frame.getByTestId(TEST_ID.search)).toContainText(`${eventHidden.title} · `);
@@ -916,6 +933,7 @@ test('another event, a conflict, and a type with nothing to preview', async ({ d
 
   // Another session writes the template's draft: the next write here is
   // refused, and the dialog turns read-only.
+  await readBack;
   await writeDraft(page, 'content_template/node.event.full', `layout-content-template/node.event.full/${eventHidden.id}`, { robots: { nofollow: true } });
   await page.keyboard.press('End');
   await page.keyboard.type('!');
@@ -1129,7 +1147,7 @@ test('a worked-out value in a composer: started from, added, replaced, and where
   await start.click();
   await expect(description).toBeFocused();
   await expect(chips(description)).toHaveText(['Description']);
-  await page.keyboard.press('Tab');
+  await tab(page);
   await expect(box(frame, 'Description')).toBeVisible();
   await expect(box(frame, 'Description')).toHaveAccessibleDescription(new RegExp(`^Follows the default: each event's description, ${from}\\.`));
 });
