@@ -716,7 +716,8 @@ final class SchemaGraph {
     ];
     $ref = static fn (string $name): array => ['@id' => $ids[$name]];
     $logo = $ctx['logo'] ?? NULL;
-    $page_image = $ctx['image'] ?? NULL;
+    // The page's own image: never the site's image, never a made one.
+    $page_image = ($ctx['image']['source'] ?? '') === 'site' ? NULL : $ctx['image'] ?? NULL;
     $trail = $ctx['breadcrumb'] ?? [];
     $report = [
       'withheld' => NULL,
