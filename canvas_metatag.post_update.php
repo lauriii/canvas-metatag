@@ -408,7 +408,9 @@ function canvas_metatag_post_update_reserve_breadcrumb(): string {
   $listed = [];
   $change = _canvas_metatag_post_update_jsonld($listed, TRUE);
   $count = _canvas_metatag_post_update_templates($change);
-  $count += _canvas_metatag_post_update_pages('#breadcrumb', $change);
+  // Every page with hand-added JSON-LD: the id may be written with escapes
+  // ("#\u0062readcrumb"), and the decoded text decides.
+  $count += _canvas_metatag_post_update_pages('"custom"', $change);
   $message = (string) \Drupal::translation()->formatPlural($count, 'Hand-added JSON-LD changed in one place.', 'Hand-added JSON-LD changed in @count places.');
   return implode("\n", [$message, ...array_values(array_unique($listed))]);
 }

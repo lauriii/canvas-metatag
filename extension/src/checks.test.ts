@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-import { type ChecksInput, QUIET, checks, countIssues, identityGaps, notYetText, rankImages, verdictText } from './checks';
+import { type ChecksInput, QUIET, checks, countIssues, identityGaps, isOwnNode, notYetText, rankImages, verdictText } from './checks';
 import { EMPTY_SCHEMA, REGISTRY, RULES } from './data.test-helper';
 import { cascade, imageSize, merge, source, texts as textsOf } from './model';
 import type {
@@ -2414,5 +2414,20 @@ describe('sharing rows for site administrators', () => {
       input({ input: { can: { target: true, site: false }, share: { ...SHARE, missing: 'fonts', svg: true, host: 'http://cms:8080' }, site: { ...SITE, identity: { ...SITE.identity, default_image: 'uuid', share_fallback: 'image' as const } } } }),
     );
     expect(editor.filter((issue) => issue.id.startsWith('share-'))).toEqual([]);
+  });
+});
+
+describe('isOwnNode', () => {
+  const nodes = [
+    { id: 'https://example.com/about#breadcrumb', type: 'BreadcrumbList', origin: 'page' as const, at: 2 },
+    { id: 'https://other.example/#breadcrumb', type: 'BreadcrumbList', origin: 'hand' as const, item: 0, at: 3 },
+  ];
+  it('knows the module\'s own trail by its full id', () => {
+    expect(isOwnNode(nodes, 'https://example.com/about#breadcrumb')).toBe(true);
+  });
+  it('does not take a hand-added item with the same fragment for the module\'s', () => {
+    expect(isOwnNode(nodes, 'https://other.example/#breadcrumb')).toBe(false);
+    expect(isOwnNode(nodes, 'https://example.com/elsewhere#breadcrumb')).toBe(false);
+    expect(isOwnNode(nodes, null)).toBe(false);
   });
 });

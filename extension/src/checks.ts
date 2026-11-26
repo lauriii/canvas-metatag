@@ -21,6 +21,7 @@ import { dateWords, itemName } from './readback';
 import { emptyWords, linkedField, shapeNeed } from './custom/sheet';
 import type {
   FeatureFact,
+  GraphNode,
   Issue,
   Jump,
   Measurer,
@@ -2069,3 +2070,10 @@ export function verdictText(server: StatePayload, verdict: Verdict, emptyFor?: (
 /** A feature line in words: "Merchant listing doesn't fit: a recurring price". */
 export const lineName = (label: string, words: string) =>
   words.startsWith("Doesn't fit") ? `${label} doesn't fit${words.slice(11)}` : `${label}: ${words}`;
+
+/**
+ * Whether a verdict's node is one of the module's own, by its full id: a
+ * hand-added item may end in the same fragment ("…/other#breadcrumb").
+ */
+export const isOwnNode = (nodes: GraphNode[] | undefined, id: string | null | undefined) =>
+  !!id && !!nodes?.some((node) => node.id === id && node.origin !== 'hand');
