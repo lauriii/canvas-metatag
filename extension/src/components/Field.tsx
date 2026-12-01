@@ -512,7 +512,8 @@ export function Field(
         tone={issue.severity === 'fix' ? 'fix' : 'improve'}
         count={count}
       >
-        {issue.message}
+        {/* Under its field, a fix named as the issue says what it is about. */}
+        {issue.fix?.label === issue.message && issue.detail ? issue.detail : issue.message}
         <IssueFix
           issue={issue}
           label={props.label.toLowerCase()}

@@ -32,11 +32,13 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\user\Entity\Role;
 use GuzzleHttp\Client;
 use GuzzleHttp\HandlerStack;
+use Drupal\Tests\canvas_metatag\Traits\PolicyNamesTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 // cspell:ignore Tarifs tarifs ville amet Canvasville Preise Accueil Résumé
+// cspell:ignore Nouvelles nouvelles
 // cspell:ignore kauppa lämpö valo Valo
 // cspell:ignore مرحبا عنوان शीर्षक
 /**
@@ -47,6 +49,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[Group('canvas_metatag')]
 final class ResolverTest extends CanvasKernelTestBase {
 
+  use PolicyNamesTrait;
   use ContentTranslationTestTrait;
   use GenerateComponentConfigTrait;
   use SeoFixtureTrait;
@@ -1995,6 +1998,206 @@ final class ResolverTest extends CanvasKernelTestBase {
     $media = $this->createImage('Phone photo', ['target_id' => $file->id(), 'width' => 840, 'height' => 630]);
     $graph = self::graph($this->resolver()->resolve($this->createPage(['image' => $media->id()]))['head']);
     self::assertSame([630, 840], [$graph['primaryimage']['width'], $graph['primaryimage']['height']]);
+  }
+
+  /**
+   * The new robots directives and AI use, merged one by one.
+   *
+   * Head-output "Robots directives are built from fixed names" and "AI use
+   * is one tag per directive".
+   */
+  public function testRobotsExtras(): void {
+    $this->config('system.date')->set('timezone.default', 'UTC')->save();
+    $robots = static fn (array $head): ?string => self::meta($head)['robots'] ?? NULL;
+    $ai = static fn (array $head): array => array_column(array_filter($head['meta'], static fn (array $row): bool => ($row['name'] ?? '') === self::aiUseCrawler()), 'content');
+    $page = fn (array $values): array => $this->resolver()->resolve($this->createPage([
+      'path' => ['alias' => '/p' . random_int(0, PHP_INT_MAX)],
+      'canvas_metatag' => json_encode($values),
+    ]))['head'];
+    $site = fn (array $robots) => $this->config('canvas_metatag.site')->set('values.robots', $robots)->save();
+
+    // Video, image search and a stop date, after the existing directives.
+    $site(['max_image_preview' => 'large', 'max_video_preview' => 0]);
+    self::assertSame('max-image-preview:large, max-video-preview:0, noimageindex, unavailable_after:2027-03-12T23:59:59+00:00', $robots($page([
+      'robots' => ['noimageindex' => TRUE],
+      'expires' => ['text' => '2027-03-12'],
+    ])));
+    // -1 and false turn a site default off.
+    self::assertSame('max-image-preview:large', $robots($page([
+      'robots' => ['max_video_preview' => -1, 'noimageindex' => FALSE],
+    ])));
+    self::assertSame('max-image-preview:large, max-video-preview:30', $robots($page(['robots' => ['max_video_preview' => 30]])));
+
+    // Both AI use directives: their own tags, answers first, never in robots.
+    $site(['max_image_preview' => 'large', 'ai_training' => 'deny']);
+    $head = $page(['robots' => ['ai_answers' => 'own']]);
+    self::assertSame(['ai-grounding:disallowextended', 'ai-training:disallow'], $ai($head));
+    self::assertSame(['description', 'robots', self::aiUseCrawler(), self::aiUseCrawler(), 'og:type'], array_slice(array_map(static fn (array $row): string => $row['name'] ?? $row['property'], $head['meta']), 0, 5));
+    self::assertSame('max-image-preview:large', $robots($head));
+    // Allowed over a site default emits nothing.
+    self::assertSame([], $ai($page(['robots' => ['ai_training' => 'allow']])));
+    self::assertSame(['ai-grounding:disallow', 'ai-training:disallow'], $ai($page(['robots' => ['ai_answers' => 'deny']])));
+    // Stored without the dialog: an unknown value is left out.
+    self::assertSame(['ai-training:disallow'], $ai($page(['robots' => ['ai_answers' => 'maybe']])));
+  }
+
+  /**
+   * The stop date, typed or linked, and the article expiration time.
+   *
+   * Its end of day and offset.
+   *
+   * Head-output "The stop date is emitted with its offset" and "The page
+   * type sets og:type and the article times"; page-seo "A page may set a
+   * stop date"; template-seo "A type may set other tags and a stop date".
+   */
+  public function testStopDate(): void {
+    $resolver = $this->resolver();
+    $meta = static fn (array $head): array => self::meta($head);
+    // Helsinki: a date is the end of that day, with the offset of that day.
+    $page = $this->createPage(['canvas_metatag' => json_encode(['expires' => ['text' => '2027-03-12']])]);
+    self::assertStringEndsWith('unavailable_after:2027-03-12T23:59:59+02:00', $meta($resolver->resolve($page)['head'])['robots']);
+    $summer = $this->createPage([
+      'path' => ['alias' => '/summer'],
+      'canvas_metatag' => json_encode(['expires' => ['text' => '2027-06-01T09:30']]),
+    ]);
+    self::assertStringEndsWith('unavailable_after:2027-06-01T09:30:00+03:00', $meta($resolver->resolve($summer)['head'])['robots']);
+    // A web page has no article times.
+    self::assertArrayNotHasKey('article:expiration_time', $meta($resolver->resolve($page)['head']));
+
+    // UTC; an article carries the expiration time too.
+    $this->config('system.date')->set('timezone.default', 'UTC')->save();
+    $article = $this->createPage([
+      'path' => ['alias' => '/news'],
+      'canvas_metatag' => json_encode(['expires' => ['text' => '2027-03-12'], 'schema' => ['type' => 'Article']]),
+    ]);
+    $head = $meta($resolver->resolve($article)['head']);
+    self::assertSame('2027-03-12T23:59:59+00:00', $head['article:expiration_time']);
+    self::assertStringEndsWith('unavailable_after:2027-03-12T23:59:59+00:00', $head['robots']);
+    $order = array_keys($head);
+    self::assertSame(['article:published_time', 'article:modified_time', 'article:expiration_time', 'twitter:card'], array_slice($order, array_search('article:published_time', $order, TRUE), 4));
+
+    // A translation never inherits the stop date.
+    $article->addTranslation('fr', ['title' => 'Nouvelles', 'status' => TRUE, 'path' => ['alias' => '/nouvelles']])->save();
+    $french = $resolver->resolve(Page::load($article->id())->getTranslation('fr'))['head'];
+    self::assertStringNotContainsString('unavailable_after', $meta($french)['robots'] ?? '');
+    self::assertArrayNotHasKey('article:expiration_time', $meta($french));
+
+    // Linked at a type: each node's own date; none for a node without one.
+    $this->createArticleFields();
+    $this->createTemplate(TRUE, ['expires' => $this->linkTo('When', 'date')]);
+    $event = Node::create(['type' => 'article', 'title' => 'Gala', 'field_when' => '2027-05-01T18:00:00', 'status' => 1]);
+    $event->save();
+    $none = Node::create(['type' => 'article', 'title' => 'No date', 'status' => 1]);
+    $none->save();
+    self::assertStringEndsWith('unavailable_after:2027-05-01T18:00:00+00:00', $meta($resolver->resolve($event)['head'])['robots']);
+    self::assertStringNotContainsString('unavailable_after', $meta($resolver->resolve($none)['head'])['robots'] ?? '');
+  }
+
+  /**
+   * Other tags: layers, paths, linked and composed rows, stored rows.
+   *
+   * Other-tags "A content type's rows can follow a field", "Links have four
+   * relations", "Stored rows are cleaned again on output" and "The nearest
+   * scope wins per key".
+   */
+  public function testOtherTags(): void {
+    $resolver = $this->resolver();
+    $meta = static fn (string $key, string $content): array => [
+      'element' => 'meta',
+      'attr' => 'name',
+      'key' => $key,
+      'value' => ['text' => $content],
+    ];
+    $this->config('canvas_metatag.site')->set('values.tags', [
+      $meta('dcterms.rights', '© Example Co'),
+      ['element' => 'link', 'attr' => 'rel', 'key' => 'me', 'value' => ['text' => 'https://a.example.com/@example']],
+      ['element' => 'link', 'attr' => 'rel', 'key' => 'me', 'value' => ['text' => 'https://b.example.com/@example']],
+    ])->save();
+    // Rows stored without the dialog: a refused key and a script address
+    // are left out, the page is served.
+    $tags = [
+      $meta('rating', 'general'),
+      $meta('referrer', 'unsafe-url'),
+      $meta('al:web:url', 'javascript:alert(1)'),
+      ['element' => 'link', 'attr' => 'rel', 'key' => 'me', 'value' => ['text' => 'https://c.example.com/@page']],
+    ];
+    $page = $this->createPage(['canvas_metatag' => json_encode(['tags' => $tags])]);
+    $resolved = $resolver->resolve($page);
+    $added = array_slice($resolved['head']['meta'], -2);
+    self::assertSame([
+      ['name' => 'dcterms.rights', 'content' => '© Example Co'],
+      ['name' => 'rating', 'content' => 'general'],
+    ], $added);
+    // The page's one `me` link replaces the site's two.
+    self::assertSame([['rel' => 'me', 'href' => 'https://c.example.com/@page']], array_values(array_filter($resolved['head']['link'], static fn (array $row): bool => $row['rel'] === 'me')));
+    self::assertSame(['site', 'target', 'target'], array_column($resolved['sources'], 'source'));
+
+    // At type scope: a row linked to a field, a composed row, a feed path.
+    $this->createArticleFields();
+    $field = static fn (string $name): array => [
+      'source' => ['expression' => "ℹ︎␜entity:node:article␝{$name}␞␟value", 'sourceType' => 'entity-field'],
+    ];
+    $writer = Node::create(['type' => 'person', 'title' => 'Ada', 'status' => 1]);
+    $writer->save();
+    $tags = [
+      ['element' => 'meta', 'attr' => 'name', 'key' => 'fediverse:creator', 'value' => $this->linkTo('Byline')],
+      [
+        'element' => 'meta',
+        'attr' => 'name',
+        'key' => 'citation_title',
+        'value' => ['parts' => [['fact' => 'title'], ['text' => ' – '], $this->linkTo('Writer › Title')]],
+      ],
+      // Fields and typed text only: nothing when every field gives nothing.
+      [
+        'element' => 'meta',
+        'attr' => 'name',
+        'key' => 'citation_author',
+        'value' => ['parts' => [$this->linkTo('Byline'), ['text' => ' · '], $this->linkTo('Writer › Title')]],
+      ],
+      [
+        'element' => 'link',
+        'attr' => 'rel',
+        'key' => 'alternate',
+        'type' => 'application/rss+xml',
+        'value' => ['text' => '/journal/feed.xml'],
+      ],
+      ['element' => 'meta', 'attr' => 'name', 'key' => 'dcterms.rights', 'off' => TRUE],
+      // A field visitors may not view, and a field that is gone: nothing.
+      ['element' => 'meta', 'attr' => 'name', 'key' => 'citation_publisher', 'value' => $field('field_no_view_access')],
+      ['element' => 'meta', 'attr' => 'name', 'key' => 'citation_date', 'value' => $field('field_gone')],
+    ];
+    $this->createTemplate(TRUE, ['tags' => $tags]);
+    $node = Node::create([
+      'type' => 'article',
+      'title' => 'Hello world',
+      'field_byline' => '@ada@social.example.com',
+      'field_writer' => $writer->id(),
+      'field_no_view_access' => 'Secret notes',
+      'status' => 1,
+    ]);
+    $node->save();
+    $head = $resolver->resolve($node)['head'];
+    $tags = self::meta($head);
+    self::assertSame('@ada@social.example.com', $tags['fediverse:creator']);
+    self::assertSame('Hello world – Ada', $tags['citation_title']);
+    self::assertSame('@ada@social.example.com · Ada', $tags['citation_author']);
+    self::assertArrayNotHasKey('dcterms.rights', $tags);
+    self::assertArrayNotHasKey('citation_publisher', $tags);
+    self::assertArrayNotHasKey('citation_date', $tags);
+    self::assertStringNotContainsString('Secret notes', (string) json_encode($head));
+    self::assertContains([
+      'rel' => 'alternate',
+      'type' => 'application/rss+xml',
+      'href' => 'http://localhost/journal/feed.xml',
+    ], $head['link']);
+    // Without the fields: the linked row goes, the composed one keeps what
+    // is left.
+    $bare = Node::create(['type' => 'article', 'title' => 'Hello world', 'status' => 1]);
+    $bare->save();
+    $tags = self::meta($resolver->resolve($bare)['head']);
+    self::assertArrayNotHasKey('fediverse:creator', $tags);
+    self::assertSame('Hello world', $tags['citation_title']);
+    self::assertArrayNotHasKey('citation_author', $tags);
   }
 
 }

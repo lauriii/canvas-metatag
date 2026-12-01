@@ -53,6 +53,10 @@ export interface SeoValues {
     image?: Value;
   };
   robots?: Robots;
+  /** Stop showing after: a date, or a date and time (page and template). */
+  expires?: Value;
+  /** Other tags: meta and link rows (other-tags). */
+  tags?: TagRow[];
   schema?: {
     type?: string;
     props?: Record<string, Value>;
@@ -73,6 +77,39 @@ export interface Robots {
   /** -1 = no limit; 0 to 1000 characters. */
   max_snippet?: number;
   max_image_preview?: 'none' | 'standard' | 'large';
+  /** -1 = no limit; 0 = a still image; up to 3600 seconds. */
+  max_video_preview?: number;
+  noimageindex?: boolean;
+  /** AI use, read by one search engine from AI_USE_FROM. */
+  ai_answers?: 'allow' | 'own' | 'deny';
+  ai_training?: 'allow' | 'deny';
+}
+
+/**
+ * An other tag: a meta row (by name or property) or a link row, with its
+ * value, or a key turned off that a page or type inherits.
+ */
+export type TagRow =
+  | { element: 'meta'; attr: 'name' | 'property'; key: string; value?: Value; off?: true }
+  | { element: 'link'; attr: 'rel'; key: string; type?: string; value?: Value; off?: true };
+
+/** The rules of other tags (data/head-tag-policy.json), as the server applies them. */
+export interface TagPolicy {
+  controls: Record<string, { where: string; tab: Tab; field: string; scope?: 'site' }>;
+  owned: Record<string, string>;
+  owned_prefixes: Record<string, string>;
+  names: Record<string, string>;
+  verification: string[];
+  verification_more?: string[];
+  /** Name endings of other ownership proofs: site only, like the listed names. */
+  verification_suffixes?: string[];
+  crawlers: string[];
+  ai_use_crawler: string;
+  denied: Record<string, string>;
+  reasons: Record<string, string>;
+  relations: string[];
+  feeds: Record<string, string>;
+  messages: Record<string, string>;
 }
 
 export interface Identity {
@@ -87,6 +124,8 @@ export interface Identity {
   /** What pages without an image share. */
   share_fallback: 'card' | 'image' | 'none';
   same_as: string[];
+  /** Verification codes: a service's tag name and its code. */
+  verification?: { name: string; code: string }[];
 }
 
 export interface SiteSettings {
@@ -468,6 +507,16 @@ export interface SkippedPart {
 
 export interface Resolved {
   head: Head;
+  /**
+   * Where each added row of the head comes from, by list and position:
+   * the site, the target, a verification code, AI use, the Metatag module
+   * or `module:<name>` (a module's hook). Fixed rows have none.
+   */
+  sources?: { list: 'meta' | 'link'; index: number; source: string }[];
+  /** The name of each module whose hook added rows, by machine name. */
+  modules?: Record<string, string> | [];
+  /** The Metatag module's tags the entity would get, before the site's and the target's. */
+  metatag?: TagRow[];
   image: ImageInfo | null;
   /**
    * The image links show, as the module sends it: a card made from the
@@ -590,6 +639,10 @@ export interface StatePayload {
   site: SiteSettings;
   /** How this site makes share images (ApiController::sharing()). */
   share?: ShareInfo;
+  /** The rules of other tags. */
+  tag_policy?: TagPolicy;
+  /** Administrators: the image of the Metatag module's global defaults, and its media item. */
+  metatag_image?: { url: string; media: string | null } | null;
   registry: Registry;
   /** The code lists of enums that have one: "country" => ISO 3166-1 codes. */
   codes?: Record<string, string[]>;
@@ -838,8 +891,10 @@ export interface Issue {
     | { label: string; link: true }
     /** Opens the image chooser for the image at this path. */
     | { label: string; image: string }
-    /** Changes a Site setting, to save there. */
-    | { label: string; site: { path: string; value: unknown } };
+    /** Opens the Output sheet. */
+    | { label: string; output: true }
+    /** Changes a Site setting (and another with it), to save there. */
+    | { label: string; site: { path: string; value: unknown; also?: { path: string; value: unknown } } };
   /** The page may show it after all: reads the preview again. */
   recheck?: string;
 }

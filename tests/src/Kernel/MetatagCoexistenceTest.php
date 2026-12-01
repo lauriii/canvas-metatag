@@ -6,6 +6,7 @@ namespace Drupal\Tests\canvas_metatag\Kernel;
 
 use Drupal\canvas\Entity\Page;
 use Drupal\canvas_metatag\Hook\CanvasMetatagHooks;
+use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Extension\ModuleInstallerInterface;
 use Drupal\metatag\Entity\MetatagDefaults;
@@ -14,11 +15,14 @@ use Drupal\node\Entity\NodeType;
 use Drupal\Tests\canvas\Kernel\CanvasKernelTestBase;
 use Drupal\Tests\canvas\Kernel\Traits\RequestTrait;
 use Drupal\Tests\canvas\Traits\GenerateComponentConfigTrait;
+use Drupal\Tests\canvas_metatag\Traits\PolicyNamesTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Psr\Log\AbstractLogger;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Tests that the Metatag module is silent where the head is ours.
@@ -29,6 +33,7 @@ use Symfony\Component\HttpFoundation\Request;
 final class MetatagCoexistenceTest extends CanvasKernelTestBase {
 
   use GenerateComponentConfigTrait;
+  use PolicyNamesTrait;
   use RequestTrait;
   use SeoFixtureTrait;
   use UserCreationTrait;
@@ -43,8 +48,28 @@ final class MetatagCoexistenceTest extends CanvasKernelTestBase {
     'canvas_test_sdc',
     'node',
     'field',
+    'page_cache',
+    'dynamic_page_cache',
     'canvas_metatag',
   ];
+
+  /**
+   * What the canvas_metatag channel received.
+   *
+   * @var \Psr\Log\AbstractLogger&object{records: list<string>}
+   */
+  private AbstractLogger $log;
+
+  /**
+   * {@inheritdoc}
+   */
+  public function register(ContainerBuilder $container): void {
+    parent::register($container);
+    self::allowPageCaches($container);
+    if ($container->hasDefinition('metatag.manager')) {
+      $container->getDefinition('metatag.manager')->setClass(FailingMetatagManager::class);
+    }
+  }
 
   /**
    * {@inheritdoc}
@@ -54,6 +79,25 @@ final class MetatagCoexistenceTest extends CanvasKernelTestBase {
     if (!$this->container->get('extension.list.module')->exists('metatag')) {
       self::markTestSkipped('The metatag module is not in the codebase.');
     }
+    $this->container->get('logger.factory')->addLogger($this->log = new class() extends AbstractLogger {
+
+      /**
+       * Every record of the canvas_metatag channel.
+       *
+       * @var list<string>
+       */
+      public array $records = [];
+
+      /**
+       * {@inheritdoc}
+       */
+      public function log($level, string|\Stringable $message, array $context = []): void {
+        if (($context['channel'] ?? '') === 'canvas_metatag') {
+          $this->records[] = strtr((string) $message, array_filter($context, is_scalar(...)));
+        }
+      }
+
+    });
     $this->setUpSite();
     $this->generateComponentConfig();
     // Installed, not merely enabled: Canvas gives its pages a field of the
@@ -142,6 +186,231 @@ final class MetatagCoexistenceTest extends CanvasKernelTestBase {
     $names = array_keys($layout['entity_form_fields']);
     self::assertSame([], array_values(array_filter($names, static fn (string $name): bool => str_starts_with($name, 'metatags'))));
     self::assertContains('description[0][value]', $names);
+  }
+
+  /**
+   * Metatag's other tags pass through once, as the outermost layer.
+   *
+   * Head-output "Metatag's other tags are the outermost layer" and
+   * "Metatag's sharing tags are left out"; headless-head reads the same
+   * head (resolve()).
+   */
+  public function testPassThrough(): void {
+    $code = self::verificationName();
+    $this->setGlobalDefaults([
+      self::metatagPlugin($code) => 'from-metatag',
+      'theme_color' => '#0F8A7E',
+      'og_image' => 'https://metatag.example.com/og.png',
+      'og_image_url' => 'https://metatag.example.com/og-url.png',
+      'og_title' => 'Metatag share title',
+      'twitter_cards_image' => 'https://metatag.example.com/card.png',
+      'twitter_cards_title' => 'Metatag card title',
+      'image_src' => 'https://metatag.example.com/src.png',
+      'refresh' => '5',
+    ]);
+    $page = $this->createPage();
+    $off = ['tags' => [['element' => 'meta', 'attr' => 'name', 'key' => 'theme-color', 'off' => TRUE]]];
+    $other = $this->createPage([
+      'title' => 'Plans',
+      'path' => ['alias' => '/plans'],
+      'canvas_metatag' => json_encode($off),
+    ]);
+
+    $html = $this->html('/pricing');
+    $rows = self::headRows(new Response($html));
+    // Once each: Metatag's own output stays silent.
+    self::assertSame(1, substr_count($html, 'name="' . $code . '"'));
+    self::assertSame(1, substr_count($html, 'name="theme-color"'));
+    self::assertContains(['name' => $code, 'content' => 'from-metatag'], $rows['meta']);
+    self::assertContains(['name' => 'theme-color', 'content' => '#0F8A7E'], $rows['meta']);
+    // Its sharing tags and its header-like tags are not.
+    self::assertStringNotContainsString('metatag.example.com', $html);
+    self::assertStringNotContainsString('Metatag share title', $html);
+    self::assertStringNotContainsString('Metatag card title', $html);
+    self::assertStringNotContainsString('http-equiv="refresh"', $html);
+    self::assertStringNotContainsString('rel="image_src"', $html);
+    // The same rows in the head every consumer copies, after the module's.
+    $resolved = $this->resolver()->resolve(Page::load($page->id()));
+    $meta = $resolved['head']['meta'];
+    self::assertSame([$code, 'theme-color'], array_column(array_slice($meta, -2), 'name'));
+    self::assertSame([
+      ['list' => 'meta', 'index' => count($meta) - 2, 'source' => 'metatag'],
+      ['list' => 'meta', 'index' => count($meta) - 1, 'source' => 'metatag'],
+    ], $resolved['sources']);
+    self::assertSame([$code, 'theme-color'], array_column($resolved['metatag'], 'key'));
+    self::assertNotContains('image_src', array_column($resolved['head']['link'], 'rel'));
+
+    // Turned off on one page: that page only.
+    self::assertStringNotContainsString('name="theme-color"', $this->html('/plans'));
+    self::assertStringContainsString('name="' . $code . '"', $this->html('/plans'));
+    self::assertNotNull($other->id());
+  }
+
+  /**
+   * Many sharing defaults never push the tags that pass out of the head.
+   *
+   * Metatag lists its tags by group, sharing tags before verification and
+   * mobile tags: no cap may cut the list before the owned keys are left out.
+   */
+  public function testManyDefaults(): void {
+    $code = self::verificationName();
+    $this->setGlobalDefaults([]);
+    $tags = [];
+    foreach (array_keys($this->container->get('plugin.manager.metatag.tag')->getDefinitions()) as $id) {
+      if (preg_match('/^(og_image|og_title|og_description|twitter_cards_(title|description|image))/', $id)) {
+        $tags[$id] = 'https://metatag.example.com/' . $id;
+      }
+    }
+    self::assertGreaterThanOrEqual(12, count($tags));
+    // Each image key three times over: more than 20 owned rows first.
+    foreach (['og_image', 'og_image_url', 'og_image_secure_url'] as $id) {
+      $tags[$id] = implode(',', array_map(static fn (int $n): string => "https://metatag.example.com/$id-$n.png", range(1, 4)));
+    }
+    $this->setGlobalDefaults($tags + [self::metatagPlugin($code) => 'from-metatag', 'theme_color' => '#0F8A7E']);
+    $page = $this->createPage();
+
+    $rows = self::headRows(new Response($this->html('/pricing')))['meta'];
+    self::assertContains(['name' => $code, 'content' => 'from-metatag'], $rows);
+    self::assertContains(['name' => 'theme-color', 'content' => '#0F8A7E'], $rows);
+    self::assertSame([$code, 'theme-color'], array_column($this->resolver()->resolve(Page::load($page->id()))['metatag'], 'key'));
+  }
+
+  /**
+   * Metatag's default image, offered to administrators as the site's image.
+   *
+   * Seo-checks "A Metatag default image is offered as the site's image":
+   * the state gives its address and the media item that holds its file.
+   */
+  public function testDefaultImage(): void {
+    $this->createPage();
+    $media = $this->createImage('Share card');
+    $url = $this->imageOf($media)['url'];
+    $editor = ['access content', 'view media', Page::EDIT_PERMISSION, 'edit canvas metatag'];
+    $state = function () use ($editor): ?array {
+      $this->setUpCurrentUser(permissions: [...$editor, 'administer canvas metatag']);
+      return self::decodeResponse($this->request(Request::create('/canvas-metatag/api/state?entity_type=canvas_page&id=1')))['metatag_image'];
+    };
+
+    $this->setGlobalDefaults(['og_image' => $url]);
+    self::assertSame(['url' => $url, 'media' => $media->uuid()], $state());
+    // A token is no address yet.
+    $this->setGlobalDefaults(['og_image' => '[node:field_image:entity:url]']);
+    self::assertNull($state());
+    // An address that is no file of a media item.
+    $this->setGlobalDefaults(['og_image' => 'https://cdn.example.com/og.png']);
+    self::assertSame(['url' => 'https://cdn.example.com/og.png', 'media' => NULL], $state());
+    // An unpublished media item is not offered.
+    $media->setUnpublished()->save();
+    $this->forgetAccess();
+    $this->setGlobalDefaults(['og_image' => $url]);
+    self::assertSame(['url' => $url, 'media' => NULL], $state());
+    // Editors are not told.
+    $this->setUpCurrentUser(permissions: $editor);
+    self::assertNull(self::decodeResponse($this->request(Request::create('/canvas-metatag/api/state?entity_type=canvas_page&id=1')))['metatag_image']);
+  }
+
+  /**
+   * The site's code for a verification name wins over Metatag's.
+   */
+  public function testSiteCodeWins(): void {
+    $code = self::verificationName();
+    $this->setGlobalDefaults([self::metatagPlugin($code) => 'from-metatag']);
+    $this->config('canvas_metatag.site')->set('identity.verification', [
+      ['name' => $code, 'code' => 'from-the-site'],
+    ])->save();
+    $page = $this->createPage();
+    $rows = array_values(array_filter(self::headRows(new Response($this->html('/pricing')))['meta'], static fn (array $row): bool => ($row['name'] ?? '') === $code));
+    self::assertSame([['name' => $code, 'content' => 'from-the-site']], $rows);
+    // The sheet still lists Metatag's, so that it can say the site replaced
+    // it; Output names no Metatag row.
+    $resolved = $this->resolver()->resolve(Page::load($page->id()));
+    self::assertSame([$code], array_column($resolved['metatag'], 'key'));
+    self::assertNotContains('metatag', array_column($resolved['sources'], 'source'));
+  }
+
+  /**
+   * A per-visitor default drops Metatag's layer, never the head's caching.
+   */
+  public function testUserContextDropsLayer(): void {
+    $this->setGlobalDefaults(['theme_color' => '#0F8A7E', 'keywords' => '[current-user:display-name]']);
+    $this->createPage();
+    $first = $this->request(Request::create('/pricing'));
+    self::assertStringNotContainsString('name="theme-color"', (string) $first->getContent());
+    self::assertStringNotContainsString('name="keywords"', (string) $first->getContent());
+    self::assertStringContainsString('name="robots"', (string) $first->getContent());
+    self::assertCount(1, $this->log->records);
+    self::assertStringContainsString('depends on the visitor (user)', $this->log->records[0]);
+    drupal_static_reset();
+    self::assertSame('HIT', $this->request(Request::create('/pricing'))->headers->get('X-Drupal-Cache'));
+  }
+
+  /**
+   * Metatag's tags that cannot pass are never generated.
+   *
+   * A visitor's token in its title (a key this module sets) is never
+   * replaced, so it keeps the layer and logs nothing.
+   */
+  public function testOwnedTagsNotRead(): void {
+    $this->setGlobalDefaults(['theme_color' => '#0F8A7E', 'title' => '[current-user:display-name] | [site:name]']);
+    $this->createPage();
+    self::assertStringContainsString('content="#0F8A7E"', $this->html('/pricing'));
+    self::assertSame([], $this->log->records);
+  }
+
+  /**
+   * A failure to read Metatag's tags costs those tags, never the head.
+   */
+  public function testFailureKeepsHead(): void {
+    $this->setGlobalDefaults(['theme_color' => '#0F8A7E']);
+    $this->createPage();
+    \Drupal::state()->set('canvas_metatag_test.metatag_fails', TRUE);
+    $html = $this->html('/pricing');
+    self::assertStringNotContainsString('name="theme-color"', $html);
+    self::assertStringContainsString('<title>Pricing | Example</title>', $html);
+    self::assertStringContainsString('name="robots"', $html);
+    self::assertCount(1, $this->log->records);
+    self::assertStringContainsString('The tags of the Metatag module were left out', $this->log->records[0]);
+  }
+
+  /**
+   * A change to Metatag's defaults reaches a cached owned page.
+   */
+  public function testDefaultsInvalidate(): void {
+    $this->setGlobalDefaults(['theme_color' => '#0F8A7E']);
+    $this->createPage();
+    self::assertStringContainsString('content="#0F8A7E"', $this->html('/pricing'));
+    self::assertSame('HIT', $this->request(Request::create('/pricing'))->headers->get('X-Drupal-Cache'));
+    // The cached page depends on Metatag's defaults: a save makes it stale.
+    // (The kernel harness's page cache middleware keeps serving its own
+    // copy, so staleness is read from the cache bin; the head itself is
+    // rebuilt with the new value.)
+    $cid = 'http://localhost/pricing:';
+    $cached = \Drupal::cache('page')->get($cid);
+    self::assertNotFalse($cached);
+    self::assertContains('config:metatag_defaults_list', $cached->tags);
+    $this->setGlobalDefaults(['theme_color' => '#112233']);
+    self::assertFalse(\Drupal::cache('page')->get($cid));
+    $page = Page::load(1);
+    self::assertInstanceOf(Page::class, $page);
+    $meta = array_column($this->resolver()->resolve($page)['head']['meta'], 'content', 'name');
+    self::assertSame('#112233', $meta['theme-color']);
+  }
+
+  /**
+   * Sets tags of Metatag's global defaults, with the submodules they need.
+   */
+  private function setGlobalDefaults(array $tags): void {
+    $this->container->get(ModuleInstallerInterface::class)->install([
+      'metatag_verification',
+      'metatag_mobile',
+      'metatag_open_graph',
+      'metatag_twitter_cards',
+    ]);
+    $defaults = MetatagDefaults::load('global');
+    self::assertInstanceOf(MetatagDefaults::class, $defaults);
+    $defaults->set('tags', $tags + $defaults->get('tags'))->save();
+    // The installs rebuilt the container, and its logger factory.
+    $this->container->get('logger.factory')->addLogger($this->log);
   }
 
   /**
