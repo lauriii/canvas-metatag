@@ -20,6 +20,7 @@ use Drupal\consumers\Entity\Consumer;
 use Drupal\Core\Cache\Cache;
 use Drupal\Core\Cache\CacheableJsonResponse;
 use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Extension\ModuleInstallerInterface;
 use Drupal\Core\Extension\Requirement\RequirementSeverity;
 use Drupal\Core\Routing\RouteMatch;
 use Drupal\Core\Session\AccountInterface;
@@ -27,6 +28,7 @@ use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\Core\Session\PermissionCheckerInterface;
 use Drupal\language\Entity\ConfigurableLanguage;
+use Drupal\metatag\Entity\MetatagDefaults;
 use Drupal\node\Entity\Node;
 use Drupal\simple_oauth\Authentication\TokenAuthUser;
 use Drupal\simple_oauth\Entity\Oauth2Scope;
@@ -37,6 +39,7 @@ use Drupal\Tests\canvas\Traits\GenerateComponentConfigTrait;
 use Drupal\Tests\content_translation\Traits\ContentTranslationTestTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\user\UserInterface;
+use Drupal\Tests\canvas_metatag\Traits\PolicyNamesTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -60,6 +63,7 @@ use Symfony\Component\Routing\Route;
 #[Group('canvas_metatag')]
 final class HeadlessHeadTest extends CanvasKernelTestBase {
 
+  use PolicyNamesTrait;
   use ContentTranslationTestTrait;
   use GenerateComponentConfigTrait;
   use RequestTrait;
@@ -603,6 +607,111 @@ final class HeadlessHeadTest extends CanvasKernelTestBase {
     // An item without the field leaves out the words that go with it.
     $node->set('field_byline', NULL)->save();
     self::assertSame('Hello | Example', self::decodeResponse($this->content('/node/' . $node->id()))['head']['title']);
+  }
+
+  /**
+   * The new rows reach the content API's head as plain rows.
+   *
+   * Verification codes, AI use, other tags and a stop date, in the coupled
+   * order; a draft's row only its preview.
+   *
+   * Headless-head "Added tags reach the headless head as plain rows";
+   * head-output "Verification codes are on every owned page".
+   */
+  public function testVerification(): void {
+    $this->disableModules(['page_cache']);
+    $this->config('canvas_metatag.site')
+      ->set('identity.verification', [['name' => self::verificationName(), 'code' => 'abc123']])
+      ->set('values', [
+        'robots' => ['max_image_preview' => 'large', 'ai_training' => 'deny'],
+        'tags' => [
+          ['element' => 'meta', 'attr' => 'name', 'key' => 'dcterms.rights', 'value' => ['text' => '© Example Co']],
+          [
+            'element' => 'link',
+            'attr' => 'rel',
+            'key' => 'alternate',
+            'type' => 'application/rss+xml',
+            'value' => ['text' => '/journal/feed.xml'],
+          ],
+        ],
+      ])
+      ->save();
+    $page = $this->createPage(['canvas_metatag' => json_encode(['expires' => ['text' => '2027-03-12']])]);
+    $page->addTranslation('fr', ['title' => 'Tarifs', 'status' => TRUE, 'path' => ['alias' => '/tarifs']])->save();
+    $head = self::decodeResponse($this->content('/pricing'))['head'];
+    self::assertSame(['title', 'meta', 'link', 'script'], array_keys($head));
+    self::assertSame([
+      ['name' => self::verificationName(), 'content' => 'abc123'],
+      ['name' => 'dcterms.rights', 'content' => '© Example Co'],
+    ], array_slice($head['meta'], -2));
+    self::assertContains(['name' => self::aiUseCrawler(), 'content' => 'ai-training:disallow'], $head['meta']);
+    self::assertStringEndsWith('unavailable_after:2027-03-12T23:59:59+02:00', self::meta($head)['robots']);
+    // After the hreflang links, on the frontend's base.
+    self::assertSame(['canonical', 'alternate', 'alternate', 'alternate', 'alternate'], array_column($head['link'], 'rel'));
+    self::assertSame([
+      'rel' => 'alternate',
+      'type' => 'application/rss+xml',
+      'href' => self::FRONTEND . '/journal/feed.xml',
+    ], end($head['link']));
+    // The same rows the coupled head is built from.
+    self::assertSame($this->resolver()->resolve(Page::load($page->id()))['head']['meta'], $head['meta']);
+
+    // A draft's row: in its preview only.
+    $draft = clone Page::load($page->id());
+    $draft->set('canvas_metatag', json_encode([
+      'tags' => [['element' => 'meta', 'attr' => 'name', 'key' => 'rating', 'value' => ['text' => 'general']]],
+    ]));
+    $this->container->get(AutoSaveManager::class)->saveEntity($draft);
+    self::assertArrayNotHasKey('rating', self::meta(self::decodeResponse($this->content('/pricing'))['head']));
+    $this->setCurrentAccount($this->tokenAccount(TRUE));
+    self::assertSame('general', self::meta(self::decodeResponse($this->content('/pricing'))['head'])['rating']);
+  }
+
+  /**
+   * A module's rows reach `head` too.
+   *
+   * Head-output "A module adds a manifest link": the content API gives the
+   * head resolve() builds.
+   */
+  public function testAddedRows(): void {
+    $this->disableModules(['page_cache']);
+    $manifest = ['rel' => 'manifest', 'href' => 'https://example.com/manifest.webmanifest'];
+    $this->enableModules(['canvas_metatag_head_test']);
+    \Drupal::state()->set('canvas_metatag_head_test', ['link' => [$manifest]]);
+    $this->createPage();
+    $head = self::decodeResponse($this->content('/pricing'))['head'];
+    self::assertSame($manifest, end($head['link']));
+  }
+
+  /**
+   * The Metatag module's tags reach `head` as plain rows, next to a module's.
+   *
+   * Headless-head "Metatag installed".
+   */
+  public function testMetatagRows(): void {
+    if (!$this->container->get('extension.list.module')->exists('metatag')) {
+      self::markTestSkipped('The metatag module is not in the codebase.');
+    }
+    $this->disableModules(['page_cache']);
+    $manifest = ['rel' => 'manifest', 'href' => 'https://example.com/manifest.webmanifest'];
+    $this->enableModules(['canvas_metatag_head_test']);
+    \Drupal::state()->set('canvas_metatag_head_test', ['link' => [$manifest]]);
+    $this->createPage();
+    $this->container->get(ModuleInstallerInterface::class)->install(['metatag', 'metatag_mobile', 'metatag_open_graph']);
+    $defaults = MetatagDefaults::load('global');
+    self::assertInstanceOf(MetatagDefaults::class, $defaults);
+    $defaults->set('tags', [
+      'theme_color' => '#0F8A7E',
+      'og_title' => 'Metatag share title',
+      'og_image' => 'https://metatag.example.com/og.png',
+    ] + $defaults->get('tags'))->save();
+    drupal_static_reset();
+    $head = self::decodeResponse($this->content('/pricing'))['head'];
+    self::assertSame(['#0F8A7E'], array_column(array_filter($head['meta'], static fn (array $row): bool => ($row['name'] ?? '') === 'theme-color'), 'content'));
+    $text = (string) json_encode($head);
+    self::assertStringNotContainsString('Metatag share title', $text);
+    self::assertStringNotContainsString('metatag.example.com', $text);
+    self::assertSame($manifest, end($head['link']));
   }
 
   /**

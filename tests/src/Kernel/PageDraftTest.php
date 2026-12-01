@@ -271,10 +271,56 @@ final class PageDraftTest extends CanvasKernelTestBase {
   }
 
   /**
+   * Other tags and the stop date travel in the page's draft.
+   *
+   * Per translation; a refused row keeps the saved one.
+   *
+   * Page-seo "A page's other tags are its own" and "A page may set a stop
+   * date"; other-tags "A key is a short name of plain characters".
+   */
+  public function testTags(): void {
+    $row = static fn (string $key, string $content): array => [
+      'attr' => 'name',
+      'element' => 'meta',
+      'key' => $key,
+      'value' => ['text' => $content],
+    ];
+    $page = $this->createPage();
+    $values = [
+      'expires' => ['text' => '2027-03-12'],
+      'tags' => [$row('rating', 'general'), $row('dcterms.rights', '© Example Co')],
+    ];
+    self::assertSame(Response::HTTP_OK, $this->put($page, $values, self::EDITOR)->getStatusCode());
+    self::assertSame($values, Values::decode($this->draft($page)?->get('canvas_metatag')->value));
+
+    // The fourth row is refused at its key; nothing of the write is stored.
+    $refused = ['tags' => [...$values['tags'], $row('keywords', 'plans'), $row('my tag', 'x')]];
+    $response = $this->put($page, $refused, self::EDITOR);
+    self::assertSame(Response::HTTP_UNPROCESSABLE_ENTITY, $response->getStatusCode());
+    self::assertSame(['tags.3.key' => 'Use letters, digits and : . _ - only, starting with a letter.'], self::decodeResponse($response)['error']['fields']);
+    self::assertSame($values, Values::decode($this->draft($page)?->get('canvas_metatag')->value));
+
+    // A new translation starts without them; the default keeps them.
+    $response = $this->makePublishAllRequest();
+    self::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
+    $stored = $this->stored($page);
+    $french = $stored->addTranslation('fr', ['title' => 'Tarifs'] + $stored->toArray());
+    self::assertTrue($french->get('canvas_metatag')->isEmpty());
+    $french->save();
+    self::assertSame($values, Values::decode($this->stored($page)->get('canvas_metatag')->value));
+    // Removing every row removes the key.
+    self::assertSame(Response::HTTP_OK, $this->put($this->stored($page), ['expires' => $values['expires'], 'tags' => []], self::EDITOR)->getStatusCode());
+    self::assertSame(['expires' => $values['expires']], Values::decode($this->draft($page)?->get('canvas_metatag')->value));
+  }
+
+  /**
    * Each translation has its own value, draft and auto-save key.
    */
   public function testTranslations(): void {
-    $page = $this->createPage(['canvas_metatag' => '{"canonical":"/pricing","robots":{"noindex":true},"title":{"text":"English"}}']);
+    // A new translation starts without the stop date and the other tags
+    // (page-seo).
+    $kept = '"expires":{"text":"2027-03-12"},"robots":{"noindex":true},"tags":[{"attr":"name","element":"meta","key":"rating","value":{"text":"general"}}],"title":{"text":"English"}';
+    $page = $this->createPage(['canvas_metatag' => '{"canonical":"/pricing",' . $kept . '}']);
     self::assertTrue($page->getFieldDefinition('canvas_metatag')?->isTranslatable());
 
     // Core copies every translatable field into a new translation; ours
@@ -511,12 +557,15 @@ final class PageDraftTest extends CanvasKernelTestBase {
    * A duplicated page keeps its overrides, except the canonical.
    */
   public function testDuplicate(): void {
-    $page = $this->createPage(['canvas_metatag' => '{"canonical":"/pricing","robots":{"noindex":true},"title":{"text":"English"}}']);
+    // A stop date and other tags go with the copy (page-seo "A page may set
+    // a stop date").
+    $kept = '"expires":{"text":"2027-03-12"},"robots":{"noindex":true},"tags":[{"attr":"name","element":"meta","key":"rating","value":{"text":"general"}}],"title":{"text":"English"}';
+    $page = $this->createPage(['canvas_metatag' => '{"canonical":"/pricing",' . $kept . '}']);
     $page->addTranslation('fr', ['title' => 'Tarifs'] + $page->toArray())
       ->set('canvas_metatag', '{"canonical":"https://www.example.com/fr/tarifs"}')
       ->save();
     $copy = $this->stored($page)->createDuplicate();
-    self::assertSame('{"robots":{"noindex":true},"title":{"text":"English"}}', $copy->get('canvas_metatag')->value);
+    self::assertSame('{' . $kept . '}', $copy->get('canvas_metatag')->value);
     self::assertTrue($copy->getTranslation('fr')->get('canvas_metatag')->isEmpty());
     self::assertStringContainsString('canonical', (string) $this->stored($page)->get('canvas_metatag')->value);
   }

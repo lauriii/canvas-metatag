@@ -28,6 +28,7 @@ use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityPublishedInterface;
 use Drupal\Core\Entity\EntityRepositoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Extension\ModuleExtensionList;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\File\FileUrlGeneratorInterface;
 use Drupal\Core\KeyValueStore\KeyValueFactoryInterface;
@@ -123,6 +124,8 @@ final class ApiController implements ContainerInjectionInterface {
     private readonly ShareRenderer $shareRenderer,
     private readonly FileUrlGeneratorInterface $fileUrlGenerator,
     private readonly StateInterface $state,
+    #[Autowire(service: 'extension.list.module')]
+    private readonly ModuleExtensionList $moduleList,
   ) {}
 
   /**
@@ -227,6 +230,12 @@ final class ApiController implements ContainerInjectionInterface {
         'timezone' => (string) ($this->configFactory->get('system.date')->get('timezone.default') ?: 'UTC'),
       ],
       'share' => $this->sharing($identity),
+      // The rules of other tags: the dialog gives the server's verdicts
+      // before anything is sent (other-tags).
+      'tag_policy' => Values::tagPolicy(),
+      // Administrators: the image the Metatag module's global defaults
+      // share, which owned pages no longer carry.
+      'metatag_image' => $this->currentUser->hasPermission('administer canvas metatag') ? $this->metatagImage() : NULL,
       'registry' => self::shown(SchemaGraph::types(), $strings, $translated, $ui),
       'codes' => ['country' => SchemaGraph::codes('country')],
       // The ids the module emits, by name, with what each is anchored on:
@@ -283,6 +292,15 @@ final class ApiController implements ContainerInjectionInterface {
       default => 'original',
     };
     $result = array_diff_key($report, ['cacheability' => TRUE, 'share' => TRUE]);
+    // The name of each module whose hook added rows: Output says "Added by"
+    // and that name.
+    $result['modules'] = [];
+    foreach ($report['sources'] as $row) {
+      if (str_starts_with($row['source'], 'module:')) {
+        $module = substr($row['source'], strlen('module:'));
+        $result['modules'][$module] = $this->moduleList->exists($module) ? $this->moduleList->getName($module) : $module;
+      }
+    }
     $result['share'] = $made === NULL ? NULL : [
       'made' => $made,
       'url' => $made === 'original' ? $share['original']['url'] : $this->resolver->previewUrl($entity, $share, $cacheability),
@@ -444,6 +462,53 @@ final class ApiController implements ContainerInjectionInterface {
       $treatment === 'skip' => NULL,
       default => $image['url'],
     };
+  }
+
+  /**
+   * The image of the Metatag module's global defaults, if it has one.
+   *
+   * Its address, and the UUID of the image media item whose file it is,
+   * when it is one a visitor may see. NULL without Metatag, without an
+   * image, or with one that names a token (each page's own).
+   *
+   * @return array{url: string, media: ?string}|null
+   *   The image.
+   */
+  private function metatagImage(): ?array {
+    if (!$this->entityTypeManager->hasDefinition('metatag_defaults')) {
+      return NULL;
+    }
+    $defaults = $this->entityTypeManager->getStorage('metatag_defaults')->load('global');
+    $url = $defaults?->status() ? ($defaults->get('tags')['og_image'] ?? '') : '';
+    if (!is_string($url) || trim($url) === '' || str_contains($url, '[')) {
+      return NULL;
+    }
+    $url = trim(explode(',', $url)[0]);
+    $public = $this->fileUrlGenerator->generateAbsoluteString('public://');
+    $path = parse_url($url, PHP_URL_PATH);
+    $base = (string) parse_url($public, PHP_URL_PATH);
+    $uri = is_string($path) && str_starts_with($path, $base) ? 'public://' . rawurldecode(substr($path, strlen($base))) : NULL;
+    $files = $uri === NULL ? [] : $this->entityTypeManager->getStorage('file')->loadByProperties(['uri' => $uri]);
+    $file = reset($files);
+    $media = NULL;
+    foreach ($file ? $this->entityTypeManager->getStorage('media_type')->loadMultiple() : [] as $type) {
+      $field = $type->getSource()->getConfiguration()['source_field'] ?? NULL;
+      if (!$type->getSource() instanceof Image || !is_string($field)) {
+        continue;
+      }
+      $ids = $this->entityTypeManager->getStorage('media')->getQuery()
+        ->accessCheck(TRUE)
+        ->condition('bundle', $type->id())
+        ->condition("$field.target_id", $file->id())
+        ->range(0, 1)
+        ->execute();
+      $found = $ids ? $this->entityTypeManager->getStorage('media')->load(reset($ids)) : NULL;
+      if ($found !== NULL && $found->access('view', new AnonymousUserSession())) {
+        $media = (string) $found->uuid();
+        break;
+      }
+    }
+    return ['url' => $url, 'media' => $media];
   }
 
   /**
@@ -672,7 +737,7 @@ final class ApiController implements ContainerInjectionInterface {
       }
     }
     $accepts = fn (array $source, string $kind, string $path): bool => $this->sources->accepts($bundle, $source, $kind)
-      || (in_array($source, $stored[$path] ?? [], TRUE) && $this->sources->problem($bundle, $source, 'words') !== NULL);
+      || (in_array($source, $stored[self::sourcePlace($path)] ?? [], TRUE) && $this->sources->problem($bundle, $source, 'words') !== NULL);
     return $this->putDraft($template, 'template', $accepts, $body);
   }
 
@@ -684,9 +749,12 @@ final class ApiController implements ContainerInjectionInterface {
    */
   private static function sourcesByPath(array $values): array {
     $found = [];
-    $paths = ['title', 'title_end', 'description', 'social.title', 'social.description', 'social.image'];
+    $paths = ['title', 'title_end', 'description', 'social.title', 'social.description', 'social.image', 'expires'];
     foreach (array_keys($values['schema']['props'] ?? []) as $key) {
       $paths[] = "schema.props.$key";
+    }
+    foreach (array_keys($values['tags'] ?? []) as $index) {
+      $paths[] = "tags.$index.value";
     }
     foreach ($paths as $path) {
       $value = NestedArray::getValue($values, explode('.', $path));
@@ -695,11 +763,19 @@ final class ApiController implements ContainerInjectionInterface {
       }
       foreach ($value['parts'] ?? [$value] as $part) {
         if (isset($part['source'])) {
-          $found[$path][] = $part['source'];
+          // Rows move: a row's stored source is kept wherever it is sent.
+          $found[self::sourcePlace($path)][] = $part['source'];
         }
       }
     }
     return $found;
+  }
+
+  /**
+   * Where a stored source is kept: its path, or `tags` for any row.
+   */
+  private static function sourcePlace(string $path): string {
+    return (string) preg_replace('/^tags\.\d+\.value$/D', 'tags', $path);
   }
 
   /**
@@ -785,7 +861,12 @@ final class ApiController implements ContainerInjectionInterface {
       'social.title' => 'text',
       'social.description' => 'text',
       'social.image' => 'image',
+      'expires' => 'date',
     ];
+    // A link's address is one value; a meta row's content composes (below).
+    foreach ($values['tags'] ?? [] as $index => $row) {
+      $kinds["tags.$index.value"] = $row['element'] === 'meta' ? 'words' : 'address';
+    }
     $props = [];
     // As saving and the head read it: a job description is formatted text.
     foreach (SchemaGraph::types()[$values['schema']['type'] ?? 'WebPage']['props'] ?? [] as $prop) {
@@ -798,7 +879,7 @@ final class ApiController implements ContainerInjectionInterface {
       $composed = is_array($value) && isset($value['parts']);
       // As saving reads them: a place that composes reads its fields as
       // words, and the parts of a title-like composition as one line.
-      if (Values::composes($props[$path] ?? NULL, $path, 'template')) {
+      if ($kind !== 'address' && Values::composes($props[$path] ?? NULL, $path, 'template')) {
         $kind = $composed && Values::titleLike($path) ? 'line' : 'words';
       }
       $links = $composed ? $value['parts'] : [$value];
@@ -846,7 +927,31 @@ final class ApiController implements ContainerInjectionInterface {
     // when cleaning it changed it: a title cut back to its stored length is
     // new text lost, not the stored value.
     [$canonical, $changed] = Values::clean($sent, $scope, NULL, $type);
-    foreach (array_keys($errors) as $path) {
+    // Other tags are carried row by row, by what the row is: write mode
+    // leaves refused rows out of its list, so a row's sent position is not
+    // its position there.
+    $rows = preg_grep('/^tags\.\d+(\.|$)/', array_keys($errors)) ?: [];
+    $carriedRows = [];
+    // Rows compared in canonical form, as cleaning leaves them.
+    $canon = static fn (mixed $row): ?string => is_array($row) ? Values::encode(['row' => $row]) : NULL;
+    $in = static fn (array $row, array $list): bool => in_array($canon($row), array_map($canon, $list), TRUE);
+    if ($rows && is_array($sent['tags'] ?? NULL)) {
+      $kept = [];
+      foreach ($sent['tags'] as $index => $row) {
+        $paths = array_flip(preg_grep('/^tags\.' . preg_quote((string) $index, '/') . '(\.|$)/', $rows) ?: []);
+        $read = is_array($row) ? Values::readTags([$row], $scope) : [];
+        if (!$paths) {
+          $kept[] = $row;
+        }
+        elseif ($read && $in($read[0], $current['tags'] ?? [])) {
+          $kept[] = $row;
+          $carriedRows[] = [$read[0], array_intersect_key($errors, $paths)];
+          $errors = array_diff_key($errors, $paths);
+        }
+      }
+      $clean['tags'] = $kept;
+    }
+    foreach (array_diff(array_keys($errors), $rows) as $path) {
       $parents = explode('.', (string) $path);
       $kept = NestedArray::getValue($current, $parents, $exists);
       if ($exists && ($kept === NestedArray::getValue($sent, $parents) || (!isset($changed[$path]) && $kept === NestedArray::getValue($canonical, $parents)))) {
@@ -862,6 +967,11 @@ final class ApiController implements ContainerInjectionInterface {
       NestedArray::getValue($clean, explode('.', (string) $path), $exists);
       if (!$exists) {
         $errors[$path] = $message;
+      }
+    }
+    foreach ($carriedRows as [$row, $messages]) {
+      if (!$in($row, $clean['tags'] ?? [])) {
+        $errors += $messages;
       }
     }
     return [$clean, $errors];

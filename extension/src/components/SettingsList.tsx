@@ -94,6 +94,7 @@ export function Disclosure(props: {
   const [context] = useState(() => ({ open: () => setOpen(true) }));
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
+  const more = /, (\d+ more)$/.exec(props.summary);
   return (
     <DisclosureContext.Provider value={context}>
       <div className="seo-disclosure" ref={root}>
@@ -114,7 +115,9 @@ export function Disclosure(props: {
           <span className="seo-row-label">{props.label}</span>
           {/* Described, not named: not referenced, so not in the name either. */}
           <span className="seo-row-value" aria-hidden>
-            <span>{props.summary}</span>
+            {/* "…, 2 more" stays in sight: the items are cut, never the count. */}
+            <span>{more ? props.summary.slice(0, more.index! + 1) : props.summary}</span>
+            {more && <span className="seo-row-more">{` ${more[1]}`}</span>}
             <ChevronDownIcon aria-hidden />
           </span>
         </button>

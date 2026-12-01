@@ -130,6 +130,7 @@ final class InstallTest extends CanvasKernelTestBase {
         'colour' => '',
         'share_fallback' => 'card',
         'same_as' => [],
+        'verification' => [],
       ],
       // No ending: every title ends with the site name.
       'values' => ['robots' => ['max_image_preview' => 'large']],
@@ -253,7 +254,7 @@ final class InstallTest extends CanvasKernelTestBase {
     $this->install(['metatag']);
     $this->install(['canvas_metatag']);
     self::assertSame(
-      ['SEO now provides the head tags for Canvas pages and for content shown through a Canvas content template. Values from the Metatag module are no longer used there.'],
+      ['SEO now provides the head tags for Canvas pages and for content shown through a Canvas content template. The title, description, robots and social values of the Metatag module are no longer used there; its other tags stay and can be turned off in the SEO dialog.'],
       array_map(strval(...), $this->container->get('messenger')->messagesByType('status')),
     );
     $this->assertNoPendingPageUpdates();

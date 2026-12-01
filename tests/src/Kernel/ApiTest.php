@@ -11,6 +11,7 @@ use Drupal\canvas\Entity\PageVariant;
 use Drupal\canvas\Plugin\Canvas\ComponentSource\Marker;
 use Drupal\canvas_metatag\Controller\ApiController;
 use Drupal\canvas_metatag\SchemaGraph;
+use Drupal\canvas_metatag\Sources;
 use Drupal\canvas_metatag\Values;
 use Drupal\Core\Access\CsrfRequestHeaderAccessCheck;
 use Drupal\Core\Cache\CacheableMetadata;
@@ -24,6 +25,7 @@ use Drupal\Tests\canvas\Kernel\Traits\RequestTrait;
 use Drupal\Tests\canvas\Traits\GenerateComponentConfigTrait;
 use Drupal\Tests\content_translation\Traits\ContentTranslationTestTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\canvas_metatag\Traits\PolicyNamesTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -44,6 +46,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 #[Group('canvas_metatag')]
 final class ApiTest extends CanvasKernelTestBase {
 
+  use PolicyNamesTrait;
   use ContentTranslationTestTrait;
   use GenerateComponentConfigTrait;
   use RequestTrait;
@@ -280,6 +283,8 @@ final class ApiTest extends CanvasKernelTestBase {
       'capabilities',
       'site',
       'share',
+      'tag_policy',
+      'metatag_image',
       'registry',
       'codes',
       'module_ids',
@@ -318,6 +323,7 @@ final class ApiTest extends CanvasKernelTestBase {
           'colour' => '',
           'share_fallback' => 'card',
           'same_as' => [],
+          'verification' => [],
         ],
         'values' => ['robots' => ['max_image_preview' => 'large']],
         'currency' => '',
@@ -400,6 +406,8 @@ final class ApiTest extends CanvasKernelTestBase {
       // The image the draft shares, previewed from the draft; the draft's
       // title is not what links already shared show.
       'resolved' => json_decode((string) json_encode(array_diff_key($resolved, ['cacheability' => TRUE, 'share' => TRUE]) + [
+        // No module adds rows here.
+        'modules' => [],
         'share' => [
           'made' => 'cover',
           'url' => $this->resolver()->previewUrl($draft, $resolved['share'], new CacheableMetadata()),
@@ -419,7 +427,7 @@ final class ApiTest extends CanvasKernelTestBase {
     self::assertMatchesRegularExpression('#/styles/(medium|thumbnail)/public/picked\.png(\.[a-z]+)?\?itok=#', $state['media'][$picked->uuid()]['thumb']);
     self::assertStringStartsWith('/', $state['media'][$picked->uuid()]['thumb']);
     // The output is that of the draft, in the documented shape.
-    self::assertSame(['head', 'image', 'schema', 'share', 'share_changed'], array_keys($state['resolved']));
+    self::assertSame(['head', 'sources', 'metatag', 'image', 'schema', 'modules', 'share', 'share_changed'], array_keys($state['resolved']));
     self::assertSame(['title', 'meta', 'link', 'script'], array_keys($state['resolved']['head']));
     self::assertSame('Pricing plans | Example', $state['resolved']['head']['title']);
     self::assertSame('noindex, max-image-preview:large', self::meta($state['resolved']['head'])['robots']);
@@ -597,6 +605,8 @@ final class ApiTest extends CanvasKernelTestBase {
       'capabilities',
       'site',
       'share',
+      'tag_policy',
+      'metatag_image',
       'registry',
       'codes',
       'module_ids',
@@ -885,6 +895,8 @@ final class ApiTest extends CanvasKernelTestBase {
       'capabilities',
       'site',
       'share',
+      'tag_policy',
+      'metatag_image',
       'registry',
       'codes',
       'module_ids',
@@ -1018,6 +1030,9 @@ final class ApiTest extends CanvasKernelTestBase {
       'colour' => '#0F8A7E',
       'share_fallback' => 'none',
       'same_as' => ['https://social.example.com/ada'],
+      // Exported with the identity (site-seo "The identity says who runs the
+      // site").
+      'verification' => [['name' => self::verificationName(1), 'code' => '0123456789ABCDEF']],
     ];
     $values = ['robots' => ['nofollow' => TRUE], 'title_end' => ['text' => 'Example Co']];
     // Sent in another order, with empties: the answer is canonical.
@@ -1611,6 +1626,152 @@ final class ApiTest extends CanvasKernelTestBase {
     self::assertSame('en', $english['ui']);
     self::assertSame('{name}, a web page of {site}.', $english['registry']['WebPage']['say'][0][0]);
     self::assertCount(16, $english['registry']['Product']['say'][0]);
+  }
+
+  /**
+   * Verification codes, the stop date and other tags through the API.
+   *
+   * Site-seo "Verification codes are part of the identity" and "Site
+   * settings are one configuration object"; template-seo "A type may set
+   * other tags and a stop date"; other-tags "The policy is the same in the
+   * dialog and on the server"; seo-access "Two permissions".
+   */
+  public function testAdvancedTags(): void {
+    $this->setUpCurrentUser(permissions: [
+      ...self::VISITOR,
+      'administer canvas metatag',
+      ContentTemplate::ADMIN_PERMISSION,
+      'edit canvas metatag',
+    ]);
+    $code = static fn (string $name, string $code): array => ['name' => $name, 'code' => $code];
+
+    // Refused paths, and sentences; nothing stored.
+    $response = $this->putSite([
+      'identity' => [
+        'verification' => [
+          $code(self::verificationName(), '<meta name="' . self::verificationName() . '" content="abc">'),
+          $code('example-verification', 'abc'),
+        ],
+      ],
+      'values' => [
+        'expires' => ['text' => '2027-03-12'],
+        'tags' => [['element' => 'meta', 'attr' => 'name', 'key' => 'rating', 'off' => TRUE]],
+      ],
+    ]);
+    self::assertSame(422, $response->getStatusCode());
+    $fields = self::decodeResponse($response)['error']['fields'];
+    self::assertSame("This doesn't look like a code. Paste the code or the whole tag.", $fields['identity.verification.0.code']);
+    self::assertArrayHasKey('identity.verification.1.name', $fields);
+    self::assertSame('This setting is not available here.', $fields['expires']);
+    self::assertSame('This setting is not available here.', $fields['tags.0']);
+    $eleven = array_map(static fn (int $n): array => $code(self::verificationName(2), "abc$n"), range(0, 10));
+    self::assertSame('Use at most 10 codes.', self::decodeResponse($this->putSite([
+      'identity' => ['verification' => $eleven],
+      'values' => [],
+    ]))['error']['fields']['identity.verification.10']);
+
+    // A repeated name is accepted; a site row reaches the page's head.
+    $response = $this->putSite([
+      'identity' => [
+        'verification' => [$code(self::verificationName(), 'first'), $code(self::verificationName(), 'second')],
+      ],
+      'values' => [
+        'tags' => [
+          ['element' => 'meta', 'attr' => 'name', 'key' => 'dcterms.rights', 'value' => ['text' => '© Example Co']],
+        ],
+      ],
+    ]);
+    self::assertSame(200, $response->getStatusCode(), (string) $response->getContent());
+    $page = $this->createPage();
+    $state = self::decodeResponse($this->request(Request::create(self::STATE . '?entity_type=canvas_page&id=' . $page->id())));
+    self::assertSame(Values::tagPolicy(), $state['tag_policy']);
+    self::assertSame([
+      ['name' => self::verificationName(), 'code' => 'first'],
+      ['name' => self::verificationName(), 'code' => 'second'],
+    ], $state['site']['identity']['verification']);
+    // Each source names the row at its position in the head.
+    $head = $state['resolved']['head'];
+    $named = array_map(static fn (array $one): array => [
+      $one['source'],
+      $head[$one['list']][$one['index']]['name'] ?? '',
+    ], $state['resolved']['sources']);
+    self::assertSame([
+      ['verification', self::verificationName()],
+      ['verification', self::verificationName()],
+      ['site', 'dcterms.rights'],
+    ], $named);
+    self::assertSame([], $state['resolved']['metatag']);
+    // A module's row: its source is the module, which the state names, so
+    // that Output can say "Added by" and that name.
+    $this->enableModules(['canvas_metatag_head_test']);
+    $link = ['rel' => 'manifest', 'href' => 'https://example.com/manifest.webmanifest'];
+    \Drupal::state()->set('canvas_metatag_head_test', ['link' => [$link]]);
+    $state = self::decodeResponse($this->request(Request::create(self::STATE . '?entity_type=canvas_page&id=' . $page->id())));
+    self::assertSame(['canvas_metatag_head_test' => 'Canvas Metatag head test'], $state['resolved']['modules']);
+    $manifest = array_search('manifest', array_column($state['resolved']['head']['link'], 'rel'), TRUE);
+    self::assertIsInt($manifest);
+    $added = array_values(array_filter($state['resolved']['sources'], static fn (array $one): bool => $one['list'] === 'link' && $one['index'] === $manifest));
+    self::assertSame('module:canvas_metatag_head_test', $added[0]['source'] ?? NULL);
+    \Drupal::state()->delete('canvas_metatag_head_test');
+    // The editor's state carries the policy too.
+    $this->setUpCurrentUser(permissions: [...self::VISITOR, Page::EDIT_PERMISSION, 'edit canvas metatag']);
+    $editor = self::decodeResponse($this->request(Request::create(self::STATE . '?entity_type=canvas_page&id=' . $page->id())));
+    self::assertSame(Values::tagPolicy()['messages'], $editor['tag_policy']['messages']);
+    self::assertNull($editor['metatag_image']);
+
+    // A page row: refused at its key, the draft keeps what it had.
+    $path = "/canvas-metatag/api/draft/canvas_page/{$page->id()}";
+    $response = $this->putDraft($path, $page, [
+      'tags' => [['element' => 'meta', 'attr' => 'property', 'key' => 'og:title', 'value' => ['text' => 'x']]],
+    ], ['langcode' => 'en']);
+    self::assertSame(422, $response->getStatusCode());
+    self::assertSame(['tags.0.key' => 'og:title is set in Social › Title.'], self::decodeResponse($response)['error']['fields']);
+
+    // A type's stop date links to a date field, never to text.
+    $this->setUpCurrentUser(permissions: [...self::VISITOR, ContentTemplate::ADMIN_PERMISSION, 'edit canvas metatag']);
+    $this->createField('field_byline', 'string', 'Byline');
+    $this->createField('field_when', 'datetime', 'When', ['datetime_type' => 'datetime']);
+    $this->createField('field_more', 'link', 'More');
+    $template = $this->createTemplate(TRUE);
+    $node = Node::create(['type' => 'article', 'title' => 'Hello']);
+    $node->save();
+    $path = '/canvas-metatag/api/draft/content_template/' . $template->id();
+    $response = $this->putDraft($path, $template, ['expires' => $this->linkTo('Byline')]);
+    self::assertSame(['expires' => 'Choose a field from the list.'], self::decodeResponse($response)['error']['fields']);
+    $values = [
+      'expires' => $this->linkTo('When', 'date'),
+      'tags' => [
+        ['attr' => 'name', 'element' => 'meta', 'key' => 'fediverse:creator', 'value' => $this->linkTo('Byline')],
+      ],
+    ];
+    $response = $this->putDraft($path, $template, $values);
+    self::assertSame(200, $response->getStatusCode(), (string) $response->getContent());
+
+    // A link row linked to a link field reads it as an address, as saving
+    // does: not broken. A meta row linked to a field that is gone is.
+    // The link field's address, as the link menu offers it.
+    $more = NULL;
+    foreach ($this->container->get(Sources::class)->vocabulary('article') as $expression => $row) {
+      if (str_contains((string) $expression, 'field_more') && in_array('address', $row['kinds'], TRUE)) {
+        $more = ['source' => ['expression' => $expression, 'sourceType' => 'entity-field']];
+        break;
+      }
+    }
+    self::assertNotNull($more);
+    $gone = ['source' => ['expression' => 'ℹ︎␜entity:node:article␝field_gone␞␟value', 'sourceType' => 'entity-field']];
+    $this->container->get(AutoSaveManager::class)->saveEntity((clone $template)->setThirdPartySetting('canvas_metatag', 'values', [
+      'tags' => [
+        ['attr' => 'rel', 'element' => 'link', 'key' => 'license', 'value' => $more],
+        ['attr' => 'name', 'element' => 'meta', 'key' => 'citation_title', 'value' => $gone],
+      ],
+    ]), self::CLIENT);
+    self::assertSame([
+      'tags.1.value' => ['path' => 'tags.1.value', 'field' => 'field_gone', 'reason' => 'missing'],
+    ], self::decodeResponse($this->request(Request::create(self::STATE . '?entity_type=content_template&id=' . $template->id() . '&preview=' . $node->id())))['broken']);
+
+    // The edit permission warns about other tags' links too.
+    $permissions = $this->container->get('user.permissions')->getPermissions();
+    self::assertStringContainsString('The canonical address and the links of other tags may point at another site', (string) $permissions['edit canvas metatag']['description']);
   }
 
   /**

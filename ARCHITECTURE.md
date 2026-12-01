@@ -47,7 +47,12 @@ API and in the dialog's previews, comes from one PHP class, `Resolver`.
 
 One producer, three consumers. `Resolver::resolve()` returns
 `head{title, meta, link, script}`, the effective social image, a report on the
-structured data, and the cacheability of all of it. The coupled hooks and the
+structured data, where each added row comes from (`sources`), the Metatag
+module's tags (`metatag`), and the cacheability of all of it. Its last step
+invokes `hook_canvas_metatag_head_alter()` (`Resolver::alter()`, through
+`invokeAllWith()` so each new row is recorded as `module:<name>`), restores
+`head.script`, and checks every row's structure again, so a module's rows
+reach all three consumers alike. The coupled hooks and the
 headless decorator copy `head` as it is. `GET /state` returns the same array
 without the cacheability, so the dialog's Output view and previews show what a
 visitor gets.
@@ -97,7 +102,9 @@ Allowed keys per scope (`Values::KEYS`):
 | `description` | no: Canvas's own Page data field | yes | no |
 | `canonical` | yes | no | no |
 | `social{title,description,image}` | yes | yes | no |
-| `robots{...}` | yes | yes | yes |
+| `robots{...}` (AI use included) | yes | yes | yes |
+| `expires` (the stop date) | yes, typed | yes, typed or linked | no |
+| `tags` (other tags) | yes, typed | yes, typed, linked or composed | yes, typed, no `off` |
 | `schema{type,props,custom,skip,main}` | yes | yes | no |
 | `schema.extend` | `#primary`, `#webpage` | `#primary`, `#webpage` | `#identity` |
 
@@ -110,8 +117,8 @@ changes", are discarded there, and publish with the rest of the draft. The
 module never saves a page or a template itself (section 9).
 
 Site identity (`kind` organization or person, `name`, `separator`, `logo` and
-`default_image` media UUIDs, `same_as` profile URLs) is site-only and has no
-draft.
+`default_image` media UUIDs, `same_as` profile URLs, `verification` codes) is
+site-only and has no draft.
 
 ## 4. Data model
 
@@ -149,8 +156,39 @@ not change when nothing changed.
 - `canonical` is a path on the public base (one leading slash, RFC 3986
   characters plus non-ASCII letters) or an absolute http(s) URL with a host
   and no credentials; never a fragment.
-- `robots`: booleans `noindex`, `nofollow`, `nosnippet`; integer `max_snippet`
-  (-1 to 1000); `max_image_preview` one of none, standard, large.
+- `robots`: booleans `noindex`, `nofollow`, `nosnippet`, `noimageindex`;
+  integers `max_snippet` (-1 to 1000) and `max_video_preview` (-1 to 3600, 0
+  a still image); `max_image_preview` one of none, standard, large; AI use
+  `ai_answers` (allow, own, deny) and `ai_training` (allow, deny). AI use
+  lives in the robots map so that it merges per directive and follows a
+  translation's inherited robots, although it is emitted as its own tags.
+- `expires`: a value of kind date, typed `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`
+  (site time zone; "Enter a date." otherwise), or at template scope a date
+  fact or a date field source; the dialog's menu offers date fields only.
+  It never composes.
+- `tags`: up to 20 rows, at most 10 per key, and up to 20 keys turned off
+  besides (a key turned off is not a row). A row is `{element: meta, attr:
+  name|property, key, value}` or `{element: link, attr: rel, key, type?,
+  value}`, or the same identity with `off: true` (page and template). `value`
+  is a value: typed text everywhere; at template scope also a link, and for a
+  meta row's content a composition (title-like: `Values::composes()` is true
+  for `tags.N.value`). A row's identity is `meta:<key>` (name and property
+  alike) or `link:<rel>[:<type>]`, keys compared without case. Rules:
+  `Values::tagProblem()` (shape, key `[A-Za-z][A-Za-z0-9:._-]{0,63}`, keys
+  the module sets with the control that sets them, denied keys with a
+  reason, verification names and keys ending in a `verification_suffixes`
+  entry at Site only, relations `me`, `author`, `license`, feed `alternate`) and
+  `Values::tagValueProblem()` (script, data and file schemes after
+  `scheme()`'s clean-up; an address absolute http(s) or a path from `/`,
+  `Values::PATH`, the canonical's characters plus a fragment). The dialog
+  mirrors both in `tags.ts`, and `tests/fixtures/text-cases.json` ("tags")
+  holds the typed cases both sides run.
+  They read `data/head-tag-policy.json` (`Values::tagPolicy()`), over a
+  floor in code that the file cannot lift (`Values::TAG_FLOOR`: the
+  elements and link relations; the row's attributes and `scheme()` are code).
+- `identity.verification`: up to ten `{name, code}`; the name one of the
+  policy's verification names, the code 1 to 128 of `[A-Za-z0-9_.=-]`. A name
+  may repeat; a name and code pair is kept once.
 - `schema.type` is a key of `data/schema-types.json` (read mode keeps a type
   the registry no longer has, so the dialog can say so; output is a web
   page); `schema.props` are that type's property keys; `schema.custom` is
@@ -373,9 +411,15 @@ module's own list of the source shape Canvas already stores
   translation's own `schema.props` are cleaned against that inherited type.
 
 `Values::cascade()` then takes `title_end` from the target, else the site,
-merges `robots` per directive (target wins), and takes everything else from
-the target only. There is no site-wide title, description or social text by
-design.
+merges `robots` per directive (target wins, AI use included), and takes
+everything else from the target only. There is no site-wide title,
+description, social text or stop date by design.
+
+Other tags layer per key in `Values::cascadeTags()`: the Metatag module's
+(`Resolver::metatagTags()`), the site's, the target's. For each identity the
+nearest layer that mentions it wins with all its rows; `off` removes it.
+Each layer keeps its order. A page translation inherits no rows and no stop
+date (`from_default` carries robots, the type and the image only).
 
 ### Text outputs (`Values::texts()`)
 
@@ -408,8 +452,17 @@ is plain text; the consumer escapes it.
 
 - Canonical: the override (a path is put on the public base), else the
   entity's own URL (`Resolver::url()`).
-- Robots: fixed directive names in a fixed order; free text never reaches it.
-  `max-snippet` is left out under `nosnippet`.
+- Robots: fixed directive names in a fixed order (`noindex`, `nofollow`,
+  `nosnippet`, `max-snippet`, `max-image-preview`, `max-video-preview`,
+  `noimageindex`, `unavailable_after`); free text never reaches it.
+  `max-snippet` is left out under `nosnippet`. The stop date
+  (`Resolver::stopDate()`): a date alone is 23:59:59 that day, every value
+  ISO 8601 with the site zone's offset; it is also `article:expiration_time`
+  for articles. No max-age: the head's text does not change over time.
+- AI use: one meta tag per directive that is not Allowed, named for the
+  policy's `ai_use_crawler`, answers before training (`Values::AI_USE`).
+- Verification codes: one meta tag each, in stored order, on every owned
+  route.
 - Image chain: `social.image` (a chosen image, the Image fact or a link),
   then the Image fact, then the site default image. Each must resolve for the
   anonymous visitor, else the next is tried. The result carries `source`:
@@ -727,8 +780,25 @@ and keeps every other tag (`Resolver::script()`, `unencodable`).
 | title | `head_title` in `preprocess_html` | `head.title` |
 | `description`, `robots`, `twitter:card` | `<meta name>` via `html_head` | `head.meta[]` |
 | `og:type`, `og:site_name`, `og:locale` (+ `:alternate`), `og:title`, `og:description`, `og:url`, `og:image` (+ `:type`, `:width`, `:height`, `:alt`), `article:published_time`, `article:modified_time` | `<meta property>` | `head.meta[]` |
-| canonical, hreflang alternates, the owned front page's icons | `<link>` via `html_head` (not `html_head_link`, so no Link headers) | `head.link[]` |
+| AI use (after robots), verification codes (after the card hint), other meta rows: the Metatag module's, the site's, the target's | `<meta name>` or `<meta property>` | `head.meta[]` |
+| canonical, hreflang alternates, the owned front page's icons, other link rows | `<link>` via `html_head` (not `html_head_link`, so no Link headers) | `head.link[]` |
 | JSON-LD | one `<script type="application/ld+json">` | `head.script[0]` with `textContent` as an object |
+
+`pageAttachments()` keys each `html_head` item by its list and position
+(`canvas_metatag:meta:7`, `canvas_metatag:link:2`): core keeps one item per
+key, and rows may share a name (two codes for one service, `article:tag`).
+Then `hook_canvas_metatag_head_alter()` runs (section 1), and after it the
+structural check (`Resolver::structure()`: meta and link only, string
+attributes named with lowercase letters, `:` and `-`, none starting with
+`on`, a name, property or relation) and the empty and address rules below,
+for every row. A row that fails the structure is logged once per request.
+`resolved.sources` names, per list and position, where each added row comes
+from: `site`, `target`, `verification`, `ai_use`, `metatag` or
+`module:<name>`; `resolved.modules` gives each such module's name, from the
+module list, for Output's "Added by". The hook is trusted code: the other
+tags policy does not apply to its rows, and its cacheability is merged as
+given (`canvas_metatag.api.php`). The Metatag layer is read without the row
+caps: Metatag lists its sharing tags first.
 
 The card hint is `summary_large_image` from an effective image of 600 × 157
 px (`Resolver::LARGE_CARD`), else `summary`; the dialog's link preview draws a
@@ -982,8 +1052,30 @@ an upstream API could close it (section 11).
 - The Metatag widget is hidden in Canvas's Page data form and in the node form
   of an owned node; Canvas's own search preview (`seo_settings.serp_preview`)
   is hidden, because it cannot know the title's ending.
-- Without Metatag none of this runs: the hook is never invoked and the form
-  alters are `isset()`-guarded.
+- Metatag's other tags pass through as the outermost layer of other tags
+  (section 6), read by `Resolver::metatagTags()` for an owned entity:
+  `tagsFromEntityWithDefaults()` (the entity's own Metatag values over its
+  global, entity type and bundle defaults), less the tags whose output name
+  (`sortedTags()`) the policy refuses as any meta or link row, then
+  `generateRawElements()` in a render context, so the bubbled token metadata
+  is caught: an owned tag's tokens are never replaced. Neither invokes
+  `hook_metatags_alter`, so the blanking above stays. Only `meta` elements of
+  exactly a name or property and content, and `link` elements of a relation,
+  an address and a type, become rows; each passes the policy in the
+  `metatag` scope (a verification name passes; keys the module sets,
+  sharing keys and denied keys do not), and a verification name the site has
+  its own code for is left out. A `user` or `user.*` cache context, or any
+  exception, drops the whole layer and is logged once per request; the head
+  never varies by visitor. Cacheability: the `metatag_defaults` list tag and
+  the bubbled metadata. The manager is injected as `@?metatag.manager`.
+- The dialog's state carries the layer's rows (`resolved.metatag`) for the
+  Other tags sheet, and, for administrators, the image of Metatag's global
+  defaults and its media item (`metatag_image`) for the Checks row that
+  offers it as the site's image.
+- Installing next to Metatag says which values are no longer used, and that
+  its other tags stay and can be turned off.
+- Without Metatag none of this runs: the hook is never invoked, the manager
+  is NULL and the form alters are `isset()`-guarded.
 
 ## 11. Canvas internals this module depends on
 
@@ -1044,6 +1136,17 @@ that is gone (Canvas fails the page and will not open it in the editor).
 Both read as the scenarios say in `SourcesTreeTest` and `ResolverTest`; the
 dialog's `/state` listed the broken instance as `error` with a complete head.
 
+### The Metatag module (optional)
+
+Not Canvas, but the same rule: each public method used has a row and a test
+that fails if Metatag changes it.
+
+| Dependency | Where used | If Metatag changes it | Caught by |
+|---|---|---|---|
+| `MetatagManagerInterface::tagsFromEntityWithDefaults()` | `Resolver::metatagTags()` | Metatag's tags are dropped and logged; the head is built without them | `MetatagCoexistenceTest::testPassThrough`, `testFailureKeepsHead` |
+| `MetatagManagerInterface::generateRawElements()` (render arrays of `#tag` and `#attributes`; tokens bubble into the render context) | `Resolver::metatagTags()` | the same; a new element shape is left out | `MetatagCoexistenceTest::testPassThrough` (sharing keys included), `testUserContextDropsLayer` |
+| `MetatagManagerInterface::sortedTags()` (tag definitions by id, each with its output `name`) | `Resolver::metatagTags()` | the same; a tag without a definition is generated and judged by its rows | `MetatagCoexistenceTest::testOwnedTagsNotRead`, `testPassThrough` |
+
 ### JavaScript (all in `extension/src/host.ts`)
 
 `check-patterns.mjs` (part of `npm run verify`) refuses `.parent` in any other
@@ -1082,6 +1185,8 @@ guessed write.
 5. `@drupal-canvas/headless-next`'s `toNextMetadata()` should map `og:image:*`
    and `article:*`, set an empty description and no alternates when the head
    has no description or canonical (else the framework keeps the layout's),
+   pass every other `head.meta` and `head.link` entry through as it is
+   (verification codes, AI use, other tags, a feed link with its `type`),
    and the package should export a JSON-LD component for `head.script`. It
    replaces the README's recipe for that adapter and its helper,
    `examples/headless-next/canvas-head.tsx`; `headless-frontend.spec.ts` fails
@@ -1277,8 +1382,17 @@ permission.
   JSON:API and similar). Edit access stays open, because Canvas refuses to
   publish a changed field the publisher cannot edit, and anything stored is
   cleaned before output.
-- The canonical may point at any site: the edit permission's description says
-  so.
+- The canonical and other tags' links may point at any site: the edit
+  permission's description says so.
+- Other tags store rows, never markup: elements `meta` and `link`, the
+  attributes `name`, `property`, `content`, `rel`, `href` and `type` only,
+  never `http-equiv`, `charset` or `itemprop`, no script, data or file
+  address (rows have no other attribute, and `Values::scheme()` refuses
+  those addresses; the policy file cannot change either). A paste
+  is parsed in the dialog only (`paste.ts`, `DOMParser` into an inert
+  document, the one file `check-patterns.mjs` allows it in); the server
+  never receives the pasted text and checks the rows again. Rows a module
+  adds are checked for their structure (section 8).
 - Frontend: no `innerHTML`, no `dangerouslySetInnerHTML`, no `window.open`,
   no submit handlers (enforced by `check-patterns.mjs`); bridge messages are
   accepted only from the parent window; `index.html` loads nothing from
@@ -1394,7 +1508,10 @@ each row names the test that fails when it changes.
 | `PageDraftTest`, `TemplateDraftTest` | the draft transport against real Canvas: editor saves carry our value, the conflict rule, publish, translations (incl. draft-only, the details of a published type, a new translation equal to the default), refusals, duplicate | PHPUnit (kernel) |
 | `CoupledHeadTest` | the HTML head an anonymous visitor gets, with both page caches; non-owned routes untouched; a failing build serves core's head | PHPUnit (kernel) |
 | `HeadlessHeadTest` | the content API head, preview drafts, routes left alone, the runtime requirement | PHPUnit (kernel) |
-| `MetatagCoexistenceTest` | Metatag silent where the head is ours, widgets hidden | PHPUnit (kernel) |
+| `MetatagCoexistenceTest` | Metatag silent where the head is ours, widgets hidden; its other tags passed through once, its sharing and header-like tags left out, the site's code winning, a per-user default or a failure dropping the layer, its defaults invalidating cached pages | PHPUnit (kernel) |
+| `TagPolicyTest`, `HeadAlterTest` | the tag policy file and the floor it cannot lift; `hook_canvas_metatag_head_alter()` (rows in every consumer, attribution, the structural check and its log, scripts restored, cacheability) | PHPUnit (unit, kernel; `tests/modules/canvas_metatag_head_test`) |
+| `extension/src/tags.test.ts`, `paste.test.ts` (vitest) | the dialog's side of the tag policy, AI use, the stop date, the Advanced summary, Output's source words; a paste's verdicts and the Services input | `npm run verify` |
+| Playwright `tags.spec.ts` (`coupled`) | Advanced's new rows to the published head, site AI use and a page's override, Services, Other tags (a site row turned off on a page, paste, refusals with Show), keyboard and axe on the sheet, 200 % zoom, a type's stop date menu and rows | |
 | `ApiTest` | route requirements, state (facts, separator, sources, broken links, the report's verdicts and rules; incl. a template without a node to preview), site (stored links ignored, the currency, what a save changes elsewhere), the registry in the dialog's language, media, writes follow shown values, refused links | PHPUnit (kernel) |
 | `RegistryTest`, `CoverageContractTest`, `PopulateEveryTypeTest`, `NormaliseTest` | every registry attribute has its reader, shapes and groups are consistent; every property offered on a scope has a way in that is not custom JSON-LD, every required fact is offered with its type, a fixture per offered type and scope; each fixture in `tests/fixtures/graphs/<type>[.<case>].<scope>.json` builds its graph, report and verdicts with no custom JSON-LD and only accepted values; one formatted text's list items | PHPUnit (unit) |
 | `RefTargetsTest` | every type end to end on the complex fixture: venues described as places, events pointing at them and at profiles, hidden references never named, jobs (filtered description, workplace address, pay from a decimal, a closed job), recipes (ingredients and steps from multi-value fields), Canvas pages typing values and picking a venue page, a course list | PHPUnit (kernel) |
@@ -1499,6 +1616,13 @@ canvas_metatag.install            install (cache, the page text index),
 config/schema/*.yml               stored shape of site and template values
 data/schema-types.json            structured data types and properties
 data/locales.json                 og:locale territories
+data/head-tag-policy.json         other tags' rules: keys the module sets
+                                  and their controls, denied keys and
+                                  reasons, verification names, crawlers
+                                  (the AI use one), relations, feeds,
+                                  sentences (the floor: Values::TAG_FLOOR)
+canvas_metatag.api.php            hook_canvas_metatag_head_alter() and the
+                                  capabilities alter
 fonts/                            bundled fonts, licence files, coverage
                                   (fonts/build.sh regenerates them)
 src/Values.php                    validation, cascade, text outputs
@@ -1540,6 +1664,11 @@ tests/e2e/host-contract.spec.ts   update first when Canvas changes
   (text and date properties, unless a property says `"ai": false`).
 - New stored key: `Values::KEYS` and its cleaner, the config schema,
   `model.ts`, `text-cases.json`.
+- A key other tags must refuse, or one the dialog now sets: an entry in
+  `data/head-tag-policy.json` (a reason id with its sentence, or the control
+  that sets it); the dialog reads the same file from its state. New robots
+  directives: `Values::robots()`, the order in `Resolver::head()`, the
+  schema, `Robots` in `types.ts` and the Advanced row.
 - A Canvas upgrade: run `host-contract` and `SourcesTest`, then `PageDraftTest`,
   `TemplateDraftTest`, `HeadlessHeadTest`, `InstallTest`; walk the table in
   section 11.

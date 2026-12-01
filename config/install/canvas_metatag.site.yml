@@ -8,6 +8,7 @@ identity:
   colour: ''
   share_fallback: card
   same_as: {  }
+  verification: {  }
 values:
   robots:
     max_image_preview: large

@@ -1,9 +1,14 @@
 import { SegmentedControl, Select } from '@radix-ui/themes';
-import { Fragment } from 'react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 import { useApp } from '../App';
+import { codesAddedWords, newCodes, readCode } from '../paste';
+import { MAX_CODES } from '../tags';
+import { List, NavRow } from './SettingsList';
+import { Btn } from './ui';
 import { identityGaps } from '../checks';
-import { aiOffText, andList, currencyChoices, ownEndingNote, placesText, siteTexts } from '../model';
+import { aiOffText, andList, currencyChoices, ownEndingNote, placesText, siteTexts, writtenRows } from '../model';
 import { detailLabel } from '../custom/project';
 import type { SearchFeatures } from '../types';
 import { Field, useHeld } from './Field';
@@ -52,6 +57,171 @@ const breakable = (text: string) =>
       <span className="seo-nowrap">{part}</span>
     </Fragment>
   ));
+
+/**
+ * Verification codes, then the site's other tags (site-seo "Verification
+ * codes are part of the identity"). Codes save with Site's Save.
+ */
+function Services() {
+  const { state, dispatch, openSheet, locked } = useApp();
+  const server = state.server!;
+  const policy = server.tag_policy;
+  const codes = state.edits.site.identity.verification ?? [];
+  const [text, setText] = useState('');
+  const [bare, setBare] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  // What a paste added besides, in a quiet line: never a red error.
+  const [note, setNote] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const picker = useRef<HTMLDivElement>(null);
+  const pickId = useId();
+  const set = (next: { name: string; code: string }[]) => dispatch({ type: 'edit', scope: 'site', path: 'identity.verification', value: next });
+  // A code removed by keyboard: focus goes to the next code's Remove, or to
+  // the input when none is left.
+  const remove = (index: number) => {
+    flushSync(() => set(codes.filter((_, at) => at !== index)));
+    (list.current?.querySelectorAll<HTMLElement>('button')[index] ?? input.current)?.focus();
+  };
+  // "Which tag is this code for?" in sight, clear of the save bar.
+  useEffect(() => {
+    if (bare !== null) reveal(picker.current);
+  }, [bare]);
+  // A note or an error is about the last paste: saved or discarded, it goes.
+  useEffect(() => {
+    if (!state.siteDirty) {
+      setNote(null);
+      setError(null);
+    }
+  }, [state.siteDirty]);
+  // Every new code that fits is added; what was not is said, never dropped
+  // without a word. A code already listed is not added twice.
+  const add = (found: { name: string; code: string }[], other = 0) => {
+    const { fresh, already } = newCodes(codes, found);
+    const fit = fresh.slice(0, MAX_CODES - codes.length);
+    if (fit.length) set([...codes, ...fit]);
+    setText('');
+    setBare(null);
+    setError(fit.length < fresh.length ? `Use at most ${MAX_CODES} codes.` : null);
+    setNote(codesAddedWords(fit.length, already, other));
+    requestAnimationFrame(() => input.current?.focus());
+  };
+  const read = (pasted: string) => {
+    if (!policy || !pasted.trim()) return;
+    setNote(null);
+    if (codes.length >= MAX_CODES) {
+      setError(`Use at most ${MAX_CODES} codes.`);
+      return;
+    }
+    const found = readCode(pasted, policy);
+    if (found.kind === 'error') {
+      setError(found.error);
+    } else if (found.kind === 'tags') {
+      add(found.codes, found.other);
+    } else {
+      setError(null);
+      setBare(found.code);
+    }
+  };
+  const tags = writtenRows(state.edits.site.values).length;
+  const more = policy?.verification_more ?? [];
+  return (
+    <>
+      {codes.length > 0 && (
+        <ul className="seo-codes" aria-label="Verification codes" ref={list}>
+          {codes.map((row, index) => (
+            <li key={`${row.name}-${index}`} className="seo-code-row">
+              <span>
+                <code>{row.name}</code>
+                <span className="seo-code-value">{row.code}</span>
+              </span>
+              {!locked.site && (
+                <Btn variant="ghost" aria-label={`Remove ${row.name} code ${row.code}`} onClick={() => remove(index)}>
+                  Remove
+                </Btn>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {locked.site ? (
+        <p className="seo-quiet">Only people who administer SEO site settings can add codes.</p>
+      ) : (
+        <Field scope="site" path="identity.verification" label="Paste a verification tag or code" error={error ?? undefined} note={note ?? undefined} noReset>
+          {(field) => (
+            <input
+              ref={input}
+              id={field.id}
+              className="seo-input"
+              spellCheck={false}
+              autoComplete="off"
+              placeholder={'<meta name="…" content="…">'}
+              value={text}
+              aria-invalid={field.invalid || undefined}
+              aria-describedby={field.describedBy}
+              onChange={(event) => {
+                setText(event.target.value);
+                setError(null);
+                setNote(null);
+                // The question was about the code that was there: changed or
+                // cleared, it goes until the new text is read.
+                setBare(null);
+              }}
+              // A paste is read at once, a tag or a bare code alike; typed
+              // text when Enter is pressed or focus leaves.
+              onPaste={(event) => {
+                const pasted = event.clipboardData.getData('text');
+                event.preventDefault();
+                setText(pasted);
+                read(pasted);
+              }}
+              onBlur={(event) => {
+                if (bare === null && !event.relatedTarget?.closest('[data-radix-popper-content-wrapper]')) read(text);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  read(text);
+                }
+              }}
+            />
+          )}
+        </Field>
+      )}
+      {bare !== null && policy && (
+        <div className="seo-field" role="group" aria-labelledby={pickId} ref={picker}>
+          <div className="seo-label-row">
+            <span id={pickId} className="seo-label">Which tag is this code for?</span>
+          </div>
+          <Select.Root onValueChange={(name) => add([{ name, code: bare }])}>
+            <Select.Trigger className="seo-select-box" aria-labelledby={pickId} placeholder="Choose a tag" />
+            <Select.Content position="popper" className="seo-select-content seo-select-fit">
+              {policy.verification.filter((name) => !more.includes(name)).map((name) => (
+                <Select.Item key={name} value={name}>
+                  {name}
+                </Select.Item>
+              ))}
+              {more.length > 0 && (
+                <Select.Group>
+                  <Select.Separator />
+                  <Select.Label>More</Select.Label>
+                  {more.map((name) => (
+                    <Select.Item key={name} value={name}>
+                      {name}
+                    </Select.Item>
+                  ))}
+                </Select.Group>
+              )}
+            </Select.Content>
+          </Select.Root>
+        </div>
+      )}
+      <List>
+        <NavRow label="Other tags" value={tags ? String(tags) : 'None'} onClick={() => openSheet({ kind: 'tags', scope: 'site' })} />
+      </List>
+    </>
+  );
+}
 
 /** Who runs the site, and what every page starts from. One calm scroll. */
 export function SiteView() {
@@ -281,6 +451,9 @@ export function SiteView() {
 
       <h3 className="seo-group-title">Visibility</h3>
       <Visibility scope="site" />
+
+      <h3 className="seo-group-title">Services</h3>
+      <Services />
 
       {server.can.site && ai && !ai.available && (
         <p className="seo-quiet">{aiOffText(ai.reason)}</p>

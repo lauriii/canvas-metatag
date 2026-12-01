@@ -5,6 +5,7 @@ import { Tooltip } from '@radix-ui/themes';
 import { useApp } from '../App';
 import { retiredText } from '../checks';
 import { andList, catchingUp, unsent } from '../model';
+import { keyLabel } from '../tags';
 import type { GraphNode, Head, StatePayload } from '../types';
 import type { CustomNode } from '../custom/CustomSheet';
 import { Btn, reveal } from './ui';
@@ -96,35 +97,70 @@ const escape = (text: string) =>
       ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char]!,
   );
 
-/** The head as rows (name, value) and as the tags themselves. */
-function rows(head: Head): { name: string; value: string; tag: string }[] {
+/**
+ * Where an added row comes from, in words (seo-dialog "Output says where
+ * each added tag comes from").
+ */
+export function sourceWords(source: string, server: StatePayload, row: Record<string, string>): string {
+  const target = server.target;
+  const here = target?.scope === 'template' ? `Every ${target.label}` : 'This page';
+  if (source === 'site') return 'Site';
+  if (source === 'target') return here;
+  if (source === 'verification') return 'Site · Verification';
+  if (source === 'metatag') return 'Metatag module';
+  if (source.startsWith('module:')) {
+    const module = source.slice('module:'.length);
+    return `Added by ${(server.resolved?.modules as Record<string, string> | undefined)?.[module] ?? module}`;
+  }
+  if (source === 'ai_use') {
+    const key = (row.content ?? '').startsWith('ai-training') ? 'ai_training' : 'ai_answers';
+    const own = target?.values.robots?.[key] !== undefined || target?.from_default.robots?.[key] !== undefined;
+    return `${own ? here : 'Site'} · AI use`;
+  }
+  return '';
+}
+
+/**
+ * The head as rows (name, value, source) and as the tags themselves, in the
+ * order they are emitted: the title, the meta tags, the links. A link is
+ * named as the Other tags sheet names it ("link · me", "RSS feed"); the
+ * canonical keeps its own name.
+ */
+export function rows(
+  head: Head,
+  from: (list: 'meta' | 'link', index: number, row: Record<string, string>) => string,
+  feeds: Record<string, string> = {},
+): { name: string; value: string; tag: string; from: string }[] {
   const attributes = (row: Record<string, string>) =>
     Object.entries(row)
       .map(([key, value]) => `${key}="${escape(String(value))}"`)
       .join(' ');
-  const meta = head.meta.map((row) => ({
+  const meta = head.meta.map((row, index) => ({
     name: row.name ?? row.property ?? row['http-equiv'] ?? 'meta',
     value: row.content ?? '',
     tag: `<meta ${attributes(row)}>`,
+    from: from('meta', index, row),
   }));
-  const link = head.link.map((row) => ({
-    name: row.hreflang ? `${row.rel} (${row.hreflang})` : (row.rel ?? 'link'),
+  const link = head.link.map((row, index) => ({
+    name:
+      row.rel === 'canonical'
+        ? 'canonical'
+        : row.hreflang
+          ? `link · ${row.rel} (${row.hreflang})`
+          : keyLabel({ element: 'link', key: row.rel ?? '', ...(row.type ? { type: row.type } : {}) }, feeds) + (row.type && !feeds[row.type] ? ` (${row.type})` : ''),
     value: row.href ?? '',
     tag: `<link ${attributes(row)}>`,
+    from: from('link', index, row),
   }));
-  // Search first (title, description, robots, canonical), then the rest as emitted.
-  const search = (row: { name: string }) =>
-    ['description', 'robots', 'canonical'].includes(row.name);
   return [
     {
       name: 'title',
       value: head.title,
       tag: `<title>${escape(head.title)}</title>`,
+      from: '',
     },
-    ...meta.filter(search),
-    ...link.filter(search),
-    ...meta.filter((row) => !search(row)),
-    ...link.filter((row) => !search(row)),
+    ...meta,
+    ...link,
   ];
 }
 
@@ -273,7 +309,13 @@ export function OutputSheet(props: { section?: 'schema'; focus?: string }) {
   const [json, setJson] = useState(false);
   const server = state.server!;
   const head = server.resolved?.head;
-  const list = head ? rows(head) : [];
+  const sources = server.resolved?.sources ?? [];
+  const list = head
+    ? rows(head, (kind, index, row) => {
+        const source = sources.find((one) => one.list === kind && one.index === index)?.source;
+        return source ? sourceWords(source, server, row) : '';
+      }, server.tag_policy?.feeds)
+    : [];
   const graph = jsonLd(head);
   // Rows that are about to change are not current.
   const busy = catchingUp(state) || undefined;
@@ -316,7 +358,11 @@ export function OutputSheet(props: { section?: 'schema'; focus?: string }) {
               <div key={index} style={{ display: 'contents' }}>
                 <dt>{row.name}</dt>
                 {/* Whole, wrapped: a cut value could not be read by keyboard or touch. */}
-                <dd lang={server.langcode}>{row.value}</dd>
+                <dd lang={server.langcode}>
+                  {row.value}
+                  {/* Where it comes from, as the structured data says it. */}
+                  {row.from && <span className="seo-chip">{row.from}</span>}
+                </dd>
               </div>
             ))}
           </dl>

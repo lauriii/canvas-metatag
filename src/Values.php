@@ -97,9 +97,58 @@ final class Values {
   private const UNSAFE = '/[\x{00}-\x{08}\x{0B}\x{0C}\x{0E}-\x{1F}\x{7F}-\x{9F}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u';
 
   private const KEYS = [
-    'page' => ['title', 'title_end', 'canonical', 'social', 'robots', 'schema'],
-    'template' => ['title', 'title_end', 'description', 'social', 'robots', 'schema'],
-    'site' => ['title_end', 'robots', 'schema'],
+    'page' => ['title', 'title_end', 'canonical', 'social', 'robots', 'schema', 'expires', 'tags'],
+    'template' => ['title', 'title_end', 'description', 'social', 'robots', 'schema', 'expires', 'tags'],
+    'site' => ['title_end', 'robots', 'schema', 'tags'],
+  ];
+
+  /**
+   * What the tag policy file can never lift (data/head-tag-policy.json).
+   *
+   * The elements a row may be and the relations a link may have. The rest
+   * of the floor is code: a row is only ever element, attr (name, property
+   * or rel), key, value and a feed's type, so `http-equiv`, `charset` and
+   * `itemprop` cannot be one; scheme() refuses script, data and file
+   * addresses.
+   */
+  private const TAG_FLOOR = [
+    'elements' => ['meta', 'link'],
+    'relations' => ['me', 'author', 'license', 'alternate'],
+  ];
+
+  /**
+   * Other tags one scope may hold, and of one key.
+   */
+  private const MAX_TAGS = 20;
+  private const MAX_PER_KEY = 10;
+
+  /**
+   * Verification codes the identity may hold.
+   */
+  private const MAX_CODES = 10;
+
+  /**
+   * A row's key: a short name of plain characters.
+   */
+  private const TAG_KEY = '/^[A-Za-z][A-Za-z0-9:._-]{0,63}$/D';
+
+  /**
+   * A path on the public base.
+   *
+   * One leading slash, so it can never become a protocol-relative URL. The
+   * ASCII characters RFC 3986 allows in a path, query and fragment, and
+   * non-ASCII text that is not a control, format or space character: nothing
+   * that could end an attribute or a string. The canonical refuses a
+   * fragment before it reads this.
+   */
+  private const PATH = '~^/(?!/)(?:[A-Za-z0-9\-._\~!$&\'()*+,;=:@%/?#]|[^\x00-\x7F\p{C}\p{Z}])*$~uD';
+
+  /**
+   * The AI use directives, by stored key and value. Allowed emits nothing.
+   */
+  public const AI_USE = [
+    'ai_answers' => ['own' => 'ai-grounding:disallowextended', 'deny' => 'ai-grounding:disallow'],
+    'ai_training' => ['deny' => 'ai-training:disallow'],
   ];
 
   private const PREVIEWS = ['none', 'standard', 'large'];
@@ -204,6 +253,8 @@ final class Values {
         'social' => self::social($item, $value, $errors),
         'robots' => self::robots($item, $errors),
         'schema' => self::schema($item, $value, $inheritedType, $accepts === NULL, $scope, $origin, $errors, $paths, $context),
+        'expires' => self::expires($item, $scope, $accepts, $errors),
+        'tags' => self::tags($item, $scope, $accepts, $errors),
       };
     }
     return [self::canon($clean), $errors];
@@ -227,6 +278,7 @@ final class Values {
       'colour' => '',
       'share_fallback' => 'card',
       'same_as' => [],
+      'verification' => [],
     ];
 
     $kind = $input['kind'] ?? $clean['kind'];
@@ -310,7 +362,236 @@ final class Values {
         $errors["identity.same_as.$index"] = sprintf('Line %d is not a full address. Start with https://.', $index + 1);
       }
     }
+
+    // Verification codes: a service's tag name from the policy and its
+    // code. A name may repeat, for a site with several owners; a code
+    // repeated under one name is kept once.
+    $codes = $input['verification'] ?? [];
+    if (!is_array($codes) || !array_is_list($codes)) {
+      $errors['identity.verification'] = self::INVALID;
+      $codes = [];
+    }
+    $names = self::tagPolicy()['verification'];
+    foreach ($codes as $index => $row) {
+      $path = "identity.verification.$index";
+      if (count($clean['verification']) === self::MAX_CODES) {
+        $errors[$path] = sprintf('Use at most %d codes.', self::MAX_CODES);
+        break;
+      }
+      $name = is_array($row) && is_string($row['name'] ?? NULL) ? strtolower($row['name']) : NULL;
+      $code = is_array($row) && is_string($row['code'] ?? NULL) ? trim($row['code']) : NULL;
+      if ($name === NULL || !in_array($name, $names, TRUE)) {
+        $errors["$path.name"] = 'Choose which tag this code is for.';
+      }
+      elseif ($code === NULL || !preg_match('/^[A-Za-z0-9_.=-]{1,128}$/D', $code)) {
+        $errors["$path.code"] = "This doesn't look like a code. Paste the code or the whole tag.";
+      }
+      elseif (!in_array(['name' => $name, 'code' => $code], $clean['verification'], TRUE)) {
+        $clean['verification'][] = ['name' => $name, 'code' => $code];
+      }
+    }
     return [$clean, $errors];
+  }
+
+  /**
+   * The tag policy: data/head-tag-policy.json with the floor applied.
+   */
+  public static function tagPolicy(): array {
+    static $policy = NULL;
+    if ($policy === NULL) {
+      $file = (string) file_get_contents(dirname(__DIR__) . '/data/head-tag-policy.json');
+      $policy = self::floor(json_decode($file, TRUE, 16, JSON_THROW_ON_ERROR));
+    }
+    return $policy;
+  }
+
+  /**
+   * A decoded policy file with its defaults and the floor it cannot lift.
+   */
+  private static function floor(array $data): array {
+    unset($data['$comment']);
+    $data += [
+      'controls' => [],
+      'owned' => [],
+      'owned_prefixes' => [],
+      'names' => [],
+      'verification' => [],
+      'verification_suffixes' => [],
+      'crawlers' => [],
+      'ai_use_crawler' => '',
+      'denied' => [],
+      'reasons' => [],
+      'relations' => [],
+      'feeds' => [],
+      'messages' => [],
+    ];
+    // The floor, whatever the file says: a file can narrow the relations,
+    // never widen them.
+    $data['elements'] = self::TAG_FLOOR['elements'];
+    $data['relations'] = array_values(array_intersect($data['relations'], self::TAG_FLOOR['relations']));
+    // The crawler AI use is emitted for is never a row.
+    $data['crawlers'] = array_values(array_unique(array_filter([...$data['crawlers'], $data['ai_use_crawler']])));
+    return $data;
+  }
+
+  /**
+   * The identity of a row: what the nearest scope wins and turns off.
+   *
+   * `meta:<key>` for a name and a property alike, `link:<rel>`, with
+   * `:<type>` for a feed. Keys compare without case.
+   */
+  private static function tagIdentity(array $row): string {
+    $key = strtolower((string) ($row['key'] ?? ''));
+    if (($row['element'] ?? '') === 'link') {
+      return "link:$key" . (isset($row['type']) ? ':' . strtolower((string) $row['type']) : '');
+    }
+    return "meta:$key";
+  }
+
+  /**
+   * Why a row's element and key are refused at a scope, or NULL.
+   *
+   * The rules of other-tags without the row's value: the shape, the key,
+   * keys the module sets (with the control that sets them), denied keys and
+   * the relations a link may have.
+   *
+   * @param array $row
+   *   The row: element, attr, key and, for a link, type.
+   * @param string $scope
+   *   'page', 'template' or 'site'; 'metatag' for a tag of the Metatag
+   *   module, whose verification names pass (the site's own codes win over
+   *   them in the resolver).
+   *
+   * @return array{message: string, control?: string, reason?: string}|null
+   *   The sentence, and the policy's control or reason id it comes from.
+   */
+  public static function tagProblem(array $row, string $scope): ?array {
+    $policy = self::tagPolicy();
+    $messages = $policy['messages'];
+    $element = $row['element'] ?? NULL;
+    $key = $row['key'] ?? NULL;
+    if (!in_array($element, $policy['elements'], TRUE)) {
+      return ['message' => $messages['element']];
+    }
+    $attr = $row['attr'] ?? NULL;
+    if ($element === 'meta' ? !in_array($attr, ['name', 'property'], TRUE) : $attr !== 'rel') {
+      return ['message' => self::INVALID];
+    }
+    if (!is_string($key) || !preg_match(self::TAG_KEY, $key)) {
+      return ['message' => $messages['key']];
+    }
+    $lower = strtolower($key);
+    $owned = static function (string $id, string $shown, string $control) use ($policy, $messages): array {
+      return [
+        'message' => strtr($messages['owned'], [
+          '%key' => $policy['names'][$id] ?? $shown,
+          '%where' => $policy['controls'][$control]['where'] ?? '',
+        ]),
+        'control' => $control,
+      ];
+    };
+    if ($element === 'link') {
+      if (isset($policy['owned']["link:$lower"])) {
+        return $owned("link:$lower", $lower, $policy['owned']["link:$lower"]);
+      }
+      $type = $row['type'] ?? NULL;
+      $feed = is_string($type) && isset($policy['feeds'][strtolower($type)]);
+      if (!in_array($lower, $policy['relations'], TRUE) || ($lower === 'alternate' ? !$feed : $type !== NULL)) {
+        return ['message' => $messages['relation']];
+      }
+      return NULL;
+    }
+    if (array_key_exists('type', $row)) {
+      return ['message' => self::INVALID];
+    }
+    if (in_array($lower, $policy['verification'], TRUE)) {
+      return match ($scope) {
+        'metatag' => NULL,
+        'site' => $owned($lower, $lower, 'services'),
+        default => ['message' => $messages['site_only'], 'reason' => 'site_only'],
+      };
+    }
+    // Another service's ownership proof, by the shape of its name: the site's
+    // too, though Services does not list it (a row at Site).
+    if ($scope === 'page' || $scope === 'template') {
+      foreach ($policy['verification_suffixes'] as $suffix) {
+        if (str_ends_with($lower, $suffix)) {
+          return ['message' => $messages['site_only'], 'reason' => 'site_only'];
+        }
+      }
+    }
+    if (in_array($lower, $policy['crawlers'], TRUE)) {
+      return ['message' => $policy['reasons']['crawler'], 'reason' => 'crawler'];
+    }
+    if (isset($policy['denied'][$lower])) {
+      return ['message' => $policy['reasons'][$policy['denied'][$lower]], 'reason' => $policy['denied'][$lower]];
+    }
+    if (isset($policy['owned'][$lower])) {
+      return $owned($lower, $lower, $policy['owned'][$lower]);
+    }
+    foreach ($policy['owned_prefixes'] as $prefix => $control) {
+      if (str_starts_with($lower, $prefix)) {
+        return $owned($lower, $lower, $control);
+      }
+    }
+    return NULL;
+  }
+
+  /**
+   * Why a row's typed value is refused, or NULL.
+   *
+   * A script, data or file address anywhere (scheme(): whitespace and
+   * controls before the colon do not hide one); for a link, an address that
+   * is neither absolute http(s) nor a path from `/`. A meta row's content is
+   * otherwise plain text, so that app links pass.
+   */
+  private static function tagValueProblem(array $value, bool $content): ?string {
+    $messages = self::tagPolicy()['messages'];
+    $texts = isset($value['text']) ? [$value['text']] : array_column($value['parts'] ?? [], 'text');
+    $scheme = $texts === [] ? NULL : self::scheme(self::strip($texts[0]));
+    if ($scheme !== NULL) {
+      return strtr($messages['scheme'], ['%scheme' => $scheme]);
+    }
+    if (!$content && isset($value['text']) && !self::isTagAddress($value['text'])) {
+      return $messages['address'];
+    }
+    return NULL;
+  }
+
+  /**
+   * An absolute http(s) address of at most 2048 characters, or a PATH.
+   */
+  private static function isTagAddress(string $address): bool {
+    return strlen($address) <= 2048 && (self::isHttpUrl($address) || preg_match(self::PATH, $address));
+  }
+
+  /**
+   * The other tags that apply: per key, the nearest layer that has it.
+   *
+   * @param array<string, list<array>> $layers
+   *   Source => clean rows, outermost first (metatag, site, target). The
+   *   nearest layer that mentions a key wins it with all its rows; a row
+   *   with `off` takes the key from the layers before it.
+   *
+   * @return list<array{row: array, source: string}>
+   *   The rows that are emitted, each layer's in its stored order.
+   */
+  public static function cascadeTags(array $layers): array {
+    $winner = [];
+    foreach ($layers as $source => $rows) {
+      foreach ($rows as $row) {
+        $winner[self::tagIdentity($row)] = $source;
+      }
+    }
+    $out = [];
+    foreach ($layers as $source => $rows) {
+      foreach ($rows as $row) {
+        if (empty($row['off']) && $winner[self::tagIdentity($row)] === $source) {
+          $out[] = ['row' => $row, 'source' => (string) $source];
+        }
+      }
+    }
+    return $out;
   }
 
   /**
@@ -332,7 +613,9 @@ final class Values {
   /**
    * The effective values: the target over the site layer.
    *
-   * Only the title ending and the robots directives exist at site level.
+   * Only the title ending, the robots directives (AI use included) and other
+   * tags exist at site level. Other tags layer per key with the Metatag
+   * module's: cascadeTags().
    */
   public static function cascade(array $target, array $site): array {
     $effective = $target;
@@ -343,6 +626,7 @@ final class Values {
     if ($robots) {
       $effective['robots'] = $robots;
     }
+    unset($effective['tags']);
     return $effective;
   }
 
@@ -468,7 +752,10 @@ final class Values {
     if ($scope !== 'template') {
       return FALSE;
     }
+    // An other tag's value composes as a title-like text; only a meta row's
+    // content is text (tags(): a link's address is one value).
     return in_array($path, ['title', 'description', 'social.title', 'social.description'], TRUE)
+      || preg_match('/^tags\.\d+\.value$/D', $path) === 1
       || (str_starts_with($path, 'schema.props.') && !empty($prop['compose']) && empty($prop['html']));
   }
 
@@ -1271,13 +1558,7 @@ final class Values {
       $errors['canonical'] = 'Leave out the # and everything after it.';
       return NULL;
     }
-    $valid = is_string($value) && mb_strlen($value) <= 2048 && (
-      // A path on the public base: one leading slash, so it can never become
-      // a protocol-relative URL. The ASCII characters RFC 3986 allows in a
-      // path and query, and non-ASCII text that is not a control, format or
-      // space character: nothing that could end an attribute or a string.
-      preg_match('~^/(?!/)(?:[A-Za-z0-9\-._\~!$&\'()*+,;=:@%/?]|[^\x00-\x7F\p{C}\p{Z}])*$~uD', $value) || self::isHttpUrl($value)
-    );
+    $valid = is_string($value) && mb_strlen($value) <= 2048 && (preg_match(self::PATH, $value) || self::isHttpUrl($value));
     if (!$valid) {
       $errors['canonical'] = 'Enter a full address that starts with https://, or a path that starts with /.';
       return NULL;
@@ -1310,6 +1591,143 @@ final class Values {
   }
 
   /**
+   * Cleans the stop date: a date, or a date and a time of day.
+   *
+   * Typed at page scope; at template scope also a date field. Never a site
+   * setting (KEYS), and never a page date fact: First published and Last
+   * updated are always past, so one would take every item out of search at
+   * once (value-links). It never composes.
+   */
+  private static function expires(mixed $value, string $scope, ?callable $accepts, array &$errors): ?array {
+    if (is_array($value) && array_key_exists('fact', $value)) {
+      $errors['expires'] = $scope === 'template' ? self::FIELD : self::NOT_HERE;
+      return NULL;
+    }
+    $before = $errors;
+    $clean = self::value($value, 'expires', 'date', $scope, $accepts, 255, $errors);
+    if (isset($clean['text']) && !self::isStopDate($clean['text'])) {
+      // Whatever else is wrong with the text, a date is what it needs.
+      $errors = $before;
+      $errors['expires'] = 'Enter a date.';
+      return NULL;
+    }
+    return $clean;
+  }
+
+  /**
+   * Whether typed text is a calendar date, optionally with a time of day.
+   *
+   * `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`, in the site's time zone.
+   */
+  private static function isStopDate(string $text): bool {
+    return preg_match('/^(\d{4})-(\d{2})-(\d{2})(?:T(?:[01]\d|2[0-3]):[0-5]\d)?$/D', $text, $m) === 1
+      && checkdate((int) $m[2], (int) $m[3], (int) $m[1]);
+  }
+
+  /**
+   * Other tags cleaned in read mode, for a scope or for 'metatag'.
+   */
+  public static function readTags(array $rows, string $scope): array {
+    $errors = [];
+    return self::tags(array_values($rows), $scope, NULL, $errors);
+  }
+
+  /**
+   * Cleans other tags: meta and link rows, never markup (other-tags).
+   *
+   * Write mode refuses a row with the policy's sentence at `tags.<n>.key`
+   * or `tags.<n>.value`; read mode leaves it out. Rows keep their order;
+   * exact duplicates go. A row turned `off` names an inherited key, at page
+   * and template scope only.
+   */
+  private static function tags(mixed $value, string $scope, ?callable $accepts, array &$errors): array {
+    $read = $accepts === NULL;
+    $policy = self::tagPolicy();
+    if (!is_array($value) || !array_is_list($value)) {
+      $errors['tags'] = self::INVALID;
+      return [];
+    }
+    // The Metatag module's tags are not capped: its defaults list every tag
+    // it renders, sharing tags first, and the ones this module sets are only
+    // left out below. A cap before that would cut the tags that pass.
+    $capped = $scope !== 'metatag';
+    // A key turned off is not a row: rows and keys turned off are capped
+    // apart, at 20 each.
+    $off = static fn (mixed $row): bool => is_array($row) && array_key_exists('off', $row);
+    $offs = count(array_filter($value, $off));
+    if ($capped && max(count($value) - $offs, $offs) > self::MAX_TAGS) {
+      if (!$read) {
+        $errors['tags'] = $policy['messages'][$offs > self::MAX_TAGS ? 'offs' : 'rows'];
+        return [];
+      }
+      $counts = [0, 0];
+      $value = array_values(array_filter($value, static function (mixed $row) use (&$counts, $off): bool {
+        return ++$counts[(int) $off($row)] <= self::MAX_TAGS;
+      }));
+    }
+    $clean = [];
+    $seen = [];
+    $per_key = [];
+    foreach ($value as $index => $row) {
+      $path = "tags.$index";
+      if (!is_array($row)) {
+        $errors[$path] = self::INVALID;
+        continue;
+      }
+      $problem = self::tagProblem($row, $scope);
+      if ($problem !== NULL) {
+        $errors["$path.key"] = $problem['message'];
+        continue;
+      }
+      $meta = $row['element'] === 'meta';
+      $out = [
+        'element' => $row['element'],
+        'attr' => $row['attr'],
+        'key' => $meta ? $row['key'] : strtolower($row['key']),
+      ]
+        + (isset($row['type']) ? ['type' => strtolower($row['type'])] : []);
+      if (array_key_exists('off', $row)) {
+        if ($scope === 'site' || $row['off'] !== TRUE || array_key_exists('value', $row)) {
+          $errors[$path] = self::NOT_HERE;
+          continue;
+        }
+        $out['off'] = TRUE;
+      }
+      else {
+        $before = count($errors);
+        // A meta row's content composes at template scope, as a title-like
+        // text; a link's address is one value, read by machines.
+        $found = self::value($row['value'] ?? NULL, "$path.value", $meta ? 'text' : 'address', $scope, $accepts, $meta ? 1000 : 2048, $errors, $meta && $scope === 'template');
+        if ($found === NULL || (!$read && count($errors) > $before)) {
+          continue;
+        }
+        if ($scope !== 'template' && !isset($found['text'])) {
+          $errors["$path.value"] = self::NOT_HERE;
+          continue;
+        }
+        $problem = self::tagValueProblem($found, $meta);
+        if ($problem !== NULL) {
+          $errors["$path.value"] = $problem;
+          continue;
+        }
+        $out['value'] = $found;
+      }
+      $identity = self::tagIdentity($out);
+      $per_key[$identity] = ($per_key[$identity] ?? 0) + 1;
+      if ($capped && $per_key[$identity] > self::MAX_PER_KEY) {
+        $errors["$path.key"] = strtr($policy['messages']['per_key'], ['%key' => $out['key']]);
+        continue;
+      }
+      $hash = self::json(self::canon($out));
+      if (!isset($seen[$hash])) {
+        $seen[$hash] = TRUE;
+        $clean[] = $out;
+      }
+    }
+    return $clean;
+  }
+
+  /**
    * Cleans the `robots` map: real booleans, a bounded integer, an enum.
    */
   private static function robots(mixed $value, array &$errors): array {
@@ -1320,9 +1738,12 @@ final class Values {
     $clean = [];
     foreach ($value as $key => $item) {
       $error = match ($key) {
-        'noindex', 'nofollow', 'nosnippet' => is_bool($item) ? NULL : self::INVALID,
+        'noindex', 'nofollow', 'nosnippet', 'noimageindex' => is_bool($item) ? NULL : self::INVALID,
         'max_snippet' => is_int($item) && $item >= -1 && $item <= 1000 ? NULL : 'Enter a number from 0 to 1000, or -1 for no limit.',
+        'max_video_preview' => is_int($item) && $item >= -1 && $item <= 3600 ? NULL : 'Enter a number of seconds from 0 to 3600, or -1 for no limit.',
         'max_image_preview' => in_array($item, self::PREVIEWS, TRUE) ? NULL : self::LITERAL['enum'],
+        'ai_answers' => in_array($item, ['allow', 'own', 'deny'], TRUE) ? NULL : self::LITERAL['enum'],
+        'ai_training' => in_array($item, ['allow', 'deny'], TRUE) ? NULL : self::LITERAL['enum'],
         default => self::NOT_HERE,
       };
       if ($error === NULL) {

@@ -1,0 +1,119 @@
+{
+  "$comment": "The rules for other tags (the other-tags capability): what a meta or link row may not be, and why. Rules only, never a catalogue of tags. Values reads it on write and on output; the dialog gets it in its state as tag_policy. Keys are compared in lower case. The elements and link relations are a floor in Values::TAG_FLOOR that this file cannot lift; the attributes a row is made of and the refused schemes are code. The protocol names below are the names services read, never shown as labels. A key ending in one of verification_suffixes is an ownership proof too: like the listed names, only the site may hold it.",
+  "controls": {
+    "title": { "where": "Search › Title", "tab": "search", "field": "title" },
+    "description": { "where": "Search › Description", "tab": "search", "field": "description" },
+    "advanced": { "where": "Search › Advanced", "tab": "search", "field": "robots.nofollow" },
+    "canonical": { "where": "Search › Advanced", "tab": "search", "field": "canonical" },
+    "stop": { "where": "Search › Advanced", "tab": "search", "field": "expires" },
+    "social_title": { "where": "Social › Title", "tab": "social", "field": "social.title" },
+    "social_description": { "where": "Social › Description", "tab": "social", "field": "social.description" },
+    "social_image": { "where": "Social › Image", "tab": "social", "field": "social.image" },
+    "type": { "where": "Schema", "tab": "schema", "field": "schema.type" },
+    "site": { "where": "Site › Identity", "scope": "site", "tab": "identity", "field": "identity.name" },
+    "services": { "where": "Site › Services", "scope": "site", "tab": "identity", "field": "identity.verification" }
+  },
+  "owned": {
+    "title": "title",
+    "description": "description",
+    "robots": "advanced",
+    "og:type": "type",
+    "og:site_name": "site",
+    "og:title": "social_title",
+    "og:description": "social_description",
+    "og:url": "canonical",
+    "og:image": "social_image",
+    "article:published_time": "type",
+    "article:modified_time": "type",
+    "article:expiration_time": "stop",
+    "twitter:card": "social_image",
+    "twitter:title": "social_title",
+    "twitter:description": "social_description",
+    "twitter:image": "social_image",
+    "link:canonical": "canonical"
+  },
+  "owned_prefixes": {
+    "og:image:": "social_image",
+    "twitter:image:": "social_image"
+  },
+  "names": {
+    "link:canonical": "The canonical address"
+  },
+  "verification": [
+    "google-site-verification",
+    "msvalidate.01",
+    "yandex-verification",
+    "baidu-site-verification",
+    "naver-site-verification",
+    "p:domain_verify",
+    "facebook-domain-verification"
+  ],
+  "verification_suffixes": ["-site-verification", "-domain-verification", "domain_verify"],
+  "verification_more": [
+    "yandex-verification",
+    "baidu-site-verification",
+    "naver-site-verification"
+  ],
+  "crawlers": ["googlebot", "googlebot-news", "bingbot"],
+  "ai_use_crawler": "bingbot",
+  "denied": {
+    "refresh": "redirect",
+    "set-cookie": "redirect",
+    "content-security-policy": "header",
+    "x-ua-compatible": "header",
+    "cleartype": "header",
+    "cache-control": "header",
+    "expires": "header",
+    "pragma": "header",
+    "referrer": "referrer",
+    "viewport": "theme",
+    "color-scheme": "theme",
+    "application-name": "theme",
+    "mobile-web-app-capable": "theme",
+    "apple-mobile-web-app-capable": "theme",
+    "apple-mobile-web-app-title": "theme",
+    "apple-mobile-web-app-status-bar-style": "theme",
+    "generator": "software",
+    "og:locale": "language",
+    "og:locale:alternate": "language",
+    "og:email": "personal",
+    "og:phone_number": "personal",
+    "profile:gender": "personal"
+  },
+  "reasons": {
+    "redirect": "Not allowed: it acts like a server header and can redirect visitors.",
+    "header": "Not allowed: it acts like a server header.",
+    "crawler": "Not allowed: it combines with Show in search results and could hide the page. Use the settings in Search.",
+    "theme": "Set by the theme.",
+    "referrer": "Not allowed: it changes which address browsers send to other sites.",
+    "software": "Not allowed: it tells everyone which software runs the site.",
+    "language": "Not allowed: the language comes from the page's translations.",
+    "personal": "Not allowed: personal data does not belong in the page head."
+  },
+  "relations": ["me", "author", "license", "alternate"],
+  "feeds": {
+    "application/rss+xml": "RSS",
+    "application/atom+xml": "Atom",
+    "application/feed+json": "JSON Feed"
+  },
+  "messages": {
+    "key": "Use letters, digits and : . _ - only, starting with a letter.",
+    "owned": "%key is set in %where.",
+    "site_only": "Verification codes belong to the whole site.",
+    "relation": "Only profile, author, license and feed links can be added.",
+    "language_link": "Language links come from the page's translations.",
+    "scheme": "Addresses starting with %scheme: are not allowed.",
+    "content": "Use at most 1000 characters.",
+    "address": "Enter a full address that starts with https://, or a path that starts with /.",
+    "rows": "Use at most 20 tags here. Remove one first.",
+    "offs": "Turn off at most 20 inherited tags here. Turn one back on first.",
+    "per_key": "Use at most 10 %key tags.",
+    "script": "Scripts belong in the theme.",
+    "element": "Only meta and link tags can be added.",
+    "attribute": "Not allowed: it has an attribute other than name, property, content, rel, href and type.",
+    "nothing": "No meta or link tag found. Paste the whole tag, starting with <meta or <link.",
+    "too_long": "Paste at most 20,000 characters.",
+    "already": "Already here",
+    "added": "Will be added"
+  }
+}

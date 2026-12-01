@@ -569,6 +569,36 @@ trait SeoFixtureTrait {
   }
 
   /**
+   * Every meta and link element of an HTML head but core's own, in order.
+   *
+   * @return array{meta: list<array<string, string>>, link: list<array<string, string>>}
+   *   The attributes of each, as a browser parses them.
+   */
+  protected static function headRows(Response $response): array {
+    $document = (new HTML5())->loadHTML((string) $response->getContent());
+    $head = $document->getElementsByTagName('head')->item(0);
+    self::assertNotNull($head);
+    $rows = ['meta' => [], 'link' => []];
+    foreach (['meta', 'link'] as $tag) {
+      foreach ($head->getElementsByTagName($tag) as $element) {
+        $map = [];
+        foreach ($element->attributes as $attribute) {
+          $map[$attribute->nodeName] = $attribute->nodeValue;
+        }
+        // Core's links are relative (its favicon, stylesheets); the module's
+        // are absolute.
+        $core = isset($map['charset'])
+          || in_array($map['name'] ?? '', ['Generator', 'MobileOptimized', 'HandheldFriendly', 'viewport'], TRUE)
+          || ($tag === 'link' && !preg_match('~^https?://~', $map['href'] ?? ''));
+        if (!$core) {
+          $rows[$tag][] = $map;
+        }
+      }
+    }
+    return $rows;
+  }
+
+  /**
    * Reads the head of an HTML response the way a browser parses it.
    *
    * @return array{titles: list<string>, meta: list<array<string, string>>, links: list<array<string, string>>, json_ld: list<array>, injected: int}

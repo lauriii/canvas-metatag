@@ -6,6 +6,7 @@ import { ApiError } from './api';
 import type { EditorToken, HostContext } from './host';
 import { durationText, groupLine, hoursLine, parseHours } from './controls';
 import { dateWords } from './readback';
+import { tagIdentity } from './tags';
 import { set as setJson, value as readJson } from './custom/doc';
 import { MODULE_IDS } from './custom/validate';
 import {
@@ -39,6 +40,7 @@ import type {
   State,
   StatePayload,
   Tab,
+  TagRow,
   Texts,
   Value,
   Verdict,
@@ -374,9 +376,16 @@ export function leaveOut(
 
 // Paths and canonical form.
 
+/** A position in a list, as a path names it ("tags.2.value"). */
+const INDEX = /^\d+$/;
+
 export function getPath(values: unknown, path: string): unknown {
   let at = values;
   for (const key of path.split('.')) {
+    if (Array.isArray(at) && INDEX.test(key)) {
+      at = at[Number(key)];
+      continue;
+    }
     if (!isObj(at) || !Object.hasOwn(at, key)) {
       return undefined;
     }
@@ -385,10 +394,19 @@ export function getPath(values: unknown, path: string): unknown {
   return at;
 }
 
-/** A copy with the leaf at `path` set; `undefined` removes it and the maps it empties. */
+/**
+ * A copy with the leaf at `path` set; `undefined` removes it and the maps it
+ * empties. A position in a list (other tags' rows) is set in a copy of the
+ * list; the row itself stays.
+ */
 export function setPath<T>(values: T, path: string, value: unknown): T {
   const dot = path.indexOf('.');
   const key = dot < 0 ? path : path.slice(0, dot);
+  if (Array.isArray(values) && INDEX.test(key)) {
+    const list = [...values];
+    list[Number(key)] = dot < 0 ? value : setPath(list[Number(key)], path.slice(dot + 1), value);
+    return list as T;
+  }
   const copy: Obj = { ...(isObj(values) ? values : {}) };
   const next = dot < 0 ? value : setPath(copy[key], path.slice(dot + 1), value);
   if (
@@ -402,7 +420,7 @@ export function setPath<T>(values: T, path: string, value: unknown): T {
   return copy as T;
 }
 
-function pruned(value: unknown, key?: string): unknown {
+function pruned(value: unknown, key?: string, sending = false): unknown {
   // The empty values that are stored: "No ending", and "Someone else" not
   // named yet (an organizer or author on a Canvas page; Values::canon()).
   if ((key === 'title_end' || key === 'organizer' || key === 'author') && isObj(value) && value.text === '' && Object.keys(value).length === 1) {
@@ -413,13 +431,18 @@ function pruned(value: unknown, key?: string): unknown {
   if (key === 'parts' && Array.isArray(value) && value.length) {
     return value;
   }
+  // An other tag being added, without a key or a value yet, is the working
+  // copy's only: never sent, never compared with what was.
+  if (sending && key === 'tags' && Array.isArray(value)) {
+    value = value.filter(isSentRow);
+  }
   if (Array.isArray(value)) {
-    const list = value.map((item) => pruned(item)).filter((item) => item !== undefined);
+    const list = (value as unknown[]).map((item) => pruned(item, undefined, sending)).filter((item) => item !== undefined);
     return list.length ? list : undefined;
   }
   if (isObj(value)) {
     const entries = Object.entries(value)
-      .map(([name, item]) => [name, pruned(item, name)] as const)
+      .map(([name, item]) => [name, pruned(item, name, sending)] as const)
       .filter(([, item]) => item !== undefined);
     return entries.length ? Object.fromEntries(entries) : undefined;
   }
@@ -429,8 +452,39 @@ function pruned(value: unknown, key?: string): unknown {
   return value ?? undefined;
 }
 
-/** Drops empty maps, empty lists and strings that are empty or only whitespace; keeps "No ending". */
-export const prune = <T>(values: T): T => (pruned(values) ?? {}) as T;
+/**
+ * Drops empty maps, empty lists and strings that are empty or only
+ * whitespace; keeps "No ending". `sending`: also other tags still being
+ * added (what is sent and compared with the server).
+ */
+export const prune = <T>(values: T, sending = false): T => (pruned(values, undefined, sending) ?? {}) as T;
+
+/** Whether an other tag is sent: it has a key, and a value or `off`. */
+export function isSentRow(row: unknown): boolean {
+  return isObj(row) && typeof row.key === 'string' && row.key.trim() !== '' && (row.off === true || pruned(row.value, 'value') !== undefined);
+}
+
+/** A scope's other tags that are in the head: sent, and not turning a key off. */
+export const writtenRows = (values: SeoValues | undefined): TagRow[] => (values?.tags ?? []).filter((row) => !row.off && isSentRow(row));
+
+/**
+ * Error paths of a write as paths into the working copy. The server numbers
+ * other tags as sent; rows still being added are not (isSentRow()), so
+ * `tags.2.value` may be the working copy's fourth row.
+ *
+ * @param prefix
+ *   Where the rows are in the working copy's paths ('values.' at Site).
+ */
+export function workingPaths<T>(fields: Record<string, T>, rows: unknown, prefix = ''): Record<string, T> {
+  const sent = (Array.isArray(rows) ? rows : []).flatMap((row, index) => (isSentRow(row) ? [index] : []));
+  return Object.fromEntries(
+    Object.entries(fields).map(([path, message]) => {
+      const match = /^tags\.(\d+)(\..*)?$/.exec(path);
+      const at = match ? sent[Number(match[1])] : undefined;
+      return [match && at !== undefined ? `${prefix}tags.${at}${match[2] ?? ''}` : `${prefix}${path}`, message];
+    }),
+  );
+}
 
 const sorted = (value: unknown): unknown =>
   Array.isArray(value)
@@ -445,7 +499,7 @@ const sorted = (value: unknown): unknown =>
 
 /** Two values are equal when their canonical encodings are equal. */
 export const canon = (values: unknown): string =>
-  JSON.stringify(sorted(prune(values)));
+  JSON.stringify(sorted(prune(values, true)));
 
 // Layers.
 
@@ -891,6 +945,10 @@ const ABSENT: Record<string, unknown> = {
   'robots.nosnippet': false,
   'robots.max_snippet': -1,
   'robots.max_image_preview': 'standard',
+  'robots.max_video_preview': -1,
+  'robots.noimageindex': false,
+  'robots.ai_answers': 'allow',
+  'robots.ai_training': 'allow',
   'schema.type': 'WebPage',
   // No ending of its own anywhere: the site name.
   title_end: { fact: 'site' },
@@ -1413,8 +1471,12 @@ export interface DraftIO {
   confirmed(state: StatePayload, sent: string): void;
 }
 
-/** `failed`: the change could not be stored in the draft after five tries. */
-export type DraftResult = 'done' | 'readonly' | 'failed' | ApiError;
+/**
+ * `failed`: the change could not be stored in the draft after five tries.
+ * `unchanged`: nothing was written, because what would be sent is what the
+ * server holds (a row added and left empty).
+ */
+export type DraftResult = 'done' | 'unchanged' | 'readonly' | 'failed' | ApiError;
 
 /**
  * What is sent: the working copy, with every refused path put back to its
@@ -1424,13 +1486,32 @@ export const draftPayload = (
   wanted: SeoValues,
   server: SeoValues,
   refused: string[],
-): SeoValues =>
-  prune(
-    refused.reduce(
-      (values, path) => setPath(values, path, getPath(server, path)),
-      wanted,
-    ),
-  );
+): SeoValues => prune(restored(wanted, server, refused), true);
+
+/**
+ * What is wanted, with each refused field back at its last confirmed value.
+ *
+ * Other tags are numbered as edited, the stored ones as stored: once a row
+ * was removed or added, the stored row at a refused row's place may be
+ * another tag. A refused row takes the stored one's field only when that is
+ * the same row (the same tag for a value, the same value for a key);
+ * otherwise it is left out (an empty row in its place, which is never sent),
+ * and no other row's value is ever put in it.
+ */
+const restored = (wanted: SeoValues, server: SeoValues, refused: string[]): SeoValues =>
+  refused.reduce((values, path) => {
+    const match = /^tags\.(\d+)(?:\.(key|value))?$/.exec(path);
+    if (match) {
+      const mine = values.tags?.[Number(match[1])];
+      const stored = server.tags?.[Number(match[1])];
+      const same =
+        !!mine && !!stored && (match[2] === 'value' ? tagIdentity(mine) === tagIdentity(stored) : match[2] === 'key' && canon(mine.value ?? null) === canon(stored.value ?? null));
+      if (!same) {
+        return mine ? setPath(values, `tags.${match[1]}`, {} as TagRow) : values;
+      }
+    }
+    return setPath(values, path, getPath(server, path));
+  }, wanted);
 
 const asApiError = (error: unknown) =>
   error instanceof ApiError
@@ -1445,9 +1526,16 @@ export async function saveDraft(io: DraftIO): Promise<DraftResult> {
   // A refusal that names new paths is retried without counting as an attempt;
   // the cap only guards against a server that never stops naming new ones.
   let refusals = 0;
+  let wrote = false;
   for (let attempt = 1; attempt <= 5; attempt++) {
     const wanted = prune(io.edits());
     const payload = draftPayload(wanted, io.server(), io.refused());
+    // Nothing to write: no refusal pending, and what would be sent is what
+    // the server holds.
+    if (io.refused().length === 0 && canon(payload) === canon(io.server())) {
+      return wrote ? 'done' : 'unchanged';
+    }
+    wrote = true;
     await io.whenIdle();
     const token = io.token();
     if (!token) {
@@ -1458,13 +1546,15 @@ export async function saveDraft(io: DraftIO): Promise<DraftResult> {
       stored = await io.put(payload, token);
     } catch (error) {
       const known = io.refused();
+      // The server's row numbers, as the working copy's.
+      const fields = error instanceof ApiError ? workingPaths(error.fields, restored(wanted, io.server(), known).tags) : {};
       if (
         error instanceof ApiError &&
         error.code === 'invalid' &&
-        Object.keys(error.fields).some((path) => !known.includes(path)) &&
+        Object.keys(fields).some((path) => !known.includes(path)) &&
         ++refusals <= 20
       ) {
-        io.refuse(error.fields, error.places);
+        io.refuse(fields, error.places);
         attempt--;
         continue;
       }
@@ -1841,19 +1931,25 @@ export function footer(state: State): Footer {
         labels: { save: `Save and update ${where}` },
       };
     }
+    // The site hidden from search is said first: it is the bigger change.
+    if (state.siteDirty && state.edits.site.values.robots?.noindex === true && server.site.values.robots?.noindex !== true) {
+      return {
+        dot: 'warn',
+        text: 'This asks search engines to drop every page.',
+        actions: ['discard', 'hide'],
+      };
+    }
+    // A saved code that goes may end the site's link with that service.
+    const kept = new Set((state.edits.site.identity.verification ?? []).map((row) => `${row.name}\n${row.code}`));
+    if (state.siteDirty && (server.site.identity.verification ?? []).some((row) => !kept.has(`${row.name}\n${row.code}`))) {
+      return { dot: 'warn', text: 'Removing a code can disconnect the site from that service.', actions: dirty };
+    }
     if (state.siteDirty) {
-      return state.edits.site.values.robots?.noindex === true &&
-        server.site.values.robots?.noindex !== true
-        ? {
-            dot: 'warn',
-            text: 'This asks search engines to drop every page.',
-            actions: ['discard', 'hide'],
-          }
-        : {
-            dot: 'blue',
-            text: 'Unsaved changes · not live yet',
-            actions: dirty,
-          };
+      return {
+        dot: 'blue',
+        text: 'Unsaved changes · not live yet',
+        actions: dirty,
+      };
     }
     if (undo) {
       return { dot: 'gray', text: undo.text, actions: ['undo'] };

@@ -2177,7 +2177,33 @@
       "expect": null
     }
   ],
+  "robots": [
+    {
+      "name": "every directive merges one by one, the target's winning",
+      "site": {"max_image_preview": "large", "max_video_preview": 0, "ai_training": "deny"},
+      "target": {"noimageindex": true, "ai_answers": "own", "ai_training": "allow"},
+      "expect": {"noimageindex": true, "ai_answers": "own", "ai_training": "allow", "max_image_preview": "large", "max_video_preview": 0}
+    },
+    {
+      "name": "a site default turned off",
+      "site": {"max_video_preview": 30, "noimageindex": true},
+      "target": {"max_video_preview": -1, "noimageindex": false},
+      "expect": {"max_video_preview": -1, "noimageindex": false}
+    }
+  ],
   "composes": [
+    {
+      "type": "Event",
+      "path": "tags.0.value",
+      "scope": "template",
+      "expect": true
+    },
+    {
+      "type": "Event",
+      "path": "tags.0.value",
+      "scope": "page",
+      "expect": false
+    },
     {
       "type": "Event",
       "path": "title",
@@ -2300,5 +2326,49 @@
       "room": 60,
       "expected": "Dr. Kallio leads the choir, e.g. on Fridays."
     }
+  ],
+  "tags": [
+    {"name": "a plain meta row", "scope": "site", "row": {"element": "meta", "attr": "name", "key": "dcterms.rights", "text": "© Example Co"}, "expect": null},
+    {"name": "a harmless obsolete key", "scope": "page", "row": {"element": "meta", "attr": "name", "key": "keywords", "text": "pricing, plans"}, "expect": null},
+    {"name": "an app address", "scope": "page", "row": {"element": "meta", "attr": "property", "key": "al:ios:url", "text": "example://open/pricing"}, "expect": null},
+    {"name": "a key with a space", "scope": "page", "row": {"element": "meta", "attr": "name", "key": "my tag", "text": "Example"}, "expect": "Use letters, digits and : . _ - only, starting with a letter.", "at": "key"},
+    {"name": "a key starting with a digit", "scope": "page", "row": {"element": "meta", "attr": "name", "key": "1tag", "text": "Example"}, "expect": "Use letters, digits and : . _ - only, starting with a letter.", "at": "key"},
+    {"name": "a look-alike letter", "scope": "page", "row": {"element": "meta", "attr": "name", "key": "dеscription", "text": "Example"}, "expect": "Use letters, digits and : . _ - only, starting with a letter.", "at": "key"},
+    {"name": "a key of 65 characters", "scope": "page", "row": {"element": "meta", "attr": "name", "key": "a", "text": "Example"}, "pad": {"key": 64}, "expect": "Use letters, digits and : . _ - only, starting with a letter.", "at": "key"},
+    {"name": "the social image as a name", "scope": "page", "row": {"element": "meta", "attr": "name", "key": "og:image", "text": "Example"}, "expect": "og:image is set in Social › Image.", "at": "key"},
+    {"name": "the social image as a property", "scope": "template", "row": {"element": "meta", "attr": "property", "key": "OG:Image", "text": "x"}, "expect": "og:image is set in Social › Image.", "at": "key"},
+    {"name": "a social image detail", "scope": "page", "row": {"element": "meta", "attr": "property", "key": "og:image:secure_url", "text": "https://example.com/a.png"}, "expect": "og:image:secure_url is set in Social › Image.", "at": "key"},
+    {"name": "the social title", "scope": "page", "row": {"element": "meta", "attr": "property", "key": "og:title", "text": "x"}, "expect": "og:title is set in Social › Title.", "at": "key"},
+    {"name": "robots", "scope": "site", "row": {"element": "meta", "attr": "name", "key": "robots", "text": "noarchive"}, "expect": "robots is set in Search › Advanced.", "at": "key"},
+    {"name": "the expiration time", "scope": "page", "row": {"element": "meta", "attr": "property", "key": "article:expiration_time", "text": "2027-01-01"}, "expect": "article:expiration_time is set in Search › Advanced.", "at": "key"},
+    {"name": "the canonical link", "scope": "page", "row": {"element": "link", "attr": "rel", "key": "canonical", "text": "https://example.com/"}, "expect": "The canonical address is set in Search › Advanced.", "at": "key"},
+    {"name": "an unlisted ownership proof on a page", "scope": "page", "row": {"element": "meta", "attr": "name", "key": "acme-site-verification", "text": "abc"}, "expect": "Verification codes belong to the whole site.", "at": "key"},
+    {"name": "an unlisted ownership proof on a type", "scope": "template", "row": {"element": "meta", "attr": "name", "key": "Acme-Domain-Verification", "text": "abc"}, "expect": "Verification codes belong to the whole site.", "at": "key"},
+    {"name": "an unlisted ownership proof at the site", "scope": "site", "row": {"element": "meta", "attr": "name", "key": "acme-site-verification", "text": "abc"}, "expect": null},
+    {"name": "a redirect", "scope": "page", "row": {"element": "meta", "attr": "name", "key": "refresh", "text": "0;url=https://example.com"}, "expect": "Not allowed: it acts like a server header and can redirect visitors.", "at": "key"},
+    {"name": "a theme tag", "scope": "page", "row": {"element": "meta", "attr": "name", "key": "viewport", "text": "Example"}, "expect": "Set by the theme.", "at": "key"},
+    {"name": "another theme tag", "scope": "page", "row": {"element": "meta", "attr": "name", "key": "color-scheme", "text": "dark"}, "expect": "Set by the theme.", "at": "key"},
+    {"name": "personal data", "scope": "page", "row": {"element": "meta", "attr": "property", "key": "og:email", "text": "ada@example.com"}, "expect": "Not allowed: personal data does not belong in the page head.", "at": "key"},
+    {"name": "the referrer", "scope": "page", "row": {"element": "meta", "attr": "name", "key": "referrer", "text": "unsafe-url"}, "expect": "Not allowed: it changes which address browsers send to other sites.", "at": "key"},
+    {"name": "the language", "scope": "page", "row": {"element": "meta", "attr": "property", "key": "og:locale", "text": "fr_FR"}, "expect": "Not allowed: the language comes from the page's translations.", "at": "key"},
+    {"name": "a hidden script scheme", "scope": "page", "row": {"element": "meta", "attr": "name", "key": "al:web:url", "text": "JaVa\tScript:alert(1)"}, "expect": "Addresses starting with javascript: are not allowed.", "at": "value"},
+    {"name": "a data address", "scope": "page", "row": {"element": "meta", "attr": "name", "key": "al:web:url", "text": "data:text/html,hi"}, "expect": "Addresses starting with data: are not allowed.", "at": "value"},
+    {"name": "content too long", "scope": "page", "row": {"element": "meta", "attr": "name", "key": "dcterms.abstract", "text": ""}, "pad": {"text": 1001}, "expect": "Use at most 1000 characters.", "at": "value"},
+    {"name": "a profile link", "scope": "site", "row": {"element": "link", "attr": "rel", "key": "me", "text": "https://social.example.com/@example"}, "expect": null},
+    {"name": "a licence link", "scope": "page", "row": {"element": "link", "attr": "rel", "key": "license", "text": "/licence"}, "expect": null},
+    {"name": "a path with a fragment", "scope": "page", "row": {"element": "link", "attr": "rel", "key": "license", "text": "/licence#terms"}, "expect": null},
+    {"name": "a feed", "scope": "template", "row": {"element": "link", "attr": "rel", "key": "alternate", "text": "/journal/feed.xml", "type": "application/rss+xml"}, "expect": null},
+    {"name": "a JSON feed", "scope": "site", "row": {"element": "link", "attr": "rel", "key": "alternate", "text": "https://example.com/feed.json", "type": "application/feed+json"}, "expect": null},
+    {"name": "a stylesheet", "scope": "page", "row": {"element": "link", "attr": "rel", "key": "stylesheet", "text": "https://example.com/a.css"}, "expect": "Only profile, author, license and feed links can be added.", "at": "key"},
+    {"name": "an alternate without a feed type", "scope": "page", "row": {"element": "link", "attr": "rel", "key": "alternate", "text": "https://example.com/fr"}, "expect": "Only profile, author, license and feed links can be added.", "at": "key"},
+    {"name": "a feed of another type", "scope": "page", "row": {"element": "link", "attr": "rel", "key": "alternate", "text": "https://example.com/a", "type": "text/html"}, "expect": "Only profile, author, license and feed links can be added.", "at": "key"},
+    {"name": "a type on a profile", "scope": "page", "row": {"element": "link", "attr": "rel", "key": "me", "text": "https://example.com/a", "type": "application/rss+xml"}, "expect": "Only profile, author, license and feed links can be added.", "at": "key"},
+    {"name": "a relative address", "scope": "page", "row": {"element": "link", "attr": "rel", "key": "author", "text": "humans.txt"}, "expect": "Enter a full address that starts with https://, or a path that starts with /.", "at": "value"},
+    {"name": "an address with a login", "scope": "page", "row": {"element": "link", "attr": "rel", "key": "author", "text": "https://ada:secret@example.com/"}, "expect": "Enter a full address that starts with https://, or a path that starts with /.", "at": "value"},
+    {"name": "a protocol-relative address", "scope": "page", "row": {"element": "link", "attr": "rel", "key": "author", "text": "//example.com/ada"}, "expect": "Enter a full address that starts with https://, or a path that starts with /.", "at": "value"},
+    {"name": "a path with a bracket", "scope": "page", "row": {"element": "link", "attr": "rel", "key": "author", "text": "/team[1]"}, "expect": "Enter a full address that starts with https://, or a path that starts with /.", "at": "value"},
+    {"name": "a path with a space", "scope": "page", "row": {"element": "link", "attr": "rel", "key": "author", "text": "/our team"}, "expect": "Enter a full address that starts with https://, or a path that starts with /.", "at": "value"},
+    {"name": "a script address in a link", "scope": "page", "row": {"element": "link", "attr": "rel", "key": "author", "text": "javascript:alert(1)"}, "expect": "Addresses starting with javascript: are not allowed.", "at": "value"},
+    {"name": "an address too long", "scope": "page", "row": {"element": "link", "attr": "rel", "key": "author", "text": "https://example.com/"}, "pad": {"text": 2030}, "expect": "Use at most 2048 characters.", "at": "value"}
   ]
 }

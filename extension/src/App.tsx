@@ -35,8 +35,10 @@ import { SiteView } from './components/SiteTab';
 import { ColourSheet } from './components/Sharing';
 import { SocialTab } from './components/SocialTab';
 import { Btn, InfoTip, Notice, reveal } from './components/ui';
+import { OtherTagsSheet } from './components/OtherTags';
 import { type Host, type HostContext, createHost } from './host';
 import { setDateLocale } from './readback';
+import { refusedRows } from './tags';
 import {
   type DraftIO,
   type Footer,
@@ -65,6 +67,7 @@ import {
   saveDraft,
   sheetOf,
   sitePaths,
+  workingPaths,
   strips,
   tabOf,
   unsent,
@@ -99,7 +102,9 @@ export type SheetState =
   /** A group of details: the venue, the pay. */
   | { kind: 'group'; type: string; group: string; focus?: string }
   | { kind: 'hours'; path: string; label: string }
-  | { kind: 'colour' };
+  | { kind: 'colour' }
+  /** Other tags of a scope: the page's or type's, or the site's. */
+  | { kind: 'tags'; scope: Scope };
 
 // What components get. One context, read with useApp().
 
@@ -499,7 +504,9 @@ export default function App() {
     const io: DraftIO = {
       edits: () => now.current.edits.target,
       server: () => now.current.server?.target?.values ?? {},
-      refused: () => Object.keys(now.current.errors.target),
+      // A type's row whose typed text the server would refuse is held back
+      // too, before any round trip (tags.ts refusedRows()).
+      refused: () => [...new Set([...Object.keys(now.current.errors.target), ...Object.keys(refusedRows(now.current.edits.target.tags, now.current.server?.tag_policy))])],
       whenIdle: host.whenIdle,
       // The editor moving on, or a conflict, ends the write.
       token: () =>
@@ -554,6 +561,8 @@ export default function App() {
       status({ phase: 'pending' });
     } else if (result === 'done') {
       status({ phase: 'saved' });
+    } else if (result === 'unchanged') {
+      status({ phase: 'idle' });
     } else if (result === 'readonly') {
       status({ phase: 'idle' });
       if (now.current.readonly === 'no') {
@@ -595,7 +604,7 @@ export default function App() {
     try {
       await api.putSite({
         identity: edits.site.identity,
-        values: prune(edits.site.values),
+        values: prune(edits.site.values, true),
         currency: edits.site.currency,
       });
       const payload = await api.getState(ctx, server.langcode);
@@ -603,7 +612,8 @@ export default function App() {
       dispatch({ type: 'siteSaved', payload, sent: canon(edits.site) });
     } catch (error) {
       if (error instanceof ApiError && error.code === 'invalid') {
-        const fields = sitePaths(error.fields);
+        // Other tags numbered as sent, as the working copy numbers them.
+        const fields = sitePaths(workingPaths(error.fields, edits.site.values.tags));
         dispatch({
           type: 'errors',
           scope: 'site',
@@ -643,7 +653,7 @@ export default function App() {
     }
     let gone = false;
     const timer = setTimeout(() => {
-      api.siteEffect({ ...edits.site, values: prune(edits.site.values) }).then(
+      api.siteEffect({ ...edits.site, values: prune(edits.site.values, true) }).then(
         (result) => !gone && dispatch({ type: 'effect', effect: result.effect }),
         // The save says what it can: without the effect, as before.
         () => !gone && dispatch({ type: 'effect', effect: null }),
@@ -912,6 +922,7 @@ export default function App() {
       measurer,
       robotsSettled,
       share: server.share,
+      metatagImage: server.metatag_image ?? null,
       source: server.target.source ? { language: server.languages[server.target.source.langcode] ?? server.target.source.langcode, count: server.target.source.count } : null,
       refused: server.target.refused?.message ?? null,
       // Read again when a sheet closes: it may have left a draft.
@@ -1386,7 +1397,8 @@ function Ready(props: {
     document.querySelector<HTMLElement>(
       '.seo-body [data-path] :is(textarea, input, button[role], button)',
     );
-  const trigger = () => document.querySelector<HTMLElement>('.seo-scope');
+  // Over a sheet, its title: the view behind it is inert.
+  const trigger = () => document.querySelector<HTMLElement>('.seo-sheet h2[tabindex="-1"]') ?? document.querySelector<HTMLElement>('.seo-scope');
   // The control focused before the bar: where Undo returns.
   const beforeBar = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -1605,6 +1617,9 @@ function SheetHost(props: { sheet: SheetState; onClose(): void }) {
   }
   if (sheet.kind === 'colour') {
     return <ColourSheet onClose={onClose} />;
+  }
+  if (sheet.kind === 'tags') {
+    return <OtherTagsSheet scope={sheet.scope} onClose={onClose} />;
   }
   if (sheet.kind === 'custom') {
     // One sheet per text: another node is a new sheet, never this one with old state.

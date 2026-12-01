@@ -42,10 +42,20 @@ and the hreflang links of Content Translation are removed there. Every other
 route (Views, error pages, nodes without an enabled Full template) is left
 exactly as it was.
 
-If the Metatag module is installed, its values are no longer used on the pages
-above, and its fields are hidden in Canvas's Page data form and in the edit
-form of a node whose type has an enabled Full template. It keeps working
-everywhere else. For such a page or node Metatag stays silent on every route,
+If the Metatag module is installed, its title, description, robots and social
+values are no longer used on the pages above, and its fields are hidden in
+Canvas's Page data form and in the edit form of a node whose type has an
+enabled Full template. Its other tags (a verification code, a theme colour,
+Dublin Core) are read from the page's or node's Metatag values and defaults
+and pass through as the outermost layer of other tags ("Advanced tags"
+below): they reach the coupled head and the headless head once, and a page or
+content type can turn each one off. Its sharing tags (`og:image*`,
+`og:title`, `og:description`, `og:locale*`, the card network's image, title,
+description and card keys, `image_src`) are left out, so the module's made
+images are the only shared image. A default that names the current user (a
+`[current-user:…]` token) drops all of Metatag's tags and is logged: the
+head never varies by visitor. It keeps working everywhere else. For such a
+page or node Metatag stays silent on every route,
 including the revision, latest-version and preview routes of a node, where this
 module emits no head either: those show the title only. Canvas's own search
 preview in Page data is hidden too, because it cannot know the title's ending;
@@ -352,13 +362,64 @@ images are made again on request. The dialog's link preview and Site ›
 Sharing's samples are drawn in memory from what is being edited, never stored
 and never given a public address.
 
+## Advanced tags
+
+Search › Advanced (page and content type) and Site › Visibility hold the rest
+of the robots vocabulary as closed choices, merged one by one like the
+others: **Video previews** (Allowed, up to a number of seconds, still image:
+`max-video-preview`) and **Show images in image search** (`noimageindex`).
+
+- **Stop showing after** (page and content type, never the site): a date, or
+  a date and a time, in the site's time zone; a content type may link it to a
+  date field (never to when an item was made or changed: both are always
+  past, and the server refuses them). It is emitted as
+  `unavailable_after` in robots, a date alone as the end of that day with the
+  offset, and for articles as `article:expiration_time`. An empty or hidden
+  link means no stop date. The search preview says when a page stops showing,
+  and Checks lists a typed date that has passed as a fix; a linked date the
+  previewed item has passed is what the link asks for, so it is only good to
+  know.
+- **AI use**: "AI answers" (Allowed, Search results only, Not allowed) and "AI
+  training" (Allowed, Not allowed), emitted as one meta tag per directive for
+  the one search engine that reads page-level AI preferences, from
+  1 February 2027. "Allowed" emits nothing. Opting out of AI training for every
+  crawler belongs in `robots.txt`, which the module does not write.
+- **Site › Services**: verification codes. Paste a service's whole meta tag,
+  or its code and pick the tag it is for; up to ten, the same name more than
+  once for a site with several owners, a code already listed never twice.
+  Codes are emitted on every page the
+  module owns, never elsewhere: when the front page is a View, Checks tells
+  administrators that the codes are not on the home page.
+- **Other tags**: a sheet, at the end of Advanced and of Services, of plain
+  `meta` rows (a name or a property, and its content) and `link` rows
+  (profile `me`, `author`, `license`, or a feed: RSS, Atom, JSON Feed), at
+  site, content type and page scope, at most 20 per scope and 10 per key.
+  Paste a snippet and each element gets a verdict in words; only rows are
+  stored, never markup, and the pasted text is not kept. Keys the dialog sets
+  are refused with a pointer to their control; a verification name, or a key
+  shaped like another service's ownership proof (ending in
+  `-site-verification` or `-domain-verification`), belongs to Site only; a
+  redirect, a crawler's robots
+  rules, theme tags, the referrer, the generator, the language and personal
+  data are refused with a reason (`data/head-tag-policy.json`). Per key the
+  nearest scope wins with all its rows, and a page or type can turn an
+  inherited key off. At content type scope a row's content can follow a field
+  or be composed like the description; an address stays one value, and a
+  path is put on the public address. A row that reaches storage another way
+  (configuration import, JSON:API) is checked again on output.
+
+Developers add or change rows in code with `hook_canvas_metatag_head_alter()`
+(`canvas_metatag.api.php`): its rows reach the coupled head, the headless
+head and the dialog's Output ("Added by" and the module's name), after a
+structural check.
+
 ## Permissions
 
 - **Edit SEO settings in Canvas**: use the dialog for pages and content
   templates. Each page or template also needs Canvas's own edit access. The
-  canonical address may point at any site, and search engines and social
-  networks then follow it: grant this to people you trust with the page's
-  address.
+  canonical address and the links of other tags may point at any site, and
+  search engines and social networks then follow them: grant this to people
+  you trust with the page's address.
 - **Administer SEO site settings**: change Site settings. Changes apply to the
   whole site at once.
 - **Use AI suggestions for SEO** (submodule): ask for suggestions. Needs "Edit
@@ -624,6 +685,13 @@ organization or person (`#identity`) and its website (`#website`), so a layout
 must not add its own; a frontend that adds other nodes references the module's
 `@id`s.
 
+Verification codes, AI use, other tags, the Metatag module's tags and rows a
+module adds are plain entries of `head.meta` and `head.link`, in the coupled
+order, each an object of its attributes (a feed link with its `type`). A
+frontend that maps a fixed set of head keys to its framework's metadata loses
+them: render `head.meta` and `head.link` on the server as elements, one per
+entry, the way the recipe below renders the gaps.
+
 ### With the other packages
 
 Where JSON-LD is not rendered for you, render `head.script` yourself, with the
@@ -752,11 +820,15 @@ integrations; head output on routes it does not own; breadcrumb structured
 data where no breadcrumb shows; repeating structured data typed line by line,
 such as FAQs (lists come
 only from multi-value fields and one text's list items; add your own JSON-LD
-for the rest); robots rules for single crawlers and AI-training opt-outs (those
-belong in `robots.txt`); an image upload interface or image styles (the
+for the rest); robots rules for single crawlers, except the two AI use
+choices for the one search engine that reads them from a page, and
+AI-training opt-outs for every crawler (those belong in `robots.txt`); HTTP
+headers, scripts, styles or any raw head markup (other tags are plain meta
+and link rows); an image upload interface or image styles (the
 module makes only its own share images: cards, 1200 × 630 versions of a page's
-own image and the front page's icons); icons on other pages, a theme colour or
-a web app manifest; a site-wide
+own image and the front page's icons); icons on other pages or a web app
+manifest (a module can add one with `hook_canvas_metatag_head_alter()`); a
+site-wide
 default description or social text; a UI for translating template or site
 values; editing a translation's own SEO text where the Canvas editor cannot
 open that translation; a frontend npm package; dark mode. Site settings are not

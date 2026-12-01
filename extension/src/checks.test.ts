@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import { type ChecksInput, QUIET, checks, countIssues, identityGaps, isOwnNode, notYetText, rankImages, verdictText } from './checks';
+import policyFile from '../../data/head-tag-policy.json';
 import { EMPTY_SCHEMA, REGISTRY, RULES } from './data.test-helper';
 import { cascade, imageSize, merge, source, texts as textsOf } from './model';
 import type {
@@ -2429,5 +2430,94 @@ describe('isOwnNode', () => {
     expect(isOwnNode(nodes, 'https://other.example/#breadcrumb')).toBe(false);
     expect(isOwnNode(nodes, 'https://example.com/elsewhere#breadcrumb')).toBe(false);
     expect(isOwnNode(nodes, null)).toBe(false);
+  });
+});
+
+describe('the head rows: stop date, AI use, the Metatag module, verification', () => {
+  const at = (day: string, setup: Setup = {}) => checks(input({ ...setup, input: { today: day, ...setup.input } }));
+  const one = (issues: Issue[], id: string) => issues.find((issue) => issue.id === id);
+
+  it('lists a passed stop date to fix, with its one-click remedy', () => {
+    const issues = at('2026-11-13', { target: { expires: t('2026-03-01') } });
+    expect(one(issues, 'stop-passed')).toMatchObject({ severity: 'fix', message: 'Remove the stop date', detail: 'This page stopped showing in search after 1 March 2026.' });
+    expect(afterFix({ target: { expires: t('2026-03-01') }, input: { today: '2026-11-13' } }, 'stop-passed')).not.toContain('stop-passed');
+    // Not published: not in search yet, nothing to fix.
+    expect(one(at('2026-11-13', { target: { expires: t('2026-03-01') }, input: { published: false } }), 'stop-passed')).toBeUndefined();
+  });
+
+  it('lists a stop date ahead as good to know, from the previewed item', () => {
+    expect(one(at('2026-11-13', { target: { expires: t('2027-03-12T09:30') } }), 'stop-ahead')).toMatchObject({ severity: 'info', message: 'Stops showing after 12 March 2027, 09:30' });
+    expect(one(at('2026-11-13', { target: { expires: t('2027-03-12') } }), 'stop-ahead')?.message).toBe('Stops showing after 12 March 2027');
+    // A template's linked date: the node it previews, as its head says.
+    const linked = at('2026-11-13', { target: { expires: { source: field('field_end', 'End date').source } }, robotsMeta: 'max-image-preview:large, unavailable_after:2027-05-01T18:00:00+00:00', input: { scope: 'template' } });
+    expect(one(linked, 'stop-ahead')?.message).toBe('Stops showing after 1 May 2027, 18:00');
+  });
+
+  it('lists a linked stop date the previewed item has passed as good to know, with no fix and no count', () => {
+    // "Every Event" follows End date: a past event leaving search is what the type asked for.
+    const issues = at('2026-11-13', {
+      target: { expires: { source: field('field_end', 'End date').source } },
+      robotsMeta: 'max-image-preview:large, unavailable_after:2026-03-01T23:59:59+02:00',
+      input: { scope: 'template', typeLabel: 'Event' },
+    });
+    expect(one(issues, 'stop-passed')).toBeUndefined();
+    const row = one(issues, 'stop-passed-linked');
+    expect(row).toMatchObject({ severity: 'info', message: 'Stopped showing after 1 March 2026' });
+    expect(row?.detail).toBe('The stop date follows a field, so each item leaves search after its own date. This event has passed its date.');
+    expect(row?.fix).toBeUndefined();
+    expect(countIssues(issues.filter((issue) => issue.id.startsWith('stop-')))).toBe(0);
+    // A typed stop date for the whole type stays a fix.
+    expect(one(at('2026-11-13', { target: { expires: t('2026-03-01') }, input: { scope: 'template', typeLabel: 'Event' } }), 'stop-passed')?.severity).toBe('fix');
+  });
+
+  it('lists a stop date earlier today as passed, not ahead', () => {
+    const issues = at('2026-11-13T15:00', { target: { expires: t('2026-11-13T09:00') } });
+    expect(one(issues, 'stop-ahead')).toBeUndefined();
+    expect(one(issues, 'stop-passed')?.detail).toBe('This page stopped showing in search after 13 November 2026, 09:00.');
+    // The day itself lasts to its end.
+    expect(one(at('2026-11-13T15:00', { target: { expires: t('2026-11-13') } }), 'stop-ahead')).toBeDefined();
+  });
+
+  it('says AI use is read from 1 Feb 2027 until then, and counts nothing', () => {
+    const before = at('2026-11-13', { target: { robots: { ai_training: 'deny' } } });
+    expect(one(before, 'ai-use-not-yet')).toMatchObject({ severity: 'info', message: 'AI use is read from 1 February 2027' });
+    expect(countIssues(before)).toBe(0);
+    expect(one(at('2027-02-02', { target: { robots: { ai_training: 'deny' } } }), 'ai-use-not-yet')).toBeUndefined();
+    expect(one(at('2026-11-13', { target: { robots: { ai_training: 'allow' } } }), 'ai-use-not-yet')).toBeUndefined();
+  });
+
+  it('names the tags that come from the Metatag module', () => {
+    const resolved: Partial<Resolved> = {
+      head: { title: '', meta: [{ name: 'robots', content: 'max-image-preview:large' }, { name: 'theme-color', content: '#0F8A7E' }], link: [], script: [] },
+      sources: [{ list: 'meta', index: 1, source: 'metatag' }],
+    };
+    const row = one(at('2026-11-13', { resolved }), 'metatag-tags');
+    expect(row).toMatchObject({ severity: 'info', message: '1 tag comes from the Metatag module' });
+    expect(row?.detail).toContain('theme-color');
+    expect(row?.fix).toEqual({ label: 'View output', output: true });
+  });
+
+  it('tells administrators the home page lacks the codes, and nobody else', () => {
+    const site = { ...SITE, identity: { ...SITE.identity, verification: [{ name: policyFile.verification[0], code: 'abc' }] } };
+    const share = { missing: null, theme_logo: null, svg: false, site_alt: '', host: null, home: false } as ShareInfo;
+    expect(one(at('2026-11-13', { input: { site, share } }), 'verification-home')?.message).toBe('Verification codes are not on the home page');
+    expect(one(at('2026-11-13', { input: { site, share, can: { target: true, site: false } } }), 'verification-home')).toBeUndefined();
+    expect(one(at('2026-11-13', { input: { site, share: { ...share, home: true } } }), 'verification-home')).toBeUndefined();
+  });
+
+  it("offers the Metatag module's image as the site's image", () => {
+    const media = one(at('2026-11-13', { input: { metatagImage: { url: 'https://cms.example.com/og.png', media: 'a1b2' } } }), 'metatag-image');
+    expect(media?.fix).toEqual({ label: 'Use it for pages without an image', site: { path: 'identity.share_fallback', value: 'image', also: { path: 'identity.default_image', value: 'a1b2' } } });
+    // A plain address: the same action selects "Use this image" in Site ›
+    // Sharing, where the image is chosen.
+    const plain = one(at('2026-11-13', { input: { metatagImage: { url: 'https://cms.example.com/og.png', media: null } } }), 'metatag-image');
+    expect(plain?.fix).toEqual({ label: 'Use it for pages without an image', site: { path: 'identity.share_fallback', value: 'image' } });
+    expect(plain?.jump).toEqual({ scope: 'site', tab: 'identity', field: 'identity.share_fallback' });
+    expect(one(at('2026-11-13', { input: { metatagImage: { url: 'x', media: 'a1b2' }, can: { target: true, site: false } } }), 'metatag-image')).toBeUndefined();
+    // Once the site uses an image for pages without one, nothing to offer.
+    const using = { ...SITE, identity: { ...SITE.identity, share_fallback: 'image' as const, default_image: 'a1b2' } };
+    expect(one(at('2026-11-13', { input: { site: using, metatagImage: { url: 'https://cms.example.com/og.png', media: 'a1b2' } } }), 'metatag-image')).toBeUndefined();
+    const other = { ...SITE, identity: { ...SITE.identity, share_fallback: 'image' as const, default_image: 'c3d4' } };
+    expect(one(at('2026-11-13', { input: { site: other, metatagImage: { url: 'https://cms.example.com/og.png', media: 'a1b2' } } }), 'metatag-image')).toBeUndefined();
   });
 });

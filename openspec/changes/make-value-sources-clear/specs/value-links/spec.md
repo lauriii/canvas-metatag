@@ -125,14 +125,13 @@ composer unchanged MUST bring the read-out back and store nothing.
 
 ### Requirement: Where values can be linked
 
-At template scope, every value field MUST offer linking: the title's main part
-and ending, the description, the social title, description and image, and each
-structured data detail, a choice of options included. At page scope only
-structured data details of kind address, date and image MAY offer it, to the
-page's facts of that kind, when a fact other than the detail's default is
-offered. Site settings, and a page's title, description and social texts, MUST
-NOT offer it. Linking MUST be offered in the field's source menu, never by a
-button by its label.
+At template scope, every value field MUST offer linking, the stop date and
+each other tag's content or address included. At page scope only structured
+data details of kind address, date and image MAY offer it, to the page's
+facts of that kind, when a fact other than the detail's default is offered.
+Site settings, and a page's texts, stop date and other tags, MUST NOT offer
+it. Linking MUST be offered in the field's source menu, never by a button by
+its label.
 
 #### Scenario: A template's description
 
@@ -153,6 +152,16 @@ button by its label.
 
 - **WHEN** an administrator opens Site
 - **THEN** no field MUST offer linking
+
+#### Scenario: A template's stop date
+
+- **WHEN** an editor opens Search › Advanced of "Every Event"
+- **THEN** the source menu of "Stop showing after" MUST offer only date fields, never when an item was made or last changed (both always past); a type without a date field MUST NOT offer linking there (a stored link stays changeable), so that no menu opens with nothing to pick
+
+#### Scenario: A page's stop date
+
+- **WHEN** an editor opens Search › Advanced of a Canvas page
+- **THEN** "Stop showing after" MUST be a date input that does not offer linking
 
 ### Requirement: Every link state is said in words
 

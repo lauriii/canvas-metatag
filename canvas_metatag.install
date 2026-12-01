@@ -36,7 +36,7 @@ function canvas_metatag_install(bool $is_syncing): void {
     \Drupal::queue(PageTextIndex::QUEUE)->createItem($next);
   }
   if (!$is_syncing && \Drupal::moduleHandler()->moduleExists('metatag')) {
-    \Drupal::messenger()->addStatus(t('SEO now provides the head tags for Canvas pages and for content shown through a Canvas content template. Values from the Metatag module are no longer used there.'));
+    \Drupal::messenger()->addStatus(t('SEO now provides the head tags for Canvas pages and for content shown through a Canvas content template. The title, description, robots and social values of the Metatag module are no longer used there; its other tags stay and can be turned off in the SEO dialog.'));
   }
 }
 

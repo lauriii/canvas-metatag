@@ -28,6 +28,9 @@ use Drupal\Core\File\FileUrlGeneratorInterface;
 use Drupal\Core\Language\LanguageInterface;
 use Drupal\Core\Language\LanguageManagerInterface;
 use Drupal\Core\Logger\LoggerChannelFactoryInterface;
+use Drupal\Core\Render\BubbleableMetadata;
+use Drupal\Core\Render\RenderContext;
+use Drupal\Core\Render\RendererInterface;
 use Drupal\Core\Routing\RequestContext;
 use Drupal\Core\Routing\RouteMatch;
 use Drupal\Core\Routing\RouteProviderInterface;
@@ -38,10 +41,12 @@ use Drupal\Core\StreamWrapper\StreamWrapperManager;
 use Drupal\Core\StringTranslation\TranslationInterface;
 use Drupal\Core\StringTranslation\TranslationManager;
 use Drupal\Core\Url;
+use Drupal\Core\Utility\Error;
 use Drupal\file\FileInterface;
 use Drupal\language\ConfigurableLanguageManagerInterface;
 use Drupal\media\MediaInterface;
 use Drupal\media\Plugin\media\Source\Image;
+use Drupal\metatag\MetatagManagerInterface;
 use Drupal\path_alias\AliasManagerInterface;
 use Drupal\user\EntityOwnerInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -107,6 +112,19 @@ final class Resolver {
    */
   private array $files = [];
 
+  /**
+   * The request a failure to read the Metatag module's tags was logged for.
+   *
+   * FALSE until one is logged; NULL when it was logged without a current
+   * request, so that the first failure there is logged too.
+   */
+  private object|false|null $metatagFailed = FALSE;
+
+  /**
+   * The request a module's refused head rows were logged for, as above.
+   */
+  private object|false|null $alterFailed = FALSE;
+
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly ConfigFactoryInterface $configFactory,
@@ -128,6 +146,10 @@ final class Resolver {
     private readonly ShareRenderer $renderer,
     private readonly PageContent $content,
     private readonly PageText $pageText,
+    private readonly RendererInterface $rendering,
+    // The Metatag module's manager (MetatagManagerInterface), when that
+    // module is installed (canvas_metatag.services.yml).
+    private readonly ?object $metatag = NULL,
   ) {
     $this->resolved = new \WeakMap();
     $this->anonymous = new AnonymousUserSession();
@@ -899,6 +921,23 @@ final class Resolver {
     if (isset($robots['max_image_preview'])) {
       $directives[] = 'max-image-preview:' . $robots['max_image_preview'];
     }
+    if (($robots['max_video_preview'] ?? -1) >= 0) {
+      $directives[] = 'max-video-preview:' . $robots['max_video_preview'];
+    }
+    if (($robots['noimageindex'] ?? FALSE) === TRUE) {
+      $directives[] = 'noimageindex';
+    }
+    // The stop date, typed or linked: an empty or hidden link is none.
+    $stop = isset($effective['expires']) ? $this->stopDate((string) ($value($effective['expires'], 'date') ?? '')) : '';
+    if ($stop !== '') {
+      $directives[] = 'unavailable_after:' . $stop;
+    }
+    // AI use: one tag per directive, named for the crawler that reads it.
+    $crawler = Values::tagPolicy()['ai_use_crawler'];
+    $ai_use = [];
+    foreach (Values::AI_USE as $key => $contents) {
+      $ai_use[] = ['name' => $crawler, 'content' => $contents[$robots[$key] ?? 'allow'] ?? ''];
+    }
 
     // The social image (a media item: an override; the Image fact or a
     // linked field: the entity's), the Image fact, a Canvas page's first
@@ -1008,9 +1047,17 @@ final class Resolver {
       array_values(array_diff(array_unique($other_locales), [$locale, ''])),
     );
 
+    // Each row's source, by list and position: NULL for the fixed rows.
     $meta = [
       ['name' => 'description', 'content' => $texts['description']],
       ['name' => 'robots', 'content' => implode(', ', $directives)],
+    ];
+    $sources = ['meta' => [NULL, NULL], 'link' => []];
+    foreach ($ai_use as $row) {
+      $meta[] = $row;
+      $sources['meta'][] = 'ai_use';
+    }
+    $fixed = [
       ['property' => 'og:type', 'content' => $og_type],
       ['property' => 'og:site_name', 'content' => $site_name],
       ['property' => 'og:locale', 'content' => $locale],
@@ -1025,6 +1072,7 @@ final class Resolver {
       ['property' => 'og:image:alt', 'content' => $sent['alt'] ?? ''],
       ['property' => 'article:published_time', 'content' => $article ? $facts['published']['value'] : ''],
       ['property' => 'article:modified_time', 'content' => $article ? $facts['modified']['value'] : ''],
+      ['property' => 'article:expiration_time', 'content' => $article ? $stop : ''],
       // A literal protocol token. Nothing else of that family is emitted;
       // consumers fall back to the Open Graph values.
       [
@@ -1032,6 +1080,13 @@ final class Resolver {
         'content' => $sent !== NULL && $sent['width'] >= self::LARGE_CARD['width'] && $sent['height'] >= self::LARGE_CARD['height'] ? 'summary_large_image' : 'summary',
       ],
     ];
+    array_push($meta, ...$fixed);
+    array_push($sources['meta'], ...array_fill(0, count($fixed), NULL));
+    // The site's verification codes, in stored order, on every owned route.
+    foreach ($identity['verification'] as $code) {
+      $meta[] = ['name' => $code['name'], 'content' => $code['code']];
+      $sources['meta'][] = 'verification';
+    }
 
     $link = [['rel' => 'canonical', 'href' => $canonical]];
     if (count($alternates) > 1) {
@@ -1041,6 +1096,40 @@ final class Resolver {
       }
     }
     $link = [...$link, ...$this->icons($report['front'], $cacheability)];
+    $sources['link'] = array_fill(0, count($link), NULL);
+
+    // Other tags: the Metatag module's, the site's and the target's, per key
+    // the nearest. A site code for a verification name wins over Metatag's
+    // (the sheet still lists Metatag's, as replaced by the site).
+    $metatag = $this->metatagTags($entity, $request, $cacheability);
+    $tags = Values::cascadeTags([
+      'metatag' => array_values(array_filter(
+        $metatag,
+        static fn (array $row): bool => !in_array(strtolower($row['key']), array_column($identity['verification'], 'name'), TRUE),
+      )),
+      'site' => $layers['site']['tags'] ?? [],
+      'target' => $layers['target']['tags'] ?? [],
+    ]);
+    foreach ($tags as ['row' => $row, 'source' => $source]) {
+      if ($row['element'] === 'meta') {
+        // A row that composes reads as a title-like text does.
+        $found = $this->read($row['value'], $entity, $facts, 'line', $cacheability, $memo);
+        $content = Values::plain(is_array($found) ? implode('', $found) : (string) $found, 1000);
+        if ($content !== '' && Values::scheme($content) === NULL) {
+          $meta[] = [$row['attr'] => $row['key'], 'content' => $content];
+          $sources['meta'][] = $source;
+        }
+        continue;
+      }
+      $href = (string) ($value($row['value'], 'address') ?? '');
+      // A path is on the public base, which no visitor may reach: then, as
+      // the canonical, it is left out.
+      if (isset($row['value']['text']) && str_starts_with($href, '/')) {
+        $href = $addressed ? $origin['url'] . $href : '';
+      }
+      $link[] = ['rel' => $row['key'], ...(isset($row['type']) ? ['type' => $row['type']] : []), 'href' => $href];
+      $sources['link'][] = $source;
+    }
 
     // A page without an address carries no structured data: every @id is
     // one. script() sets $error; without it, there is none.
@@ -1059,14 +1148,26 @@ final class Resolver {
       ]);
     }
 
+    // Rows with an empty value are omitted; a URL is absolute or dropped.
+    $head = self::emitted(['title' => $texts['title'], 'meta' => $meta, 'link' => $link, 'script' => $script], $sources);
+    [$head, $sources] = $this->alter($head, $sources, $entity, $draft, $request, $cacheability);
+    $positions = [];
+    foreach ($sources as $list => $each) {
+      foreach ($each as $index => $source) {
+        if ($source !== NULL) {
+          $positions[] = ['list' => $list, 'index' => $index, 'source' => $source];
+        }
+      }
+    }
+
     $result = [
-      'head' => [
-        'title' => $texts['title'],
-        // Rows with an empty value are omitted; a URL is absolute or dropped.
-        'meta' => array_values(array_filter($meta, static fn (array $row): bool => $row['content'] !== '')),
-        'link' => array_values(array_filter($link, static fn (array $row): bool => Values::isHttpUrl($row['href']))),
-        'script' => $script,
-      ],
+      'head' => $head,
+      // Where each added row of the head comes from (the dialog's Output).
+      'sources' => $positions,
+      // The Metatag module's tags this entity would get, before the site's
+      // and the target's, those the site's codes replace included (the
+      // Other tags sheet).
+      'metatag' => $metatag,
       'image' => $image,
       'share' => $share,
       'schema' => array_diff_key($report, ['graph' => TRUE]),
@@ -2120,6 +2221,227 @@ final class Resolver {
     return is_numeric($timestamp)
       ? (new \DateTimeImmutable('@' . (int) $timestamp))->setTimezone(new \DateTimeZone($this->timezone()))->format('c')
       : '';
+  }
+
+  /**
+   * A stop date as ISO 8601 with the offset of the site's time zone.
+   *
+   * A date alone is the end of that day; a date and a time of day is that
+   * time; a linked value is read in its own offset. '' for nothing.
+   */
+  private function stopDate(string $value): string {
+    $zone = new \DateTimeZone($this->timezone());
+    try {
+      $date = match (TRUE) {
+        $value === '' => NULL,
+        (bool) preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value) => new \DateTimeImmutable("$value 23:59:59", $zone),
+        (bool) preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/D', $value) => new \DateTimeImmutable("$value:00", $zone),
+        default => (new \DateTimeImmutable($value))->setTimezone($zone),
+      };
+    }
+    catch (\Exception) {
+      $date = NULL;
+    }
+    return $date?->format('c') ?? '';
+  }
+
+  /**
+   * The Metatag module's tags for an owned entity, as other tags' rows.
+   *
+   * The entity's own Metatag values over its global, entity type and bundle
+   * defaults, as Metatag would render them. Only plain meta and link
+   * elements the policy accepts become rows. Nothing at all when Metatag is
+   * not installed, when reading fails, or when a value would make the head
+   * vary by user: then the error is logged, once per request.
+   *
+   * @return list<array>
+   *   Clean rows: element, attr, key, value as typed text, a feed's type.
+   */
+  private function metatagTags(ContentEntityInterface $entity, ?object $request, CacheableMetadata $cacheability): array {
+    if (!$this->metatag instanceof MetatagManagerInterface) {
+      return [];
+    }
+    $cacheability->addCacheTags($this->entityTypeManager->getDefinition('metatag_defaults')->getListCacheTags());
+    $bubbled = new BubbleableMetadata();
+    try {
+      $context = new RenderContext();
+      // Only tags that could pass are generated: the others' tokens would
+      // cost work, and a visitor's token in one would drop the whole layer.
+      $definitions = $this->metatag->sortedTags();
+      $tags = array_filter($this->metatag->tagsFromEntityWithDefaults($entity), static fn (int|string $id): bool => !isset($definitions[$id]['name']) || self::metatagMayPass((string) $definitions[$id]['name']), ARRAY_FILTER_USE_KEY);
+      // Token replacement bubbles into the render context it runs in.
+      $elements = $this->rendering->executeInRenderContext($context, fn (): array => $this->metatag->generateRawElements($tags, $entity, $bubbled));
+      if (!$context->isEmpty()) {
+        $bubbled = $bubbled->merge($context->pop());
+      }
+      $personal = array_filter($bubbled->getCacheContexts(), static fn (string $context): bool => $context === 'user' || str_starts_with($context, 'user.'));
+      if ($personal) {
+        throw new \RuntimeException(sprintf('A default of the Metatag module depends on the visitor (%s), so its tags were left out.', implode(', ', $personal)));
+      }
+    }
+    catch (\Throwable $e) {
+      if ($this->metatagFailed !== $request) {
+        $this->metatagFailed = $request;
+        Error::logException($this->loggers->get('canvas_metatag'), $e, 'The tags of the Metatag module were left out: %type: @message in %function (line %line of %file).');
+      }
+      return [];
+    }
+    $cacheability->addCacheableDependency($bubbled);
+    $rows = [];
+    foreach ($elements as $element) {
+      $attributes = is_array($element['#attributes'] ?? NULL) ? $element['#attributes'] : [];
+      $tag = $element['#tag'] ?? NULL;
+      $names = array_keys($attributes);
+      sort($names);
+      $row = match (TRUE) {
+        $tag === 'meta' && in_array($names, [['content', 'name'], ['content', 'property']], TRUE)
+          => [
+            'element' => 'meta',
+            'attr' => isset($attributes['name']) ? 'name' : 'property',
+            'key' => $attributes['name'] ?? $attributes['property'],
+            'value' => ['text' => $attributes['content']],
+          ],
+        $tag === 'link' && in_array($names, [['href', 'rel'], ['href', 'rel', 'type']], TRUE)
+          => [
+            'element' => 'link',
+            'attr' => 'rel',
+            'key' => $attributes['rel'],
+            'value' => ['text' => $attributes['href']],
+          ] + (isset($attributes['type']) ? ['type' => $attributes['type']] : []),
+        default => NULL,
+      };
+      if ($row !== NULL && is_string($row['key']) && is_string($row['value']['text'])) {
+        $rows[] = $row;
+      }
+    }
+    return Values::readTags($rows, 'metatag');
+  }
+
+  /**
+   * Whether a Metatag tag's output name may pass as a meta or link row.
+   *
+   * As a meta name, a meta property or a link relation: the policy decides,
+   * as it does for the rows themselves.
+   */
+  private static function metatagMayPass(string $key): bool {
+    $probe = static fn (string $element, string $attr, string $text): array => [
+      'element' => $element,
+      'attr' => $attr,
+      'key' => $key,
+      'value' => ['text' => $text],
+    ];
+    return Values::readTags([
+      $probe('meta', 'name', 'x'),
+      $probe('meta', 'property', 'x'),
+      $probe('link', 'rel', 'https://example.com/'),
+    ], 'metatag') !== [];
+  }
+
+  /**
+   * The head without empty rows and links that are not absolute http(s).
+   *
+   * @param array $head
+   *   The head.
+   * @param array{meta: list<?string>, link: list<?string>} $sources
+   *   Each row's source; filtered with its row.
+   *
+   * @return array
+   *   The head with its lists, and $sources, renumbered.
+   */
+  private static function emitted(array $head, array &$sources): array {
+    foreach (['meta' => 'content', 'link' => 'href'] as $list => $attribute) {
+      $keep = array_filter($head[$list], static fn (array $row): bool => $list === 'meta'
+        ? ($row[$attribute] ?? '') !== ''
+        : Values::isHttpUrl((string) ($row[$attribute] ?? '')));
+      $head[$list] = array_values($keep);
+      $sources[$list] = array_values(array_intersect_key($sources[$list], $keep));
+    }
+    return $head;
+  }
+
+  /**
+   * Lets modules change the head (hook_canvas_metatag_head_alter()).
+   *
+   * Each module's new rows are recorded as `module:<name>`. The structured
+   * data is the head's own: scripts are restored. What a module leaves is
+   * checked again: meta and link rows of plain string attributes only, none
+   * an event handler, then the empty and address rules. A row that fails
+   * the structure is logged, once per request.
+   *
+   * @return array{0: array, 1: array}
+   *   The head and its rows' sources.
+   */
+  private function alter(array $head, array $sources, ContentEntityInterface $entity, bool $draft, ?object $request, CacheableMetadata $cacheability): array {
+    $context = ['entity' => $entity, 'draft' => $draft, 'cacheability' => $cacheability];
+    $own = $head;
+    $this->moduleHandler->invokeAllWith('canvas_metatag_head_alter', function (callable $hook, string $module) use (&$head, &$sources, $context): void {
+      $before = $head;
+      $hook($head, $context);
+      foreach (['meta', 'link'] as $list) {
+        $rows = is_array($head[$list] ?? NULL) ? array_values($head[$list]) : [];
+        $was = $before[$list];
+        $next = [];
+        foreach ($rows as $row) {
+          // A row that was there keeps its source; any other is the module's.
+          $at = array_search($row, $was, TRUE);
+          if ($at === FALSE) {
+            $next[] = "module:$module";
+            continue;
+          }
+          $next[] = $sources[$list][$at];
+          $was[$at] = NULL;
+        }
+        $head[$list] = $rows;
+        $sources[$list] = $next;
+      }
+    });
+    // Exactly the four keys; structured data has its own path.
+    $head = [
+      'title' => is_string($head['title'] ?? NULL) ? $head['title'] : $own['title'],
+      'meta' => $head['meta'],
+      'link' => $head['link'],
+      'script' => $own['script'],
+    ];
+    $refused = [];
+    foreach (['meta', 'link'] as $list) {
+      foreach ($head[$list] as $index => $row) {
+        $problem = self::structure($row, $list);
+        if ($problem !== NULL) {
+          $refused[] = $problem;
+          unset($head[$list][$index], $sources[$list][$index]);
+        }
+      }
+      $head[$list] = array_values($head[$list]);
+      $sources[$list] = array_values($sources[$list]);
+    }
+    if ($refused && $this->alterFailed !== $request) {
+      $this->alterFailed = $request;
+      $this->loggers->get('canvas_metatag')->error('Rows a module added to the head of @type @id were left out: @problems', [
+        '@type' => $entity->getEntityTypeId(),
+        '@id' => $entity->id(),
+        '@problems' => implode('; ', $refused),
+      ]);
+    }
+    return [self::emitted($head, $sources), $sources];
+  }
+
+  /**
+   * Why a row of the head is no plain meta or link element, or NULL.
+   */
+  private static function structure(mixed $row, string $list): ?string {
+    if (!is_array($row) || $row === []) {
+      return "a $list row that is not a list of attributes";
+    }
+    foreach ($row as $name => $value) {
+      if (!is_string($name) || !preg_match('/^[a-z][a-z:-]*$/D', $name) || str_starts_with($name, 'on')) {
+        return sprintf('the attribute "%s"', is_string($name) ? $name : (string) $name);
+      }
+      if (!is_string($value)) {
+        return sprintf('the attribute "%s" with a value that is not text', $name);
+      }
+    }
+    $named = $list === 'meta' ? isset($row['name']) || isset($row['property']) : isset($row['rel']);
+    return $named ? NULL : "a $list row without " . ($list === 'meta' ? 'a name or property' : 'a relation');
   }
 
   /**

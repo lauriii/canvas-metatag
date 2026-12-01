@@ -224,6 +224,18 @@ describe('tree()', () => {
     expect(tree(entries, 'Venue', '').map((one) => one.type === 'entry' && one.entry.label)).toEqual(['Street address', 'City']);
   });
 
+  it('finds a path by the start of each word typed, in any order of levels', () => {
+    const found = (query: string) => tree(entries, null, query).map((one) => one.type === 'entry' && one.entry.full);
+    expect(found('venue street')).toEqual(['Venue › Street address']);
+    expect(found('Venue Str addr')).toEqual(['Venue › Street address']);
+    expect(found('venue nothing')).toEqual([]);
+  });
+
+  it('offers a stop date no automatic date: those are always past', () => {
+    expect(entriesFor('expires', 'date', 'template', LOOKUP, 'Event').filter((one) => one.key.startsWith('fact:'))).toEqual([]);
+    expect(entriesFor('schema.props.startDate', 'date', 'template', LOOKUP, 'Event').some((one) => one.key === 'fact:published')).toBe(true);
+  });
+
   it('keeps a reference hidden for this item only pickable; a field visitors never see is not', () => {
     const lookup = { ...LOOKUP, sources: [...LOOKUP.sources, row('field_venue', ['Venue', 'Title'], { status: 'hidden', value: '', names: true })] };
     const own = entriesFor('description', 'text', 'template', lookup, 'Event');

@@ -76,10 +76,70 @@ canvas_metatag.value:
           constraints:
             Choice: [entity-field]
 
+canvas_metatag.tag:
+  type: mapping
+  label: 'Other tag: a meta or link row (keys and values are checked by the tag policy)'
+  mapping:
+    element:
+      type: string
+      label: 'Element'
+      constraints:
+        Choice: [meta, link]
+    attr:
+      type: string
+      label: 'Attribute that names it'
+      constraints:
+        Choice: [name, property, rel]
+    key:
+      type: string
+      label: 'Name, property or relation'
+      constraints:
+        Regex:
+          pattern: '/^[A-Za-z][A-Za-z0-9:._-]{0,63}$/'
+    type:
+      type: string
+      label: 'Feed type of an alternate link'
+      requiredKey: false
+      constraints:
+        Choice: [application/rss+xml, application/atom+xml, application/feed+json]
+    value:
+      type: canvas_metatag.value
+      label: 'Content or address'
+      requiredKey: false
+    'off':
+      type: boolean
+      label: 'Turns an inherited key off'
+      requiredKey: false
+
+canvas_metatag.verification:
+  type: mapping
+  label: 'Verification code (the name is checked against the tag policy)'
+  mapping:
+    name:
+      type: string
+      label: 'Tag name'
+    code:
+      type: string
+      label: 'Code'
+      constraints:
+        Regex:
+          pattern: '/^[A-Za-z0-9_.=-]{1,128}$/'
+
 canvas_metatag.values:
   type: mapping
   label: 'SEO values'
   mapping:
+    expires:
+      type: canvas_metatag.value
+      label: 'Stop showing after: a date, or a date and time'
+      requiredKey: false
+    tags:
+      type: sequence
+      label: 'Other tags'
+      requiredKey: false
+      sequence:
+        type: canvas_metatag.tag
+        label: 'Tag'
     title:
       type: canvas_metatag.value
       label: 'Title main part'
@@ -140,6 +200,30 @@ canvas_metatag.values:
           requiredKey: false
           constraints:
             Choice: [none, standard, large]
+        max_video_preview:
+          type: integer
+          label: 'Video preview length in seconds (-1: no limit, 0: a still image)'
+          requiredKey: false
+          constraints:
+            Range:
+              min: -1
+              max: 3600
+        noimageindex:
+          type: boolean
+          label: 'Hide images from image search'
+          requiredKey: false
+        ai_answers:
+          type: string
+          label: 'AI answers: allow, own (its own AI only) or deny'
+          requiredKey: false
+          constraints:
+            Choice: [allow, own, deny]
+        ai_training:
+          type: string
+          label: 'AI training: allow or deny'
+          requiredKey: false
+          constraints:
+            Choice: [allow, deny]
     schema:
       type: mapping
       label: 'Structured data'
@@ -224,6 +308,14 @@ canvas_metatag.site:
           sequence:
             type: uri
             label: 'Profile URL'
+        verification:
+          type: sequence
+          label: 'Verification codes'
+          # Absent on a site from before the codes.
+          requiredKey: false
+          sequence:
+            type: canvas_metatag.verification
+            label: 'Code'
     values:
       type: canvas_metatag.values
       label: 'Site defaults'

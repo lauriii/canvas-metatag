@@ -14,6 +14,7 @@ chelps
 chene
 cing
 citem
+cleartype
 clist
 cmain
 cnested
@@ -29,14 +30,17 @@ cverdicts
 danda
 datatypes
 datetimes
+dcterms
 ddev
 deadbeefdeadbeef
 devanagari
+disallowextended
 dollari
 echoai
 ethiopic
 faqpage
 fcing
+fediverse
 feff
 fors
 frontends
@@ -75,6 +79,7 @@ neighbour
 nmae
 noarchive
 nofollow
+noimageindex
 noindex
 noopener
 noreferrer

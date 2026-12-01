@@ -17,6 +17,7 @@ const RULES = [
   ],
   [/\.parent\b/, 'only host.ts touches the parent window', ['host.ts']],
   [/prefers-color-scheme/, 'the theme is forced to light', []],
+  [/DOMParser/, 'pasted markup is read in one place, in an inert document', ['paste.ts']],
 ];
 
 const files = (dir) =>
@@ -54,9 +55,13 @@ readFileSync('index.html', 'utf8')
 // strengthen-zero-config-defaults (Site › Sharing with its colour sheet, the
 // image field's source lines and the sharing checks), plus 3 KB; 266,459 with
 // read-page-components built beside it (the breadcrumb in the Schema view and
-// the search preview, the skipped component rows), plus 3 KB. Raise it on
-// purpose, never by accident.
-const BUDGET = 266459 + 3 * 1024;
+// the search preview, the skipped component rows), plus 3 KB; 280,209 after
+// add-advanced-meta-tags and its review rounds (+5.2 %: the Advanced rows for video, image
+// search, the stop date and AI use, Site › Services, the Other tags sheet
+// with its paste review, the tag policy's mirror and four Checks rules; a
+// chunk of its own saved 2 KB and moved main.js into a shared chunk, so it
+// stays in), plus 3 KB. Raise it on purpose, never by accident.
+const BUDGET = 280209 + 3 * 1024;
 const size = (file) => gzipSync(readFileSync(`dist/${file}`), { level: 9 }).length;
 const main = readFileSync('dist/main.js', 'utf8');
 const imported = [...main.matchAll(/from"\.\/([\w-]+\.js)"/g)].map((match) => match[1]);

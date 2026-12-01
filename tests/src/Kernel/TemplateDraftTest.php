@@ -9,6 +9,7 @@ use Drupal\canvas\Entity\Component;
 use Drupal\canvas\Entity\ContentTemplate;
 use Drupal\canvas_metatag\Controller\ApiController;
 use Drupal\canvas_metatag\Resolver;
+use Drupal\canvas_metatag\Sources;
 use Drupal\canvas_metatag\Values;
 use Drupal\Core\Config\Entity\ConfigEntityStorageInterface;
 use Drupal\field\Entity\FieldConfig;
@@ -71,6 +72,7 @@ final class TemplateDraftTest extends CanvasKernelTestBase {
     'canvas_test_sdc',
     'node',
     'field',
+    'datetime',
     'canvas_metatag',
   ];
 
@@ -97,6 +99,18 @@ final class TemplateDraftTest extends CanvasKernelTestBase {
       'bundle' => 'article',
       'label' => 'Byline',
     ])->save();
+    FieldStorageConfig::create([
+      'field_name' => 'field_end',
+      'entity_type' => 'node',
+      'type' => 'datetime',
+      'settings' => ['datetime_type' => 'date'],
+    ])->save();
+    FieldConfig::create([
+      'field_name' => 'field_end',
+      'entity_type' => 'node',
+      'bundle' => 'article',
+      'label' => 'End date',
+    ])->save();
     $this->generateComponentConfig();
     $this->setUpCurrentUser(permissions: [
       ContentTemplate::ADMIN_PERMISSION,
@@ -105,7 +119,12 @@ final class TemplateDraftTest extends CanvasKernelTestBase {
       'edit any article content',
       'edit canvas metatag',
     ]);
-    $this->node = $this->createNode(['type' => 'article', 'title' => 'Hello', 'field_byline' => 'Ada Writer']);
+    $this->node = $this->createNode([
+      'type' => 'article',
+      'title' => 'Hello',
+      'field_byline' => 'Ada Writer',
+      'field_end' => '2030-06-19',
+    ]);
 
     $heading = Component::load('sdc.canvas_test_sdc.heading');
     self::assertInstanceOf(Component::class, $heading);
@@ -252,6 +271,104 @@ final class TemplateDraftTest extends CanvasKernelTestBase {
     $this->configImporter()->import();
     self::assertSame($values, $this->stored($this->template()));
     self::assertEntityIsValid($this->template());
+  }
+
+  /**
+   * This change's keys travel in the draft and publish as valid config.
+   *
+   * Template-seo "A type may set other tags and a stop date".
+   */
+  public function testTags(): void {
+    $byline = [
+      'source' => ['expression' => 'ℹ︎␜entity:node:article␝field_byline␞␟value', 'sourceType' => 'entity-field'],
+    ];
+    // The stop date follows a date field, as its link menu offers it.
+    $end = NULL;
+    foreach ($this->container->get(Sources::class)->vocabulary('article') as $expression => $row) {
+      if ($row['label'] === 'End date' && in_array('date', $row['kinds'], TRUE)) {
+        $end = ['source' => ['expression' => $expression, 'sourceType' => 'entity-field']];
+        break;
+      }
+    }
+    self::assertNotNull($end);
+    $values = [
+      'expires' => $end,
+      'robots' => ['ai_answers' => 'own', 'ai_training' => 'deny', 'max_video_preview' => 30, 'noimageindex' => TRUE],
+      'tags' => [
+        ['attr' => 'name', 'element' => 'meta', 'key' => 'fediverse:creator', 'value' => $byline],
+        [
+          'attr' => 'name',
+          'element' => 'meta',
+          'key' => 'citation_title',
+          'value' => ['parts' => [['fact' => 'title'], ['text' => ' – '], $byline]],
+        ],
+        [
+          'attr' => 'rel',
+          'element' => 'link',
+          'key' => 'alternate',
+          'type' => 'application/rss+xml',
+          'value' => ['text' => '/journal/feed.xml'],
+        ],
+        ['attr' => 'name', 'element' => 'meta', 'key' => 'dcterms.rights', 'off' => TRUE],
+      ],
+    ];
+    self::assertSame(Response::HTTP_OK, $this->put($values, self::EDITOR)->getStatusCode());
+    // Not published: visitors get none of it, the editor's previews do.
+    $resolver = $this->container->get(Resolver::class);
+    self::assertNotContains('citation_title', array_column($resolver->resolve($this->node)['head']['meta'], 'name'));
+    self::assertContains('citation_title', array_column($resolver->resolve($this->node, TRUE)['head']['meta'], 'name'));
+
+    $response = $this->makePublishAllRequest();
+    self::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
+    self::assertSame($values, $this->stored($this->template()));
+    self::assertEntityIsValid($this->template());
+    $meta = array_column($resolver->resolve($this->container->get('entity_type.manager')->getStorage('node')->loadUnchanged($this->node->id()))['head']['meta'], 'content', 'name');
+    self::assertSame('Ada Writer', $meta['fediverse:creator']);
+    self::assertSame('Hello – Ada Writer', $meta['citation_title']);
+    self::assertStringContainsString('unavailable_after:2030-06-19T23:59', $meta['robots']);
+  }
+
+  /**
+   * A row whose stored link is broken, sent back, keeps its place.
+   *
+   * Other-tags "A refused row keeps the saved one": a stored source is kept
+   * wherever its row is sent, with the rows around it in their order (how a
+   * row refused on write is carried is ApiCarryTest).
+   */
+  public function testStoredRowKeepsItsPlace(): void {
+    $gone = [
+      'source' => ['expression' => 'ℹ︎␜entity:node:article␝field_gone␞␟value', 'sourceType' => 'entity-field'],
+    ];
+    $row = static fn (string $key, array $value): array => [
+      'attr' => 'name',
+      'element' => 'meta',
+      'key' => $key,
+      'value' => $value,
+    ];
+    $values = [
+      'tags' => [
+        $row('citation_title', ['text' => 'First']),
+        $row('fediverse:creator', $gone),
+        $row('dcterms.rights', ['text' => 'Third']),
+      ],
+    ];
+    $this->template()->setThirdPartySetting('canvas_metatag', 'values', $values)->save();
+    // Sent back with another change, so that there is a draft to read.
+    $values['title_end'] = ['text' => 'Blog'];
+    $response = $this->put($values, self::EDITOR);
+    self::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
+    self::assertSame($values, self::decodeResponse($response)['values']);
+    $draft = $this->draft();
+    self::assertNotNull($draft);
+    self::assertSame($values, $this->stored($draft));
+
+    // A row may not link to a missing field that was never stored.
+    $values['tags'][1] = $row('citation_author', [
+      'source' => ['expression' => 'ℹ︎␜entity:node:article␝field_never␞␟value', 'sourceType' => 'entity-field'],
+    ]);
+    $response = $this->put($values, self::EDITOR);
+    self::assertSame(422, $response->getStatusCode());
+    self::assertSame(['tags.1.value'], array_keys(self::decodeResponse($response)['error']['fields']));
   }
 
   /**

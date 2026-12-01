@@ -2,7 +2,11 @@ services:
   _defaults:
     autowire: true
     autoconfigure: true
-  Drupal\canvas_metatag\Resolver: {}
+  Drupal\canvas_metatag\Resolver:
+    arguments:
+      # The Metatag module's tags pass through as other tags, when it is
+      # installed (Resolver::metatagTags()).
+      $metatag: '@?metatag.manager'
   Drupal\canvas_metatag\Sources: {}
   Drupal\canvas_metatag\Words: {}
   Drupal\canvas_metatag\Vocabulary: {}

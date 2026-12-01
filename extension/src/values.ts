@@ -50,7 +50,10 @@ export function composes(prop: SchemaProp | null | undefined, path: string, scop
   if (scope !== 'template') {
     return false;
   }
+  // An other tag's value composes as a title-like text; only a meta row's
+  // content is text (a link's address is one value).
   return ['title', 'description', 'social.title', 'social.description'].includes(path)
+    || /^tags\.\d+\.value$/.test(path)
     || (path.startsWith('schema.props.') && !!prop?.compose && !prop.html);
 }
 
@@ -705,6 +708,11 @@ export function factsFor(
   if (path === 'title_end') {
     return scope === 'template' ? all : ['site'];
   }
+  // A stop date never follows when an item was made or last changed: both
+  // are always past, and would take every item out of search.
+  if (path === 'expires') {
+    return [];
+  }
   if (scope === 'template') {
     return all;
   }
@@ -1077,13 +1085,18 @@ export function foldLabel(entries: Entry[], kind: Kind): string {
  */
 function rank(entry: Entry, query: string): number | null {
   const label = folded(entry.label);
+  const words = (text: string) => text.split(/[\s›()]+/);
+  const typed = words(query).filter(Boolean);
   return label === query
     ? 0
     : label.startsWith(query) || (entry.names && folded(entry.level ?? '').startsWith(query))
       ? 1
-      : label.split(/[\s›()]+/).some((word) => word.startsWith(query))
+      : words(label).some((word) => word.startsWith(query))
         ? 2
-        : folded(entry.full).includes(query)
+        : folded(entry.full).includes(query) ||
+            // "venue title" finds Venue › Title: every word typed starts a
+            // word of the path.
+            (typed.length > 1 && typed.every((one) => words(folded(entry.full)).some((word) => word.startsWith(one))))
           ? 3
           : folded(entry.shown).includes(query)
             ? 4

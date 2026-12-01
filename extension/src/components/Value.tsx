@@ -553,6 +553,8 @@ function useLink(options: LinkOptions) {
   // the current one. Adding or replacing a part offers it, and long text
   // waits in the last row there.
   const entries = mode === 'link' ? withoutDefault(allEntries, byDefault) : entriesIn(allEntries, mode);
+  // The menu's line when nothing in it can be picked: what the type lacks.
+  const nothingFits = `${target.label} has no ${kind === 'date' ? 'date ' : ''}field to link here.`;
   const current = mode === 'replace' ? chipParts[replacing] as Value | undefined : mode === 'add' ? undefined : linked ? value : byDefault ?? undefined;
   // Beside its label, a fact says the field it reads; linking, the field the
   // default reads says so too: the Default box may be out of sight.
@@ -735,10 +737,23 @@ function useLink(options: LinkOptions) {
       start={startOf(entries, current)}
       seed={seed}
       levelTitle={(level) => (level === FOLD ? "Can't be linked here" : level)}
-      empty={(filter) => `No field matches “${filter.trim()}”.`}
+      // Nothing to offer at all: what the type lacks, not a filter's miss.
+      empty={(filter) => (filter.trim() ? `No field matches “${filter.trim()}”.` : nothingFits)}
       readOnly={disabled}
       verb={mode === 'add' ? 'add' : mode === 'replace' ? 'replace' : 'link'}
-      header={disabled ? 'Read-only: nothing can be picked.' : mode === 'add' ? (full ? `At most ${MAX_PARTS} fields in one value.` : before ? `After “${tail(before, 40)}”` : 'At the start') : undefined}
+      header={
+        disabled
+          ? 'Read-only: nothing can be picked.'
+          : mode === 'add'
+            ? full
+              ? `At most ${MAX_PARTS} fields in one value.`
+              : before
+                ? `After “${tail(before, 40)}”`
+                : 'At the start'
+            : entries.length > 0 && entries.every((entry) => entry.disabled)
+              ? nothingFits
+              : undefined
+      }
       // The rule once, while a composition takes its first or second field;
       // after that its tint and "Without" line teach it.
       footer={mode === 'add' && chipParts.length <= 1 && !disabled ? <span className="seo-menu-rule">{"When an item doesn't have a field, the words joining it are left out too."}</span> : undefined}
@@ -892,6 +907,9 @@ function useLink(options: LinkOptions) {
           value: text,
           openMenu: options.linkable ? (from) => openMenu(from) : undefined,
           set: (next) => {
+            // Where the value composes, its first text swaps this input for
+            // the composer: focus goes on there, the caret after it.
+            focusOnMount.current = composing;
             setEditing(true);
             dispatch({ type: 'edit', scope: 'target', path, value: next === undefined || next === '' ? undefined : { text: wellFormed(next) } });
           },
