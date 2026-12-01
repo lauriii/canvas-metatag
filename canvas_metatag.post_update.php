@@ -558,3 +558,15 @@ function canvas_metatag_post_update_share_fallback(): string {
     ? (string) t('Pages without an image keep sharing the site image.')
     : (string) t('Pages without an image now share a card made from their title.');
 }
+
+/**
+ * Rebuilds pages for the front page decided by entity and language.
+ *
+ * Addresses no longer carry the script name, a translation is the front page
+ * only where the setting finds it, x-default is the default language's, a
+ * paged listing keeps its page, and the front page is about the site: no
+ * cached page may mix the old output with the new.
+ */
+function canvas_metatag_post_update_front_page(): void {
+  Cache::invalidateTags(['rendered']);
+}

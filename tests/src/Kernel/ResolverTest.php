@@ -8,6 +8,8 @@ use Drupal\canvas\AutoSave\AutoSaveManager;
 use Drupal\canvas\Entity\Component;
 use Drupal\canvas\Entity\ContentTemplate;
 use Drupal\canvas\Entity\Page;
+use Drupal\canvas\Entity\StagedConfigUpdate;
+use Drupal\canvas_metatag\FrontPage;
 use Drupal\canvas_metatag\Resolver;
 use Drupal\canvas_metatag\Sources;
 use Drupal\canvas_metatag\Values;
@@ -25,6 +27,7 @@ use Drupal\file\Entity\File;
 use Drupal\language\Entity\ConfigurableLanguage;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
+use Drupal\path_alias\Entity\PathAlias;
 use Drupal\Tests\canvas\Kernel\CanvasKernelTestBase;
 use Drupal\Tests\canvas\Traits\GenerateComponentConfigTrait;
 use Drupal\Tests\content_translation\Traits\ContentTranslationTestTrait;
@@ -36,6 +39,7 @@ use Drupal\Tests\canvas_metatag\Traits\PolicyNamesTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Symfony\Component\HttpFoundation\Request;
 
 // cspell:ignore Tarifs tarifs ville amet Canvasville Preise Accueil Résumé
 // cspell:ignore Nouvelles nouvelles
@@ -928,6 +932,210 @@ final class ResolverTest extends CanvasKernelTestBase {
   }
 
   /**
+   * The front page per language: its canonical, hreflang and graph.
+   *
+   * Head-output "The front page is the public base only where it is the
+   * front page", "Hreflang links list published translations", "Separate
+   * front pages per language are alternates"; structured-data "The front
+   * page is about the site".
+   */
+  public function testFrontPage(): void {
+    $resolver = $this->resolver();
+    $links = static fn (array $resolved): array => array_column(array_filter($resolved['head']['link'], static fn (array $link): bool => $link['rel'] === 'alternate'), 'href', 'hreflang');
+    $about = static fn (array $resolved): ?array => self::graph($resolved['head'])['webpage']['about'] ?? NULL;
+    $five = $this->createPage(['title' => 'Home', 'path' => []]);
+    $five->addTranslation('fr', ['title' => 'Accueil', 'status' => TRUE])->save();
+    PathAlias::create(['path' => '/page/' . $five->id(), 'alias' => '/home', 'langcode' => 'en'])->save();
+    PathAlias::create(['path' => '/page/' . $five->id(), 'alias' => '/accueil', 'langcode' => 'fr'])->save();
+
+    // Set by the system path: both translations, on their roots.
+    $this->config('system.site')->set('page.front', '/page/' . $five->id())->save();
+    $five = Page::load($five->id());
+    self::assertSame('http://localhost/', $resolver->url($five, new CacheableMetadata()));
+    self::assertSame('http://localhost/fr', $resolver->url($five->getTranslation('fr'), new CacheableMetadata()));
+    self::assertSame(['@id' => 'http://localhost/#identity'], $about($resolver->resolve($five->getTranslation('fr'))));
+
+    // Set by the English alias: the French root does not open it, so the
+    // French canonical is its own address, never /fr.
+    $this->config('system.site')->set('page.front', '/home')->save();
+    $this->nextRequest();
+    $five = Page::load($five->id());
+    $english = $resolver->resolve($five);
+    $french = $resolver->resolve($five->getTranslation('fr'));
+    self::assertSame('http://localhost/', $english['head']['link'][0]['href']);
+    self::assertSame('http://localhost/fr/accueil', $french['head']['link'][0]['href']);
+    self::assertSame(['@id' => 'http://localhost/#identity'], $about($english));
+    self::assertNull($about($french));
+    $expected = ['en' => 'http://localhost/', 'fr' => 'http://localhost/fr/accueil', 'x-default' => 'http://localhost/'];
+    self::assertSame($expected, $links($french));
+    self::assertContains('route_match', $english['cacheability']->getCacheTags());
+
+    // A page created in French and translated into English: x-default is
+    // the site's default language.
+    $tarifs = $this->createPage(['title' => 'Tarifs', 'langcode' => 'fr', 'path' => []]);
+    $tarifs->addTranslation('en', ['title' => 'Prices', 'status' => TRUE])->save();
+    self::assertSame('http://localhost/page/' . $tarifs->id(), $links($resolver->resolve(Page::load($tarifs->id())))['x-default']);
+
+    // One alias, a page per language: the roots list each other.
+    $nine = $this->createPage(['title' => 'Bienvenue', 'langcode' => 'fr', 'path' => []]);
+    PathAlias::create(['path' => '/page/' . $nine->id(), 'alias' => '/home', 'langcode' => 'fr'])->save();
+    $this->nextRequest();
+    $cluster = ['en' => 'http://localhost/', 'fr' => 'http://localhost/fr', 'x-default' => 'http://localhost/'];
+    $english = $resolver->resolve(Page::load($five->id()));
+    self::assertSame($cluster, $links($english));
+    self::assertSame($cluster, $links($resolver->resolve(Page::load($nine->id()))));
+    self::assertContains('canvas_page:' . $nine->id(), $english['cacheability']->getCacheTags());
+    // Page 5's French translation is no front page: the roots list each
+    // other, never it, so it lists none either; no pair is one-sided.
+    self::assertSame([], $links($resolver->resolve(Page::load($five->id())->getTranslation('fr'))));
+    // Page 9 unpublished: one root, no alternates.
+    Page::load($nine->id())->setUnpublished()->save();
+    $this->nextRequest();
+    self::assertSame([], $links($resolver->resolve(Page::load($five->id()))));
+
+    // A page staged as the homepage is not the front page until published.
+    $staged = $this->createPage(['title' => 'Next home', 'path' => ['alias' => '/next']]);
+    StagedConfigUpdate::createFromClientSide([
+      'id' => FrontPage::STAGED,
+      'label' => 'Update the front page',
+      'target' => 'system.site',
+      'actions' => [['name' => 'simpleConfigUpdate', 'input' => ['page.front' => '/page/' . $staged->id()]]],
+    ])->save();
+    $resolved = $resolver->resolve(Page::load($staged->id()));
+    self::assertSame('http://localhost/next', $resolved['head']['link'][0]['href']);
+    self::assertNull($about($resolved));
+    // Published, as Canvas publishes it: the setting takes the staged value.
+    $this->config('system.site')->set('page.front', '/page/' . $staged->id())->save();
+    $this->nextRequest();
+    $resolved = $resolver->resolve(Page::load($staged->id()));
+    self::assertSame('http://localhost/', $resolved['head']['link'][0]['href']);
+    self::assertSame(['@id' => 'http://localhost/#identity'], $about($resolved));
+
+    // A language-neutral page is the front page by its system path and by
+    // its alias: it is served in the default language.
+    $neutral = $this->createPage(['title' => 'Neutral home', 'langcode' => 'und', 'path' => []]);
+    PathAlias::create(['path' => '/page/' . $neutral->id(), 'alias' => '/neutral', 'langcode' => 'und'])->save();
+    foreach (['/page/' . $neutral->id(), '/neutral'] as $front) {
+      $this->config('system.site')->set('page.front', $front)->save();
+      $this->nextRequest();
+      $resolved = $resolver->resolve(Page::load($neutral->id()));
+      self::assertSame('http://localhost/', $resolved['head']['link'][0]['href'], $front);
+      self::assertSame(['@id' => 'http://localhost/#identity'], $about($resolved), $front);
+    }
+
+    // Three front pages, one per language, the default language's
+    // unpublished: the others list each other and name no x-default, so
+    // that every member carries the same set.
+    $start = [];
+    foreach (['en', 'fr', 'de'] as $langcode) {
+      $start[$langcode] = $this->createPage(['title' => "Start $langcode", 'langcode' => $langcode, 'path' => []]);
+      PathAlias::create(['path' => '/page/' . $start[$langcode]->id(), 'alias' => '/start', 'langcode' => $langcode])->save();
+    }
+    $start['en']->setUnpublished()->save();
+    $this->config('system.site')->set('page.front', '/start')->save();
+    $this->nextRequest();
+    $members = ['fr' => 'http://localhost/fr', 'de' => 'http://localhost/de'];
+    self::assertSame($members, $links($resolver->resolve(Page::load($start['fr']->id()))));
+    self::assertSame($members, $links($resolver->resolve(Page::load($start['de']->id()))));
+  }
+
+  /**
+   * A vaguely named owned front page is titled and shared by the site.
+   *
+   * Head-output "A vaguely named front page is titled by the site", "A
+   * vaguely named front page shares the site card".
+   */
+  public function testVagueFrontPage(): void {
+    $resolver = $this->resolver();
+    $this->config('system.site')->set('name', 'Humanify Studio')->save();
+    $home = $this->createPage(['title' => 'Home', 'description' => '', 'path' => ['alias' => '/home']]);
+    $home->addTranslation('fr', ['title' => 'Accueil', 'status' => TRUE])->save();
+    $this->config('system.site')->set('page.front', '/page/' . $home->id())->save();
+    $words = static function (array $resolved): array {
+      $meta = self::meta($resolved['head']);
+      return [$resolved['head']['title'], $meta['og:title'] ?? ''];
+    };
+    $resolve = function () use ($resolver, $home): array {
+      $this->nextRequest();
+      return $resolver->resolve(Page::load($home->id()));
+    };
+
+    $resolved = $resolve();
+    self::assertSame(['Humanify Studio', 'Humanify Studio'], $words($resolved));
+    // Without an image of its own: the site card, named for the site.
+    self::assertSame('site', $resolved['share']['card']['layout']);
+    self::assertSame('Humanify Studio', self::meta($resolved['head'])['og:image:alt']);
+    self::assertMatchesRegularExpression('#/canvas-metatag/share/en/canvas_page/\d+/[0-9a-f]{16}\.png$#', self::meta($resolved['head'])['og:image']);
+    // "Accueil" is vague in French.
+    self::assertSame('Humanify Studio', $resolver->resolve(Page::load($home->id())->getTranslation('fr'))['head']['title']);
+
+    // Drupal's slogan ends the title, and is the card's line.
+    $this->config('system.site')->set('slogan', 'Human expertise for AI-made work')->save();
+    $resolved = $resolve();
+    $both = 'Humanify Studio | Human expertise for AI-made work';
+    self::assertSame([$both, $both], $words($resolved));
+    self::assertSame('Human expertise for AI-made work', $resolved['share']['card']['line']);
+    self::assertSame('Humanify Studio: Human expertise for AI-made work', self::meta($resolved['head'])['og:image:alt']);
+
+    // A social title of its own is kept.
+    $home = Page::load($home->id());
+    $home->set('canvas_metatag', Values::encode(['social' => ['title' => ['text' => 'Studio for AI review']]]))->save();
+    self::assertSame(['Humanify Studio | Human expertise for AI-made work', 'Studio for AI review'], $words($resolve()));
+
+    // A search title of its own: links show it, never the vague name; one
+    // that is only the site's name shares the site's title.
+    $home = Page::load($home->id());
+    $home->set('canvas_metatag', Values::encode(['title' => ['text' => 'Studio for AI review']]))->save();
+    self::assertSame('Studio for AI review', $words($resolve())[1]);
+    $home = Page::load($home->id());
+    $home->set('canvas_metatag', Values::encode(['title' => ['text' => 'Humanify Studio']]))->save();
+    self::assertSame('Humanify Studio | Human expertise for AI-made work', $words($resolve())[1]);
+
+    // A real name is the page's own, with the site's ending.
+    $home = Page::load($home->id());
+    $home->set('canvas_metatag', NULL)->set('title', 'Industrial pumps for breweries')->save();
+    $resolved = $resolve();
+    self::assertSame(['Industrial pumps for breweries | Humanify Studio', 'Industrial pumps for breweries'], $words($resolved));
+    self::assertSame('page', $resolved['share']['card']['layout']);
+
+    // A page named Home that is not the front page keeps its name.
+    $other = $this->createPage(['title' => 'Home', 'path' => ['alias' => '/other-home']]);
+    self::assertSame('Home | Humanify Studio', $resolver->resolve($other)['head']['title']);
+
+    // Named for Drupal's own site name while the identity has another: that
+    // is the site's name too.
+    $this->config('canvas_metatag.site')->set('identity.name', 'Humanify Studio')->save();
+    $this->config('system.site')->set('name', 'Humanify')->save();
+    Page::load($home->id())->set('title', 'Humanify')->save();
+    self::assertSame('Humanify Studio | Human expertise for AI-made work', $resolve()['head']['title']);
+    $this->config('canvas_metatag.site')->set('identity.name', '')->save();
+    $this->config('system.site')->set('name', 'Humanify Studio')->save();
+
+    // A node home page: linked to the Title fact, it is titled by the site;
+    // a composed main part is the builder's.
+    $template = $this->createTemplate(TRUE, ['title' => ['fact' => 'title']]);
+    $node = Node::create(['type' => 'article', 'title' => 'Home', 'uid' => $this->author->id(), 'status' => TRUE]);
+    $node->save();
+    $this->config('system.site')->set('page.front', '/node/' . $node->id())->set('slogan', '')->save();
+    $this->nextRequest();
+    self::assertSame('Humanify Studio', $resolver->resolve(Node::load($node->id()))['head']['title']);
+    $composed = ['title' => ['parts' => [['fact' => 'title'], ['text' => ' in Helsinki']]]];
+    $template->setThirdPartySetting('canvas_metatag', 'values', $composed)->save();
+    $this->nextRequest();
+    self::assertSame('Home in Helsinki | Humanify Studio', $resolver->resolve(Node::load($node->id()))['head']['title']);
+  }
+
+  /**
+   * Starts a new request: the front page is decided once per request.
+   */
+  private function nextRequest(): void {
+    $stack = $this->container->get('request_stack');
+    $request = Request::create('/');
+    $request->setSession($stack->getCurrentRequest()->getSession());
+    $stack->push($request);
+  }
+
+  /**
    * Overrides reach the output; the full cacheability; stored versus draft.
    */
   public function testCacheabilityAndDraft(): void {
@@ -949,6 +1157,8 @@ final class ResolverTest extends CanvasKernelTestBase {
       'config:canvas.settings',
       'config:canvas_headless.settings',
       'config:canvas_metatag.site',
+      // URL language negotiation decides the addresses (front-page).
+      'config:language.negotiation',
       'config:page_region_list',
       'config:system.date',
       'config:system.site',

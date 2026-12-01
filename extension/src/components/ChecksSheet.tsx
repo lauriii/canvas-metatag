@@ -5,7 +5,7 @@ import { useApp } from '../App';
 import { AI_SENDS, typeOf } from '../model';
 import type { Issue, Jump } from '../types';
 import { fixedText } from './Field';
-import { Btn, SparkleIcon } from './ui';
+import { Btn, NewTab, SparkleIcon } from './ui';
 
 const GROUPS = [
   { severity: 'fix', label: 'To fix' },
@@ -182,6 +182,16 @@ export function ChecksSheet() {
             }}
           >
             {fix.label}
+          </Btn>
+        )}
+        {fix && 'href' in fix && (
+          <Btn
+            variant="ghost"
+            aria-describedby={titleId}
+            onClick={() => app.host.openExternal(app.host.basePath() + fix.href)}
+          >
+            {fix.label}
+            <NewTab />
           </Btn>
         )}
         {issue.recheck && (

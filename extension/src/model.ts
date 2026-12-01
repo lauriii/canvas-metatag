@@ -39,6 +39,8 @@ import type {
   Source,
   State,
   StatePayload,
+  SuggestField,
+  Target,
   Tab,
   TagRow,
   Texts,
@@ -663,6 +665,12 @@ export function texts(
   text: (value: Value, form: Form) => string | string[],
   separator: string,
   siteEnd?: Value,
+  /**
+   * The owned home page in its language: a vague name there is titled by
+   * the site, and so is the social title that falls back to it (design D10);
+   * with a title of its own, the social title falls back to that title.
+   */
+  home?: HomeTitle | null,
 ): Texts {
   const segments = (own: Value | undefined, fallback: Value | null, form: Form): string[] => {
     const out = own ? [text(own, form)].flat() : [];
@@ -690,10 +698,24 @@ export function texts(
   // Over 255 characters the main part loses whole fields from its end, then
   // words; the ending stays whole.
   const glue = ` ${plain(separator, 3)} `;
-  const full = plain(parts.join(''), Infinity);
-  const room = end === '' || full === '' ? 255 : 255 - Array.from(glue).length - Array.from(end).length;
-  const main = room > 0 ? shorten(fit(parts, room), Math.min(255, room)) : '';
-  const title = main === '' || end === '' ? main + end : main + glue + end;
+  const titleOf = (parts: string[], end: string) => {
+    const full = plain(parts.join(''), Infinity);
+    const room = end === '' || full === '' ? 255 : 255 - Array.from(glue).length - Array.from(end).length;
+    const main = room > 0 ? shorten(fit(parts, room), Math.min(255, room)) : '';
+    return { main, title: main === '' || end === '' ? main + end : main + glue + end };
+  };
+  const own = effective.title;
+  const known = home ? [home.site, home.site_name ?? '', ...home.names] : [];
+  const vagueName = !!home && vague([text({ fact: 'title' }, 'line')].flat().join(''), home.words, known);
+  const named =
+    vagueName && (!own || (Object.keys(own).length === 1 && 'fact' in own && own.fact === 'title'));
+  const bySite = home ? titleOf([home.site], plain(home.slogan, 255)) : null;
+  const slogan = named ? plain(home!.slogan, 255) : end;
+  const { main, title } = named ? bySite! : titleOf(parts, end);
+  // A vague name is never what links show: with a title of its own, its main
+  // part, or the site's title when that is vague too.
+  const sharedBySite = named || (vagueName && vague(main, home!.words, known));
+  const shared: Value = sharedBySite ? { text: bySite!.title } : vagueName ? { text: main } : { fact: 'title' };
   const description = value(
     effective.description,
     { fact: 'description' },
@@ -703,12 +725,42 @@ export function texts(
   return {
     title: title || value({ fact: 'site' }, null, 255, 'text'),
     description,
-    social_title: value(effective.social?.title, { fact: 'title' }, 255, 'line'),
+    social_title: value(effective.social?.title, shared, 255, 'line'),
     social_description:
       value(effective.social?.description, null, 1000, 'words') || description,
     title_main: main,
-    title_end: end,
+    title_end: slogan,
+    ...(named && { home: true }),
+    ...(sharedBySite && { shared_by_site: true }),
   };
+}
+
+/** What a home page is titled with when its name is vague (texts()). */
+export interface HomeTitle {
+  site: string;
+  /** Drupal's own site name, default language (StatePayload `home.site_name`): it names the site too. */
+  site_name?: string;
+  slogan: string;
+  /** The site's other names. */
+  names: string[];
+  /** The vague words of its language (StatePayload `home.words`). */
+  words: string[];
+}
+
+const words = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+
+/**
+ * Whether a home page's name says nothing about the site: empty, the site's
+ * name or another of its names, or a word of its language's list
+ * (data/vague-words.json), in its own language only. As Values::vague().
+ */
+export function vague(name: string, list: string[], names: string[]): boolean {
+  const mine = words(name);
+  return mine === '' || [...names, ...list].some((one) => words(one) === mine);
 }
 
 /** What an empty description means on a headless site, everywhere the dialog says it. */
@@ -1280,8 +1332,16 @@ export function reducer(state: State, action: Action): State {
         ...(action.places && { places: { ...state.places, ...action.places } }),
       };
 
-    case 'live':
+    case 'live': {
+      // Page data of another translation than the target's (Canvas shows the
+      // default language's form while a translation is edited): its title,
+      // alias and description are not this translation's; the server's are.
+      if (foreignForm(action.live.langcode, state.server)) {
+        const { title: _title, alias: _alias, description: _description, ...rest } = action.live;
+        return { ...state, live: rest };
+      }
       return { ...state, live: action.live };
+    }
 
     case 'facts':
       return { ...state, facts: action.facts };
@@ -1295,6 +1355,18 @@ export function reducer(state: State, action: Action): State {
     case 'flash':
       return { ...state, flash: action.flash };
   }
+}
+
+/** Drupal's language-neutral langcodes: not specified, not applicable. */
+const LOCKED = ['und', 'zxx'];
+
+/**
+ * Canvas's Page data holds another translation than the target's. A form
+ * that names no language, or a language-neutral one (an alias for every
+ * language), is the target's.
+ */
+export function foreignForm(langcode: string | undefined, server: StatePayload | null): boolean {
+  return !!langcode && !LOCKED.includes(langcode) && !!server && langcode !== server.langcode;
 }
 
 /** Target edits the server has not confirmed. */
@@ -1351,8 +1423,26 @@ const serverTexts = (payload: StatePayload, own: Texts): Texts | null => {
     // The parts are the dialog's own: the server's title is made of them.
     title_main: own.title_main,
     title_end: own.title_end,
+    ...(own.home && { home: true as const }),
   };
 };
+
+/**
+ * What the owned home page is titled with, or null elsewhere (texts()). A
+ * page staged to stop being it is titled so until Canvas publishes, as its
+ * published head is.
+ */
+export function homeTitle(server: StatePayload, facts: StatePayload['facts'] = server.facts): HomeTitle | null {
+  return (server.target?.front === 'current' || server.target?.front === 'leaving') && server.home
+    ? {
+        site: facts.site?.value ?? '',
+        site_name: server.home.site_name,
+        slogan: server.home.slogan,
+        names: server.site.identity.alternate_names ?? [],
+        words: server.home.words,
+      }
+    : null;
+}
 
 /** The values the dialog resolves against, from a state. */
 export function lookupOf(
@@ -1405,6 +1495,7 @@ export function view(
     text,
     server.separator,
     server.site.values.title_end,
+    homeTitle(server, facts),
   );
   // Once nothing is unsent and Canvas's inputs are what the server saw, the
   // server's text is the truth.
@@ -1445,6 +1536,39 @@ export function view(
     hidden: noindex || byConfig,
     hiddenBy: noindex ? from('robots.noindex') : byConfig ? 'config' : null,
   };
+}
+
+/** What a field's counter counts: the typed text while the server refuses it, else the text in use. */
+export function counted(typed: Value | undefined, refused: boolean, used: string): string {
+  return refused && typed && 'text' in typed ? typed.text : used;
+}
+
+/** The four texts as they would read with a suggested variant applied (Suggest's trial), as view() makes them. */
+export function variantTexts(
+  server: StatePayload,
+  view: View,
+  variant: Partial<Record<SuggestField, string>>,
+): Texts {
+  return texts(
+    {
+      ...view.effective,
+      // A title variant is the main part: the ending stays.
+      ...(variant.title !== undefined ? { title: { text: variant.title } } : {}),
+      social: {
+        ...view.effective.social,
+        ...(variant['social.title'] !== undefined ? { title: { text: variant['social.title'] } } : {}),
+        ...(variant['social.description'] !== undefined ? { description: { text: variant['social.description'] } } : {}),
+      },
+    },
+    // A page's description is Canvas's own: its Description fact.
+    (value, form) =>
+      variant.description !== undefined && 'fact' in value && value.fact === 'description'
+        ? variant.description
+        : view.text(value, form),
+    server.separator,
+    server.site.values.title_end,
+    homeTitle(server, view.facts),
+  );
 }
 
 // The write procedure (one call at a time).
@@ -1785,6 +1909,171 @@ export function previewNote(note: {
     ]
       .filter(Boolean)
       .join(' '),
+  };
+}
+
+/**
+ * Why a home page's name says nothing, and where it is renamed: one sentence
+ * for the Title field and Checks. `titled`: the site's name titles it;
+ * `type`: null on a page, the node type's label at template scope.
+ */
+export function homeNameSentence(name: string, titled: boolean, type: string | null): string {
+  const by = titled ? ', so your site name titles it' : '';
+  return type === null
+    ? `This page is called “${name}”${by}. Rename the page in Page data to say what the site offers.`
+    : `This ${inSentence(type)}'s title is “${name}”${by}. Rename the ${inSentence(type)} to say what the site offers.`;
+}
+
+/**
+ * What a home page the site titles, staged to stop being it, is titled by
+ * once Canvas publishes: its vague name. One sentence, at the Title field
+ * and in Checks.
+ */
+export function leavingNameSentence(name: string, type: string | null): string {
+  return type === null
+    ? `This page stops being the home page when you publish, and its name, “${name}”, then titles it. Rename the page in Page data to say what it is.`
+    : `This ${inSentence(type)} stops being the home page when you publish, and its title, “${name}”, then titles it. Rename the ${inSentence(type)} to say what it is.`;
+}
+
+/**
+ * What the scope menu says under "This page" or "Every ‹Type›": the page's
+ * name, or the node previewed, and "home page" when it is; a home page the
+ * site's name titles (`titled`) is called "Your home page", once.
+ */
+export function scopeNote(
+  target: Pick<Target, 'scope' | 'label' | 'front'>,
+  preview: { label: string } | null | undefined,
+  titled: boolean,
+): string {
+  const page = target.scope === 'page';
+  if (page && target.front === 'current' && titled) {
+    return 'Your home page';
+  }
+  const name = page ? target.label : preview ? `Previewing ${preview.label}` : `No ${inSentence(target.label)} yet`;
+  return target.front === 'current' ? `${name} · home page` : name;
+}
+
+/** Site › Publisher's "About the public address": where it comes from, in plain words. */
+export function originNote(source: StatePayload['origin']['source']): string {
+  return {
+    settings: "The public address is set in the site's settings file.",
+    frontend:
+      "The public address is the headless frontend the editor previews with. If visitors use another one, set it in the site's settings file.",
+    request:
+      "Pages use the address each visitor typed, so http and https, or two host names, count as different addresses. A developer can set one public address in the site's settings file.",
+  }[source];
+}
+
+/** What a caption says of the home page, or null (front-page). */
+export function homeCaption(front: Target['front']): string | null {
+  const words: Record<string, string> = {
+    current: 'Home page',
+    staged: 'Becomes the home page when you publish',
+    leaving: 'Stops being the home page when you publish',
+  };
+  return words[front ?? ''] ?? null;
+}
+
+/**
+ * What search engines read from the home page, true for the site's setup:
+ * the site name and icon only from a host root, and only on condition
+ * where a headless frontend serves the site. `page` names the home page:
+ * "this page" on it, "your home page" anywhere else.
+ */
+export function homeSentence(
+  server: {
+    origin: { url: string; source: string };
+    headless?: boolean;
+    home?: { at_root: boolean } | null;
+    /** Verification codes are named only when some are set. */
+    site?: { identity: { verification?: unknown[] } };
+  },
+  page: 'this page' | 'your home page' = 'this page',
+): string {
+  let root = '';
+  try {
+    root = new URL('/', server.origin.url).href;
+  } catch {
+    // No public address: nothing to name.
+  }
+  const codes = !!server.site?.identity.verification?.length;
+  const read = server.home?.at_root === false
+    ? `Search engines read site names and icons from ${root}, which this site does not control.${codes ? ` They read verification codes from ${page}.` : ''}`
+    : codes
+      ? `Search engines read your site name from ${page}, with its icon and verification codes.`
+      : `Search engines read your site name and icon from ${page}.`;
+  return server.headless && server.origin.source === 'frontend'
+    ? `If your frontend serves ${page} at its home address, ${read.charAt(0).toLowerCase()}${read.slice(1)}`
+    : read;
+}
+
+/**
+ * Site's "Home page" row: what the home page is, at rest, and what this
+ * module does there, on demand. Read-only: the front page setting is site
+ * configuration, changed in Basic site settings by who may (design D13).
+ */
+export function homeRow(server: Pick<StatePayload, 'home' | 'langcode' | 'languages' | 'origin' | 'headless' | 'can' | 'site'>): {
+  value: string;
+  /** Sentences; an address in them is set off with backticks (`/home`). */
+  lines: string[];
+  /** Drupal paths without their leading slash, opened in a new tab. */
+  open: { label: string; href: string } | null;
+  /** The permanent address to copy, for who may set it. */
+  permanent: string | null;
+  settings: boolean;
+} {
+  const home = server.home;
+  const pages = home?.pages ?? {};
+  const page = pages[server.langcode] ?? Object.values(pages)[0];
+  const admin = !!server.can.site_config;
+  const lines: string[] = [];
+  const value = page?.owned
+    ? `${page.label} (${page.entity_type === 'canvas_page' ? 'Canvas page' : page.type ?? 'content'})`
+    : page ? page.label : 'A listing or another page';
+  let open: { label: string; href: string } | null = null;
+  // Canvas's staged "Set as homepage": said first. Canvas sets the home page
+  // to that page's permanent address when it publishes.
+  if (home?.staged) {
+    lines.push(`“${home.staged}” becomes the home page when you publish.`);
+  }
+  if (page?.owned) {
+    lines.push(homeSentence(server, 'your home page'));
+    open = page.entity_type === 'canvas_page'
+      ? { label: 'Open page', href: `canvas/editor/canvas_page/${page.id}` }
+      : page.template
+        ? { label: `Open Every ${page.type ?? 'item'}`, href: `canvas/template/node/${page.template.split('.')[1]}/full/${page.id}` }
+        : null;
+  } else {
+    lines.push(
+      "SEO doesn't publish the home page's title, description or site markup, so search engines won't find your site name there, and the verification codes set in SEO aren't on it.",
+    );
+  }
+  // A page per language: each is named, and only the alias gives each
+  // language its own (the server then has no single permanent address).
+  const own = Object.entries(pages);
+  const several = new Set(own.map(([, one]) => `${one.entity_type}:${one.id}`)).size > 1;
+  if (several) {
+    lines.push(`Each language has its own home page: ${own.map(([langcode, one]) => `${server.languages[langcode] ?? langcode} “${one.label}”`).join(', ')}.`);
+  }
+  if (home?.alias) {
+    lines.push(
+      several
+        ? `Set by its address \`${home.alias}\`, which leads to each language's own page: changing that address stops the home page from opening.`
+        : `Set by its address \`${home.alias}\`: changing that address stops the home page from opening.`,
+    );
+  }
+  for (const root of home?.missing ?? []) {
+    lines.push(`\`${root.path}\` doesn't open a page: the ${server.languages[root.langcode] ?? root.langcode} version has no home page.`);
+  }
+  if ((home?.alias || home?.missing.length) && !admin) {
+    lines.push('A site administrator can change which page is the home page.');
+  }
+  return {
+    value,
+    lines,
+    open,
+    permanent: admin && home?.alias && !home.staged ? home.permanent : null,
+    settings: admin,
   };
 }
 
@@ -2267,9 +2556,12 @@ export function shownAddresses(
     // No saved address: the live path is all there is.
   }
   let address: string;
-  // The front page is the base itself, whatever its alias; an unchanged
-  // alias keeps the saved address with its language prefix.
-  if (!alias?.startsWith('/') || path === '/' || path.endsWith(alias)) {
+  // The home page is its home address (the state says which page is), with
+  // its language prefix, whatever its alias; an unchanged alias keeps the
+  // saved address with its language prefix.
+  // A page staged to stop being the home page is still there until Canvas
+  // publishes: its published head says so.
+  if (!alias?.startsWith('/') || server.target?.front === 'current' || server.target?.front === 'leaving' || path.endsWith(alias)) {
     address = saved || (alias?.startsWith('/') ? base + alias : '');
   } else {
     const target = server.target;
@@ -2494,11 +2786,12 @@ export function sharedImage(
  * Where the social image comes from, in the image field's words. `from` is
  * socialImage()'s.
  */
-export function imageSource(from: string): string {
+export function imageSource(from: string, siteCard = false): string {
   const words: Record<string, string> = {
     Image: 'From the Image field',
     Component: "From the page's first image",
-    Card: 'Made from the title',
+    // A home page titled by the site shares the site card (design D10).
+    Card: siteCard ? 'Your logo and site name' : 'Made from the title',
     'Site default image': "The site's image",
   };
   return words[from] ?? from;
@@ -2617,8 +2910,10 @@ export const SAMPLE_TITLE = 'About us';
  * and in the colour's sheet (a card it can always draw), a short, typical
  * one. Never longer than a title the server draws.
  */
-export function sampleTitle(scope: string | undefined, title: string | undefined, colourSheet = false): string {
-  return ((!colourSheet && scope === 'page' && title) || SAMPLE_TITLE).slice(0, 255);
+export function sampleTitle(scope: string | undefined, title: string | undefined, colourSheet = false, titledBySite = false): string {
+  // A home page the site's name titles shares the site card, never a card
+  // of its name: the sample is another page's.
+  return ((!colourSheet && !titledBySite && scope === 'page' && title) || SAMPLE_TITLE).slice(0, 255);
 }
 
 /** The largest side of a logo cards are drawn with (ShareCard::LOGO_MAX). */
@@ -2661,13 +2956,17 @@ export function contrastText(drawn: ShareSample, typed = ''): string {
 }
 
 /** The Site working copy resolved for the page in context: what "Becomes:" shows there. */
-export function siteTexts(state: State, shown: View): Texts {
+export function siteTexts(state: State, shown: View, title?: string): Texts {
   const { identity, values } = state.edits.site;
   const name = identity.name.trim();
   return texts(
     cascade({}, values),
     (value, form) =>
-      name && 'fact' in value && value.fact === 'site' ? identity.name : shown.text(value, form),
+      name && 'fact' in value && value.fact === 'site'
+        ? identity.name
+        : title !== undefined && 'fact' in value && value.fact === 'title'
+          ? title
+          : shown.text(value, form),
     // As the server stores it.
     identity.separator.trim(),
     values.title_end,

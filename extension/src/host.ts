@@ -37,6 +37,8 @@ export interface HostChange {
   inputs: boolean;
   roundTrip: boolean;
   conflict: boolean;
+  /** Canvas set another page as the homepage, without a round trip of ours. */
+  homepage: boolean;
 }
 
 export interface Host {
@@ -50,7 +52,7 @@ export interface Host {
   /** Fires only when one of the watched slices changed by reference. */
   subscribe(cb: (change: HostChange) => void): () => void;
   /** Canvas-owned live inputs; null off a page route. */
-  inputs(): { title?: string; description?: string; alias?: string } | null;
+  inputs(): { title?: string; description?: string; alias?: string; langcode?: string } | null;
   /** The three store actions, in the verified order. False when it could not be done. */
   setDescription(pageId: string, value: string): boolean;
   /** What a draft write must carry. Null means: do not write. */
@@ -86,7 +88,22 @@ interface EditorState {
     autoSavesHash: Record<string, EditorToken['autoSaves']>;
   };
   queryError?: { latestError?: { status?: string } };
+  /** `homepagePath`: what "Set as homepage" changes in the store. */
+  configuration?: { homepagePath?: string };
+  /** Canvas's RTK Query cache of its content API: "Set as homepage" stores its update with `setStagedConfig`. */
+  contentApi?: { mutations?: Record<string, { endpointName?: string; status?: string; fulfilledTimeStamp?: number } | undefined> };
 }
+
+/**
+ * When Canvas last stored a staged configuration update ("Set as homepage"):
+ * it changes the homepage in the store before the update is saved, so the
+ * state is read again once it is.
+ */
+const stagedSaved = (state: EditorState): string =>
+  Object.values(state.contentApi?.mutations ?? {})
+    .filter((one) => one?.endpointName === 'setStagedConfig' && one.status === 'fulfilled')
+    .map((one) => one?.fulfilledTimeStamp ?? '')
+    .join();
 
 interface EditorStore {
   getState(): EditorState;
@@ -251,6 +268,12 @@ export function createHost(win: Window = window): Host {
                 last.publishReview.autoSavesHash,
               conflict:
                 now.queryError?.latestError !== last.queryError?.latestError,
+              // UPSTREAM(canvas): the store member Canvas updates when a page
+              // is set as the homepage, and its staged update once stored
+              // (ARCHITECTURE §11).
+              homepage:
+                now.configuration?.homepagePath !== last.configuration?.homepagePath ||
+                (now.contentApi !== last.contentApi && stagedSaved(now) !== stagedSaved(last)),
             };
             last = now;
             // The store also fires for polls that change none of these.
@@ -280,6 +303,12 @@ export function createHost(win: Window = window): Host {
           title: text('title[0][value]'),
           description: text(DESCRIPTION),
           alias: text('path[0][alias]'),
+          // The translation the form holds: Canvas may show another
+          // language's Page data than the one being edited. The entity's
+          // language widget names it when the form has one; else the
+          // stored alias's language (path widget), which is the
+          // translation's unless the alias is language-neutral.
+          langcode: text('langcode[0][value]') ?? text('path[0][langcode]'),
         };
       }, null);
     },

@@ -976,6 +976,242 @@
         "description": "An evening of chamber music in which every work is introduced by the musicians who play it. An evening of chamber music in which every work is introduced by the musicians who play it. An evening of chamber music in which every work is introduced by the musicians who play it. An evening of chamber music in which every work is introduced by the musicians who play it. An evening of chamber music in which every work is introduced by the musicians who play it. An evening of chamber music in which every work is introduced by the musicians who play it. An evening of chamber music in which every work is introduced by the musicians who play it. An evening of chamber music in which every work is introduced by the musicians who play it. An evening of chamber music in which every work is introduced by the musicians who play it. An evening of chamber music in which every work is introduced by the musicians who play it. Doors open an hour before the concert and the bar stays open late after it.",
         "social_description": "An evening of chamber music in which every work is introduced by the musicians who play it. An evening of chamber music in which every work is introduced by the musicians who play it. An evening of chamber music in which every work is introduced by the musicians who play it. An evening of chamber music in which every work is introduced by the musicians who play it. An evening of chamber music in which every work is introduced by the musicians who play it. An evening of chamber music in which every work is introduced by the musicians who play it. An evening of chamber music in which every work is introduced by the musicians who play it. An evening of chamber music in which every work is introduced by the musicians who play it. An evening of chamber music in which every work is introduced by the musicians who play it. An evening of chamber music in which every work is introduced by the musicians who play it. Doors open an hour before the concert and the bar stays open late after it."
       }
+    },
+    {
+      "name": "a home page named Home is titled by the site",
+      "facts": {
+        "title": "Home"
+      },
+      "home": {
+        "site": "Example",
+        "slogan": "",
+        "names": [],
+        "langcode": "en"
+      },
+      "expect": {
+        "title": "Example",
+        "title_main": "Example",
+        "title_end": "",
+        "social_title": "Example"
+      }
+    },
+    {
+      "name": "a home page named Home, with Drupal's slogan",
+      "facts": {
+        "title": "Home"
+      },
+      "home": {
+        "site": "Example",
+        "slogan": "Plans for every team",
+        "names": [],
+        "langcode": "en"
+      },
+      "expect": {
+        "title": "Example | Plans for every team",
+        "social_title": "Example | Plans for every team"
+      }
+    },
+    {
+      "name": "a Finnish home page named Etusivu",
+      "facts": {
+        "title": "Etusivu"
+      },
+      "home": {
+        "site": "Example",
+        "slogan": "",
+        "names": [],
+        "langcode": "fi"
+      },
+      "expect": {
+        "title": "Example"
+      }
+    },
+    {
+      "name": "a word vague in another language only",
+      "facts": {
+        "title": "Etusivu"
+      },
+      "home": {
+        "site": "Example",
+        "slogan": "",
+        "names": [],
+        "langcode": "en"
+      },
+      "expect": {
+        "title": "Etusivu | Example"
+      }
+    },
+    {
+      "name": "a home page with a real name",
+      "facts": {
+        "title": "Industrial pumps for breweries"
+      },
+      "home": {
+        "site": "Example",
+        "slogan": "",
+        "names": [],
+        "langcode": "en"
+      },
+      "expect": {
+        "title": "Industrial pumps for breweries | Example",
+        "social_title": "Industrial pumps for breweries"
+      }
+    },
+    {
+      "name": "a home page named for an alternate name",
+      "facts": {
+        "title": "EX"
+      },
+      "home": {
+        "site": "Example",
+        "slogan": "",
+        "names": [
+          "Ex"
+        ],
+        "langcode": "en"
+      },
+      "expect": {
+        "title": "Example"
+      }
+    },
+    {
+      "name": "a home page named for Drupal's own site name",
+      "facts": {
+        "title": "Example Co"
+      },
+      "home": {
+        "site": "Example",
+        "site_name": "Example Co",
+        "slogan": "",
+        "names": [],
+        "langcode": "en"
+      },
+      "expect": {
+        "title": "Example",
+        "social_title": "Example"
+      }
+    },
+    {
+      "name": "a home page with a social title of its own",
+      "facts": {
+        "title": "Home"
+      },
+      "target": {
+        "social": {
+          "title": {
+            "text": "Shared"
+          }
+        }
+      },
+      "home": {
+        "site": "Example",
+        "slogan": "",
+        "names": [],
+        "langcode": "en"
+      },
+      "expect": {
+        "title": "Example",
+        "social_title": "Shared"
+      }
+    },
+    {
+      "name": "a home page whose main part is linked to its title",
+      "facts": {
+        "title": "Home"
+      },
+      "target": {
+        "title": {
+          "fact": "title"
+        }
+      },
+      "home": {
+        "site": "Example",
+        "slogan": "",
+        "names": [],
+        "langcode": "en"
+      },
+      "expect": {
+        "title": "Example"
+      }
+    },
+    {
+      "name": "a home page whose main part is composed keeps it",
+      "facts": {
+        "title": "Home"
+      },
+      "target": {
+        "title": {
+          "parts": [
+            {
+              "fact": "title"
+            },
+            {
+              "text": " in Helsinki"
+            }
+          ]
+        }
+      },
+      "home": {
+        "site": "Example",
+        "slogan": "",
+        "names": [],
+        "langcode": "en"
+      },
+      "expect": {
+        "title": "Home in Helsinki | Example",
+        "social_title": "Home in Helsinki"
+      }
+    },
+    {
+      "name": "a home page with a title of its own keeps it",
+      "facts": {
+        "title": "Home"
+      },
+      "target": {
+        "title": {
+          "text": "Accounting software"
+        }
+      },
+      "home": {
+        "site": "Example",
+        "slogan": "",
+        "names": [],
+        "langcode": "en"
+      },
+      "expect": {
+        "title": "Accounting software | Example",
+        "social_title": "Accounting software"
+      }
+    },
+    {
+      "name": "a home page named Home whose own title is only the site name shares the site's title",
+      "facts": {
+        "title": "Home"
+      },
+      "target": {
+        "title": {
+          "text": "Example"
+        }
+      },
+      "home": {
+        "site": "Example",
+        "slogan": "Human expertise",
+        "names": [],
+        "langcode": "en"
+      },
+      "expect": {
+        "title": "Example | Example",
+        "social_title": "Example | Human expertise"
+      }
+    },
+    {
+      "name": "a page named Home that is not the home page",
+      "facts": {
+        "title": "Home"
+      },
+      "expect": {
+        "title": "Home | Example"
+      }
     }
   ],
   "compositions": [

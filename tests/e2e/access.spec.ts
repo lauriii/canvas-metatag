@@ -74,7 +74,7 @@ test('someone who may view a page but not edit it never receives its draft', asy
   await drupal.logout();
   await drupal.login(USERS.viewer);
   const state = await seoState(page, pageQuery(id));
-  expect(state.can).toEqual({ target: false, site: false });
+  expect(state.can).toEqual({ target: false, site: false, site_config: false });
   expect(state.target).toMatchObject({ has_draft: false, values: { title: { text: seoTitle } } });
   expect(state.resolved?.head.title).toBe(`Published title | ${SITE_NAME}`);
 });

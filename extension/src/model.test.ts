@@ -1,10 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
 import textCases from '../../tests/fixtures/text-cases.json';
+import vagueFile from '../../data/vague-words.json';
 import { ApiError } from './api';
 import { EMPTY_SCHEMA, REGISTRY, RULES } from './data.test-helper';
 import type { EditorToken } from './host';
 import {
+  type HomeTitle,
+  homeCaption,
+  homeNameSentence,
+  originNote,
+  scopeNote,
+  homeRow,
+  homeSentence,
+  homeTitle,
+  leavingNameSentence,
+  vague,
   emptyDescription,
   type DraftIO,
   LIMITS,
@@ -17,6 +28,7 @@ import {
   canon,
   cascade,
   clip,
+  counted,
   currencyName,
   currencyOptions,
   currencyChoices,
@@ -26,6 +38,7 @@ import {
   draftPayload,
   fieldNames,
   footer,
+  foreignForm,
   getPath,
   inSentence,
   inherited,
@@ -91,6 +104,7 @@ import {
   truncate,
   unsent,
   unsentSchema,
+  variantTexts,
   view,
   workingPaths,
 } from './model';
@@ -221,6 +235,8 @@ describe('text outputs (tests/fixtures/text-cases.json)', () => {
       links?: Record<string, string>;
       separator?: string;
       expect: Record<string, string>;
+      /** As Values::texts() takes it: the language, not its words. */
+      home?: Omit<HomeTitle, 'words'> & { langcode: string };
     }[];
   };
   it.each(file.cases.map((row) => [row.name, row] as const))('%s', (_, row) => {
@@ -240,6 +256,7 @@ describe('text outputs (tests/fixtures/text-cases.json)', () => {
       text,
       row.separator ?? file.separator,
       site.title_end,
+      row.home && { ...row.home, words: (vagueFile as unknown as Record<string, string[]>)[row.home.langcode] ?? [] },
     );
     expect(
       Object.fromEntries(
@@ -729,6 +746,28 @@ describe('reducer', () => {
       readonly: 'no',
     });
     expect(unsent(state)).toBe(false);
+  });
+
+  it("live: Canvas's Page data of another translation lends no title, alias or description", () => {
+    // Canvas shows the default language's form while the Finnish version is edited.
+    const fi = ready({ langcode: 'fi', facts: { ...payload().facts, description: { label: 'Description', kind: 'text', value: 'Hinnat.' } } });
+    const live = { title: 'Home', alias: '/home', description: 'Plans.', langcode: 'en' };
+    const foreign = run(fi, { type: 'live', live });
+    expect(foreign.live).toEqual({ langcode: 'en' });
+    expect(foreignForm(foreign.live.langcode, foreign.server)).toBe(true);
+    // The Finnish description is shown and judged, never the English one.
+    expect(view(foreign)!.facts.description?.value).toBe('Hinnat.');
+    expect(foreignForm('fi', fi.server)).toBe(false);
+    expect(foreignForm('und', fi.server)).toBe(false);
+    expect(foreignForm(undefined, fi.server)).toBe(false);
+    // The form of the translation being edited: all of it.
+    expect(run(ready(), { type: 'live', live }).live).toEqual(live);
+    // A language-neutral alias names no translation: the title is kept.
+    const neutral = { title: 'Start', alias: '/start', langcode: 'und' };
+    expect(run(fi, { type: 'live', live: neutral }).live).toEqual(neutral);
+    expect(run(fi, { type: 'live', live: { ...neutral, langcode: 'zxx' } }).live.title).toBe('Start');
+    // No stored alias, no language widget: nothing names another one.
+    expect(run(fi, { type: 'live', live: { title: 'Start' } }).live).toEqual({ title: 'Start' });
   });
 
   it('load without a target shows Site', () => {
@@ -2281,6 +2320,8 @@ describe('what previews and rows say', () => {
     // short typical one.
     expect(sampleTitle('page', 'Our story')).toBe('Our story');
     expect(sampleTitle('template', 'Midsummer')).toBe('About us');
+    // A home page the site's name titles: another page's sample.
+    expect(sampleTitle('page', 'Home', false, true)).toBe('About us');
     expect(sampleTitle(undefined, undefined)).toBe('About us');
     expect(sampleTitle('page', '湖畔の夏至コンサート', true)).toBe('About us');
     expect(sampleTitle('page', '')).toBe('About us');
@@ -2610,6 +2651,15 @@ describe('nowEditing()', () => {
   });
 });
 
+describe('counted()', () => {
+  it('counts what is typed while the server refuses it', () => {
+    const long = 'a'.repeat(3000);
+    expect(counted({ text: long }, true, 'Example | Plans')).toBe(long);
+    expect(counted({ text: 'Pumps' }, false, 'Pumps | Example')).toBe('Pumps | Example');
+    expect(counted({ fact: 'title' }, true, 'Home | Example')).toBe('Home | Example');
+  });
+});
+
 describe('clip()', () => {
   it('keeps a short text, cuts a long one after whole characters', () => {
     expect(clip('Oak', 3)).toBe('Oak');
@@ -2617,5 +2667,200 @@ describe('clip()', () => {
     // A family emoji and a flag are one character each.
     expect(clip('👨‍👩‍👧🇫🇮 lamp', 2)).toBe('👨‍👩‍👧🇫🇮…');
     expect(Array.from(clip('a'.repeat(6000), 150))).toHaveLength(151);
+  });
+});
+
+describe('the home page (front-page)', () => {
+  const home = (over: Partial<NonNullable<StatePayload['home']>> = {}): NonNullable<StatePayload['home']> => ({
+    pages: { en: { entity_type: 'canvas_page', id: '5', label: 'Home', owned: true, template: null, type: null } },
+    alias: null,
+    permanent: '/page/5',
+    at_root: true,
+    missing: [],
+    prefix: null,
+    site_name: 'Example',
+    names_differ: false,
+    slogan: '',
+    words: ['home'],
+    ...over,
+  });
+
+  it('a vague name is a word of its language, or the site name', () => {
+    const words = vagueFile as unknown as Record<string, string[]>;
+    expect(vague('Home', words.en, ['Example'])).toBe(true);
+    expect(vague('  home!', words.en, [])).toBe(true);
+    expect(vague('Etusivu', words.fi, [])).toBe(true);
+    expect(vague('Etusivu', words.en, [])).toBe(false);
+    expect(vague('Start Up Labs', words.de, [])).toBe(false);
+    expect(vague('EXAMPLE', words.de, ['Example'])).toBe(true);
+    expect(vague('', [], [])).toBe(true);
+  });
+
+  it('captions say what the target is, becomes or stops being', () => {
+    expect(homeCaption('current')).toBe('Home page');
+    expect(homeCaption('staged')).toBe('Becomes the home page when you publish');
+    expect(homeCaption('leaving')).toBe('Stops being the home page when you publish');
+    expect(homeCaption(null)).toBeNull();
+  });
+
+  it('home page sentences are true for the setup', () => {
+    expect(homeSentence(payload({ home: home() }))).toBe('Search engines read your site name and icon from this page.');
+    // Verification codes only when some are set.
+    const plain = payload({ home: home() });
+    const coded = { ...plain, site: { ...plain.site, identity: { ...plain.site.identity, verification: [{ name: 'example-site-verification', code: 'abc' }] } } };
+    expect(homeSentence(coded)).toBe('Search engines read your site name from this page, with its icon and verification codes.');
+    const shop = payload({ origin: { url: 'https://www.example.com/shop', source: 'settings' }, home: home({ at_root: false }) });
+    expect(homeSentence(shop)).toBe('Search engines read site names and icons from https://www.example.com/, which this site does not control.');
+    expect(homeSentence({ ...shop, site: coded.site })).toBe(
+      'Search engines read site names and icons from https://www.example.com/, which this site does not control. They read verification codes from this page.',
+    );
+    expect(homeSentence(shop)).not.toContain('your site name from this page');
+    const frontend = payload({ headless: true, origin: { url: 'https://www.example.com', source: 'frontend' }, home: home() });
+    expect(homeSentence(frontend)).toMatch(/^If your frontend serves this page at its home address, search engines read your site name/);
+  });
+
+  it('the search preview shows the home address, whatever the alias', () => {
+    const fi = payload({
+      langcode: 'fi',
+      target: { ...target(), front: 'current', default_langcode: 'en' },
+      facts: { ...payload().facts, url: { label: 'Page address', kind: 'address', value: 'https://www.example.com/fi' } },
+    });
+    expect(shownAddresses(fi, { facts: fi.facts, effective: {} }, '/koti').address).toBe('https://www.example.com/fi');
+    const shop = payload({
+      origin: { url: 'https://www.example.com/shop', source: 'settings' },
+      target: { ...target(), front: 'current' },
+      facts: { ...payload().facts, url: { label: 'Page address', kind: 'address', value: 'https://www.example.com/shop/' } },
+    });
+    expect(shownAddresses(shop, { facts: shop.facts, effective: {} }, '/home').address).toBe('https://www.example.com/shop/');
+  });
+
+  it('titles the owned home page by the site in the dialog, as the server does', () => {
+    const server = payload({ target: { ...target(), front: 'current' }, home: home({ slogan: 'Plans for teams' }) });
+    expect(homeTitle(server)).toEqual({ site: 'Example', site_name: 'Example', slogan: 'Plans for teams', names: [], words: ['home'] });
+    expect(homeTitle(payload())).toBeNull();
+    expect(homeTitle(payload({ target: { ...target(), front: 'staged' }, home: home() }))).toBeNull();
+    // Until Canvas publishes, a page leaving the home page is titled as its
+    // published head is: the field and the preview say the same.
+    expect(homeTitle(payload({ target: { ...target(), front: 'leaving' }, home: home() }))).not.toBeNull();
+    expect(leavingNameSentence('Home', null)).toBe('This page stops being the home page when you publish, and its name, “Home”, then titles it. Rename the page in Page data to say what it is.');
+  });
+
+  it('a suggested variant on a home page the site titles reads as the page will', () => {
+    const state = ready({
+      target: { ...target({ label: 'Home' }), front: 'current' },
+      home: home({ slogan: 'Plans for teams' }),
+      facts: { ...payload().facts, title: { label: 'Title', kind: 'text', value: 'Home' } },
+    });
+    const shown = view(state)!;
+    expect(shown.texts).toMatchObject({ title: 'Example | Plans for teams', social_title: 'Example | Plans for teams' });
+    // A description changes nothing about the title: the trial marks only it.
+    const described = variantTexts(state.server!, shown, { description: 'Pumps for breweries.' });
+    expect(described).toMatchObject({ title: shown.texts.title, social_title: shown.texts.social_title, description: 'Pumps for breweries.' });
+    // A title variant: links show its main part, never the vague name.
+    expect(variantTexts(state.server!, shown, { title: 'Industrial pumps' }).social_title).toBe('Industrial pumps');
+  });
+
+  it("Site's Home page row: what it is at rest, what is read there on demand", () => {
+    const admin = { can: { target: true, site: true, site_config: true } };
+    expect(homeRow(payload({ home: home() }))).toMatchObject({
+      value: 'Home (Canvas page)',
+      open: { label: 'Open page', href: 'canvas/editor/canvas_page/5' },
+      permanent: null,
+      settings: false,
+    });
+    const aliased = homeRow(payload({ ...admin, home: home({ alias: '/home' }) }));
+    expect(aliased.lines).toContain('Set by its address `/home`: changing that address stops the home page from opening.');
+    expect(aliased).toMatchObject({ permanent: '/page/5', settings: true });
+    // Who may not set it reads who can.
+    const editor = homeRow(payload({ home: home({ alias: '/home' }) }));
+    expect(editor).toMatchObject({ permanent: null, settings: false });
+    expect(editor.lines).toContain('A site administrator can change which page is the home page.');
+    const listing = homeRow(payload({ home: home({ pages: {}, permanent: null }) }));
+    expect(listing.value).toBe('A listing or another page');
+    expect(listing.lines[0]).toBe(
+      "SEO doesn't publish the home page's title, description or site markup, so search engines won't find your site name there, and the verification codes set in SEO aren't on it.",
+    );
+    const node = homeRow(payload({ home: home({ pages: { en: { entity_type: 'node', id: '3', label: 'Welcome', owned: true, template: 'node.article.full', type: 'Article' } } }) }));
+    expect(node).toMatchObject({ value: 'Welcome (Article)', open: { label: 'Open Every Article', href: 'canvas/template/node/article/full/3' } });
+    const fi = homeRow(payload({ languages: { en: 'English', fi: 'Finnish' }, home: home({ missing: [{ langcode: 'fi', path: '/fi' }] }) }));
+    expect(fi.lines).toContain("`/fi` doesn't open a page: the Finnish version has no home page.");
+    // Said in Site, about the home page, never "this page".
+    for (const one of [homeRow(payload({ home: home() })), homeRow(payload({ home: home({ at_root: false }) })), homeRow(payload({ headless: true, origin: { url: 'https://www.example.com', source: 'frontend' }, home: home() }))]) {
+      expect(one.lines.join(' ')).not.toContain('this page');
+    }
+    expect(homeRow(payload({ home: home() })).lines[0]).toBe('Search engines read your site name and icon from your home page.');
+    // A page per language: each named; the alias is what gives each its own,
+    // and no permanent address is offered (the server sends none).
+    const languages = homeRow(payload({
+      ...admin,
+      languages: { en: 'English', fi: 'Finnish' },
+      home: home({
+        alias: '/start',
+        permanent: null,
+        pages: {
+          en: { entity_type: 'canvas_page', id: '71', label: 'Start here', owned: true, template: null, type: null },
+          fi: { entity_type: 'canvas_page', id: '70', label: 'Aloita tästä', owned: true, template: null, type: null },
+        },
+      }),
+    }));
+    expect(languages.lines).toContain('Each language has its own home page: English “Start here”, Finnish “Aloita tästä”.');
+    expect(languages.lines).toContain("Set by its address `/start`, which leads to each language's own page: changing that address stops the home page from opening.");
+    expect(languages.permanent).toBeNull();
+    // Another page staged as the homepage: said first, and no permanent
+    // address to copy, which Canvas sets when it publishes.
+    const staged = homeRow(payload({ ...admin, home: home({ alias: '/home', staged: 'About' }) }));
+    expect(staged.lines[0]).toBe('“About” becomes the home page when you publish.');
+    expect(staged).toMatchObject({ permanent: null, settings: true });
+  });
+
+  it('a page staged to stop being the home page shows the address its published head uses', () => {
+    const leaving = payload({
+      target: { ...target(), front: 'leaving' },
+      facts: { ...payload().facts, url: { label: 'Page address', kind: 'address', value: 'https://www.example.com/' } },
+    });
+    expect(shownAddresses(leaving, { facts: leaving.facts, effective: {} }, '/pumps').address).toBe('https://www.example.com/');
+  });
+
+  it('the scope menu says the home page, once', () => {
+    const page = { scope: 'page' as const, label: 'Home', front: 'current' as const };
+    expect(scopeNote(page, null, true)).toBe('Your home page');
+    expect(scopeNote({ ...page, label: 'Industrial pumps' }, null, false)).toBe('Industrial pumps · home page');
+    expect(scopeNote({ ...page, front: null }, null, false)).toBe('Home');
+    const template = { scope: 'template' as const, label: 'Article', front: 'current' as const };
+    expect(scopeNote(template, { label: 'Welcome' }, true)).toBe('Previewing Welcome · home page');
+    expect(scopeNote({ ...template, front: null }, null, false)).toBe('No article yet');
+  });
+
+  it('one sentence for a vague name, at the field and in Checks', () => {
+    expect(homeNameSentence('Home', true, null)).toBe('This page is called “Home”, so your site name titles it. Rename the page in Page data to say what the site offers.');
+    // A node has no Page data: renamed as itself.
+    expect(homeNameSentence('Home', true, 'Article')).toBe("This article's title is “Home”, so your site name titles it. Rename the article to say what the site offers.");
+    expect(homeNameSentence('Home', false, null)).toBe('This page is called “Home”. Rename the page in Page data to say what the site offers.');
+  });
+
+  it('the public address tip says where it comes from, in plain words', () => {
+    expect(originNote('request')).toBe(
+      "Pages use the address each visitor typed, so http and https, or two host names, count as different addresses. A developer can set one public address in the site's settings file.",
+    );
+    expect(originNote('settings')).toBe("The public address is set in the site's settings file.");
+    expect(originNote('frontend')).toMatch(/^The public address is the headless frontend the editor previews with\./);
+  });
+
+  it('the social title of a home page the site titles says where it comes from', () => {
+    const text = (value: Value) => ('text' in value ? value.text : 'fact' in value && value.fact === 'title' ? 'Home' : 'fact' in value && value.fact === 'site' ? 'Example' : '');
+    const home: HomeTitle = { site: 'Example', slogan: 'Plans for teams', names: [], words: ['home'] };
+    // Only the brand typed as the search title: links show the site's title.
+    const brand = texts({ title: { text: 'Example' } }, text, '|', undefined, home);
+    expect(brand.social_title).toBe('Example | Plans for teams');
+    expect(brand.shared_by_site).toBe(true);
+    expect(texts({ title: { text: 'Pumps for breweries' } }, text, '|', undefined, home).shared_by_site).toBeUndefined();
+    // Drupal's own site name is the site's name too.
+    expect(texts({}, (value) => ('fact' in value && value.fact === 'title' ? 'Humanify' : text(value)), '|', undefined, { ...home, site_name: 'Humanify' }).home).toBe(true);
+  });
+
+  it('saves the alternate names in their order', () => {
+    expect(
+      diff({ identity: { name: 'Example Studio', alternate_names: [] } }, { identity: { name: 'Example Studio', alternate_names: ['ES', 'Example'] } }),
+    ).toEqual({ 'identity.alternate_names': ['ES', 'Example'] });
   });
 });

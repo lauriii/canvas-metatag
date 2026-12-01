@@ -652,7 +652,8 @@ final class SchemaGraph {
    *
    * @param array $ctx
    *   The keys home, url, langcode, title, description, published, modified,
-   *   timezone, currency (the site's, or ''), identity{kind, name, same_as[]},
+   *   timezone, currency (the site's, or ''), identity{kind, name, same_as[],
+   *   alternate_names[]}, front (the page is the front page in its language),
    *   logo?{url, width, height}, image?{url, width, height, alt, source},
    *   breadcrumb? (the trail a breadcrumb on the page shows: {name, url},
    *   the last one's url possibly ''; none when no breadcrumb renders),
@@ -990,12 +991,20 @@ final class SchemaGraph {
     }
 
     $person = ($ctx['identity']['kind'] ?? '') === 'person';
+    // The other names, without the name emitted: an identity named by the
+    // Site name may list that name among them.
+    $name = (string) ($ctx['identity']['name'] ?? '');
+    $alternate_names = array_values(array_filter(
+      $ctx['identity']['alternate_names'] ?? [],
+      static fn (string $one): bool => mb_strtolower($one) !== mb_strtolower($name),
+    ));
     $graph = [
       'site' => self::node([
         '@type' => $person ? 'Person' : 'Organization',
         '@id' => $ids['identity'],
         'name' => $ctx['identity']['name'] ?? '',
         'url' => $ctx['home'],
+        'alternateName' => $alternate_names,
         ($person ? 'image' : 'logo') => $logo ? $ref('logo') : NULL,
         'sameAs' => array_values($ctx['identity']['same_as'] ?? []),
       ]),
@@ -1005,6 +1014,7 @@ final class SchemaGraph {
         '@id' => $ids['website'],
         'url' => $ctx['home'],
         'name' => $ctx['identity']['name'] ?? '',
+        'alternateName' => $alternate_names,
         'inLanguage' => $ctx['langcode'] ?? '',
         'publisher' => $ref('identity'),
       ]),
@@ -1016,6 +1026,8 @@ final class SchemaGraph {
         'description' => $ctx['description'] ?? '',
         'inLanguage' => $ctx['langcode'] ?? '',
         'isPartOf' => $ref('website'),
+        // The front page is about the site (front-page, design D8).
+        'about' => empty($ctx['front']) ? NULL : $ref('identity'),
         'datePublished' => $ctx['published'] ?? '',
         'dateModified' => $ctx['modified'] ?? '',
         'primaryImageOfPage' => $page_image ? $ref('primaryimage') : NULL,

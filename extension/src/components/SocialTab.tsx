@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 
 import { useApp } from '../App';
-import { dimensions, imageNote, imageSource, pageTitleSource, passedNote, socialImage, texts, unsent, withoutImage } from '../model';
+import { dimensions, homeTitle, imageNote, imageSource, pageTitleSource, passedNote, socialImage, texts, unsent, withoutImage } from '../model';
 import { entriesFor, inSentence, noItemHas, sameValue } from '../values';
 import { ImageRow } from './MediaPicker';
 import { SocialPreview } from './Previews';
@@ -30,6 +30,7 @@ export function SocialTab() {
     view.text,
     server.separator,
     server.site.values.title_end,
+    homeTitle(server, view.facts),
   );
   // The type's image fields, for "From each Article": fields only, never a
   // worked-out value.
@@ -129,7 +130,7 @@ export function SocialTab() {
                   !page && !value && via
                   ? null
                   : `From the ${via ?? 'Image'} field`
-                : imageSource(from)
+                : imageSource(from, !!view.texts.home)
         }
         resetTip="the default image"
         // Following a field its row names, the previewed item has it: what
@@ -153,7 +154,7 @@ export function SocialTab() {
             image={image}
             size={size}
             // A page with no image of its own: where its image comes from.
-            name={page && (!value || unshown) ? (fromImage ? `From the ${via ?? 'Image'} field` : imageSource(from)) : undefined}
+            name={page && (!value || unshown) ? (fromImage ? `From the ${via ?? 'Image'} field` : imageSource(from, !!view.texts.home)) : undefined}
             note={
               unshown || (page && !value)
                 ? // Not shared: why, once.
@@ -199,7 +200,7 @@ export function SocialTab() {
         byDefault={{ fact: 'title' }}
         oneLine
         instead="its Title is used"
-        fallback={page ? pageTitleSource(view.facts) : `From each ${inSentence(target.label)}'s title`}
+        fallback={unset.shared_by_site ? "From your site's name" : page ? pageTitleSource(view.facts) : `From each ${inSentence(target.label)}'s title`}
         resetTip="the page title"
         placeholder={unset.social_title}
       />

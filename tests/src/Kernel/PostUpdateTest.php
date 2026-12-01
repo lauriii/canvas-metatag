@@ -336,6 +336,18 @@ final class PostUpdateTest extends CanvasKernelTestBase implements LoggerInterfa
   }
 
   /**
+   * Rendered output is rebuilt once the front page is decided by entity.
+   */
+  public function testFrontPage(): void {
+    $cache = \Drupal::cache('render');
+    $cache->set('http://localhost/:html', 'old head', tags: ['rendered']);
+    self::assertNotFalse($cache->get('http://localhost/:html'));
+    \Drupal::moduleHandler()->loadInclude('canvas_metatag', 'php', 'canvas_metatag.post_update');
+    canvas_metatag_post_update_front_page();
+    self::assertFalse($cache->get('http://localhost/:html'));
+  }
+
+  /**
    * A venue's country written as a name or a code is stored as its code.
    *
    * On a template and its draft, a page's revisions, and a page draft that

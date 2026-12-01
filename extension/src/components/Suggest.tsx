@@ -18,7 +18,7 @@ import {
   meter,
   proposalLossText,
   removed,
-  texts,
+  variantTexts,
 } from '../model';
 import type {
   SchemaSuggestion,
@@ -242,29 +242,7 @@ export function TextSuggest(props: {
   const list = useRef<HTMLDivElement>(null);
   /** The four texts as they would read with a variant applied. */
   const applied = (variant: Partial<Record<SuggestField, string>>): Texts =>
-    texts(
-      {
-        ...view.effective,
-        // A title variant is the main part: the ending stays.
-        ...(variant.title !== undefined ? { title: { text: variant.title } } : {}),
-        social: {
-          ...view.effective.social,
-          ...(variant['social.title'] !== undefined
-            ? { title: { text: variant['social.title'] } }
-            : {}),
-          ...(variant['social.description'] !== undefined
-            ? { description: { text: variant['social.description'] } }
-            : {}),
-        },
-      },
-      // A page's description is Canvas's own: its Description fact.
-      (value, form) =>
-        variant.description !== undefined && 'fact' in value && value.fact === 'description'
-          ? variant.description
-          : view.text(value, form),
-      server.separator,
-      server.site.values.title_end,
-    );
+    variantTexts(server, view, variant);
 
   const ask = () => {
     const mine = ++calls.current;

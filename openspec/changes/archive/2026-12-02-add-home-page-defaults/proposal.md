@@ -170,6 +170,24 @@ are written on their text.
 - `build-ai-on-drupal-ai`, `expose-seo-to-canvas-ai`: no overlap beyond the
   existing Suggest action, which the front page title check offers.
 
+## Product-owner decisions relied on
+
+- decisions.md item 4: no output on a front page the module does not own;
+  Checks and Site › Home page explain it (open question 1 below stays a
+  later opt-in).
+- decisions.md item 5: the vague-word list is a small per-language data
+  file (open question 2 below: the list). It reaches the dialog through the
+  state, one language at a time, not in the bundle.
+- decisions.md item 12.9: a vaguely named owned front page is titled by the
+  site, with Drupal's slogan, shares the site card, and the slogan is never a
+  description.
+- Review round 1 (the product owner's "experience needs to be clean even
+  though we're making this more powerful"): links never show a vague home
+  page name, even when a search title is typed (design D10); Metatag's
+  front page defaults merge as Metatag merges them on its front page,
+  so a site moving from Metatag keeps its home page tags; developer setup
+  text moved from Site's main view into the public address tip.
+
 ## Open product questions
 
 1. **Site facts on a front page the module does not own.** Emit only the

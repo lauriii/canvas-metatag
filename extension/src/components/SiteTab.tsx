@@ -8,11 +8,12 @@ import { MAX_CODES } from '../tags';
 import { List, NavRow } from './SettingsList';
 import { Btn } from './ui';
 import { identityGaps } from '../checks';
-import { aiOffText, andList, currencyChoices, ownEndingNote, placesText, siteTexts, writtenRows } from '../model';
+import { aiOffText, andList, currencyChoices, originNote, ownEndingNote, placesText, siteTexts, writtenRows } from '../model';
 import { detailLabel } from '../custom/project';
 import type { SearchFeatures } from '../types';
 import { Field, useHeld } from './Field';
 import { PICKED, Thumb } from './MediaPicker';
+import { HomePageRow } from './HomePage';
 import { Sharing } from './Sharing';
 import { Stage } from './Previews';
 import { Visibility } from './SearchTab';
@@ -32,13 +33,6 @@ const GAPS: Record<string, string> = {
   'identity.name': 'Add a name',
   'identity.logo': 'Add a logo',
   'identity.same_as': 'Add a profile link',
-};
-
-const ORIGINS = {
-  settings: "The public address is set in the site's settings file.",
-  frontend:
-    "The public address is the headless frontend the editor previews with. If visitors use another one, set it in the site's settings file.",
-  request: "The public address comes from the site's base URL.",
 };
 
 const host = (url: string) => {
@@ -244,6 +238,18 @@ export function SiteView() {
   const ai = server.capabilities.ai;
   const currencies = currencyChoices(server.ui, [state.edits.site.currency, server.site.currency]);
   const name = identity.name.trim() || view?.facts.site?.value || '';
+  const otherNames = useHeld(
+    (identity.alternate_names ?? []).join('\n'),
+    (text) =>
+      edit(
+        'identity.alternate_names',
+        text
+          .split('\n')
+          .map((line) => line.trim())
+          .filter(Boolean),
+      ),
+    true,
+  );
   const profiles = useHeld(
     identity.same_as.join('\n'),
     (text) =>
@@ -259,7 +265,9 @@ export function SiteView() {
   const separators = SEPARATORS.includes(identity.separator)
     ? SEPARATORS
     : [...SEPARATORS, identity.separator].filter(Boolean);
-  const example = view ? siteTexts(state, view).title : '';
+  // A home page titled by the site shows no ending: the example is another page's.
+  const exampleName = view?.texts.home ? 'About us' : view?.facts.title?.value || 'About us';
+  const example = view ? siteTexts(state, view, exampleName).title : '';
   const ownEnding = view ? ownEndingNote(server.target, view.source('title_end')) : '';
 
   return (
@@ -276,7 +284,7 @@ export function SiteView() {
         buttons={
           <InfoTip
             label="About the public address"
-            text={ORIGINS[server.origin.source]}
+            text={originNote(server.origin.source)}
           />
         }
       >
@@ -294,6 +302,8 @@ export function SiteView() {
           </div>
         </div>
       </Stage>
+
+      <HomePageRow />
 
       <h3 className="seo-group-title">Identity</h3>
       <Field scope="site" path="identity.kind" label="Represents" group inline>
@@ -349,6 +359,21 @@ export function SiteView() {
           />
         )}
       </Field>
+      <Field scope="site" path="identity.alternate_names" label="Other names" note="Shorter or older names people search for, best first.">
+        {(field) => (
+          <textarea
+            id={field.id}
+            rows={1}
+            className="seo-input"
+            dir="auto"
+            placeholder="One name per line"
+            disabled={field.disabled}
+            aria-invalid={field.invalid || undefined}
+            aria-describedby={field.describedBy}
+            {...otherNames}
+          />
+        )}
+      </Field>
       {added.length > 0 && (
         <p className="seo-site-added">
           <button type="button" className="seo-link-btn" onClick={() => openSheet({ kind: 'custom', node: '#identity' })}>
@@ -366,7 +391,7 @@ export function SiteView() {
             <>
               {/* An item that sets its own ending shows another: the
                   example is what the site's ending would give. */}
-              {ownEnding ? "With the site's ending" : `For ${view.facts.title?.value || 'About us'}`}:{' '}
+              {ownEnding && !view.texts.home ? "With the site's ending" : `For ${exampleName}`}:{' '}
               <span className="seo-guide-example">{example}</span>
               {ownEnding && ` · ${ownEnding}`}
             </>

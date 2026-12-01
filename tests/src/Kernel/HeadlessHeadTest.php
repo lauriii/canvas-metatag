@@ -30,6 +30,7 @@ use Drupal\Core\Session\PermissionCheckerInterface;
 use Drupal\language\Entity\ConfigurableLanguage;
 use Drupal\metatag\Entity\MetatagDefaults;
 use Drupal\node\Entity\Node;
+use Drupal\path_alias\Entity\PathAlias;
 use Drupal\simple_oauth\Authentication\TokenAuthUser;
 use Drupal\simple_oauth\Entity\Oauth2Scope;
 use Drupal\simple_oauth\Entity\Oauth2Token;
@@ -39,6 +40,7 @@ use Drupal\Tests\canvas\Traits\GenerateComponentConfigTrait;
 use Drupal\Tests\content_translation\Traits\ContentTranslationTestTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\user\UserInterface;
+use Drupal\views\Entity\View;
 use Drupal\Tests\canvas_metatag\Traits\PolicyNamesTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
@@ -381,6 +383,67 @@ final class HeadlessHeadTest extends CanvasKernelTestBase {
       $head = self::decodeResponse($this->content('/pricing', drupal: 'https://cms.example.test'))['head'];
       self::assertSame(['rel' => 'canonical', 'href' => "$base/pricing"], $head['link'][0], $base);
     }
+  }
+
+  /**
+   * The front page's head is one head, whatever address asked for it.
+   *
+   * Front-page "Every consumer gets the same answer"; head-output "A paged
+   * listing keeps its page in the canonical", through the content API.
+   */
+  public function testFrontPage(): void {
+    View::create([
+      'id' => 'news',
+      'label' => 'News',
+      'base_table' => 'node_field_data',
+      'base_field' => 'nid',
+      'display' => [
+        'default' => [
+          'id' => 'default',
+          'display_plugin' => 'default',
+          'display_title' => 'Default',
+          'position' => 0,
+          'display_options' => [
+            'access' => ['type' => 'none', 'options' => []],
+            'pager' => ['type' => 'mini', 'options' => ['items_per_page' => 10]],
+          ],
+        ],
+        'block_1' => [
+          'id' => 'block_1',
+          'display_plugin' => 'block',
+          'display_title' => 'Paged',
+          'position' => 1,
+          'display_options' => [],
+        ],
+      ],
+    ])->save();
+    $this->generateComponentConfig();
+    $home = $this->createPage([
+      'title' => 'Home',
+      'path' => [],
+      'components' => [
+        self::placed('cccccccc-0000-4000-8000-000000000001', 'block.views_block.news-block_1', [
+          'label' => '',
+          'label_display' => '0',
+          'views_label' => '',
+          'items_per_page' => 10,
+        ]),
+      ],
+    ]);
+    $home->addTranslation('fr', ['title' => 'Accueil', 'status' => TRUE])->save();
+    PathAlias::create(['path' => '/page/' . $home->id(), 'alias' => '/home', 'langcode' => 'en'])->save();
+    PathAlias::create(['path' => '/page/' . $home->id(), 'alias' => '/accueil', 'langcode' => 'fr'])->save();
+    $this->config('system.site')->set('page.front', '/home')->save();
+    $head = fn (string $path): array => self::decodeResponse($this->content($path))['head'];
+
+    $root = $head('/');
+    self::assertSame($root, $head('/home'));
+    self::assertSame(self::FRONTEND . '/', $root['link'][0]['href']);
+    // The setting misses the French translation: its own address, never /fr.
+    self::assertSame(self::FRONTEND . '/fr/accueil', $head('/fr/accueil')['link'][0]['href']);
+    // The listing's page, normalised, and nothing else of the query.
+    self::assertSame(self::FRONTEND . '/?page=2', $head('/?page=2&utm_source=x')['link'][0]['href']);
+    self::assertSame(self::FRONTEND . '/', $head('/?page=0')['link'][0]['href']);
   }
 
   /**

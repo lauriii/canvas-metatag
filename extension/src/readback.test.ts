@@ -81,6 +81,10 @@ describe('readback()', () => {
     expect(text(read('WebPage', graph(null)).sentence)).toBe('Oak desk lamp | Shop, a web page of Humanify Studio.');
     // A page title as a fact of the page, set in Search.
     expect(read('WebPage', graph(null)).facts[0]).toMatchObject({ label: 'Name', fact: 'title' });
+    // The page the identity is about: the home page (front-page).
+    expect(text(read('WebPage', graph(null, { name: 'Home', about: { '@id': ID.identity } })).sentence)).toBe('Home, the home page of Humanify Studio.');
+    // An `about` added by hand is not the identity: a web page as any other.
+    expect(text(read('WebPage', graph(null, { name: 'Pumps', about: { '@type': 'Thing', name: 'Pumps' } })).sentence)).toBe('Pumps, a web page of Humanify Studio.');
   });
 
   it('formats prices and dates in the dialog language', () => {

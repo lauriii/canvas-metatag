@@ -85,6 +85,30 @@ Where the module emits a head:
 Every other route keeps core's head and the Metatag module's, untouched. The
 exception is Metatag on owned entities: section 10.
 
+### The front page
+
+`FrontPage` decides which entity is the front page, once per request and per
+language, for every consumer: both heads, the dialog's state, the checks and
+Site. For each configurable language it reads `system.site:page.front` with
+that language's configuration override, drops the query, reads it as an alias
+in that language or a language-neutral one, else as a system path, and
+matches it with the router without an access check and without the request's
+own alias processing. Only an entity's canonical route counts: a listing or a
+custom route as the front page is no entity's, and no owned head changes
+(README non-goals). A translation is the front page only where its entity is
+the one found for its own language (a language-neutral translation: the
+default language's): then `Resolver::url()` gives it the
+public base with its language prefix, and elsewhere its own address, so a
+canonical never names a root that does not open. `isFront()` is what the
+graph's `about`, the site icons, Metatag's front page defaults (merged as
+Metatag merges them on its front page: front over global, without the type's
+or bundle's), the vague-name title (`Values::texts()`) and the
+separate-front-pages hreflang cluster read.
+
+`state()` also reads Canvas's staged "Set as homepage" (section 11) to tell
+the dialog `current`, `staged` or `leaving`; public output reads the current
+setting only.
+
 ## 3. The three scopes
 
 | Scope | Stored in | Written by | Goes live |
@@ -488,6 +512,10 @@ does not move when its canonical does.
 | ImageObject (page image) | `{url}#primaryimage` | an image resolved |
 | primary node (Article, Event, Product, ...) | `{url}#primary` | the type has a `primary_type` and every required property resolved |
 | BreadcrumbList | `{url}#breadcrumb` | a breadcrumb renders on the page (below) |
+
+The identity and the website carry the identity's other names as
+`alternateName`, in their order, on every owned page. The front page's page
+node (section 2, "The front page") is `about` the identity; no other is.
 
 These ids never change after release: other pages and search engines refer to
 them. The page node points at the primary node through `mainEntity` only when
@@ -1129,6 +1157,8 @@ loudly.
 | `PageVariantResolver::resolve($entity, $template)`, `resolvePreviewVariant()`, `PageVariant::getComponentTree()`, `canvas.settings:default_page_variant`, legacy `PageRegion::loadForTheme()`; the auto-saves of the template, the variant and a region in previews (`AutoSaveManager::getAutoSaveEntity()`) | `Sources::tree()` | the chrome's components (its breadcrumb) are not seen, or a preview misses a draft | `SourcesTreeTest::testTree`, `testChrome`, `ApiTest::testChromeDraft`, `ResolverTest::testBreadcrumb` |
 | The block component `block.system_breadcrumb_block` | `Resolver::trail()` | no breadcrumb list | `ResolverTest::testBreadcrumb`, `testBrokenTrail`, `CoupledHeadTest::testComponents`, `HeadlessHeadTest::testBreadcrumb` |
 | The `component_tree` field type's `component_id` column | `Sources::usage()` | usage counts nothing | `SourcesTreeTest::testUsage` |
+| The staged configuration update `canvas_set_homepage` (`StagedConfigUpdate`, loaded through its storage, which reads the auto-save store; its first `simpleConfigUpdate` action's `input['page.front']`), as Canvas's `HomePageHelper` reads it; it updates the stored setting only, so a language's override of `page.front` stays after the publish | `FrontPage::staged()`, `next()`, `state()` | the dialog never says "Becomes the home page"; public output is unaffected | `FrontPageTest::testStaged`, `ApiTest::testHomePage`, `ResolverTest::testFrontPage` |
+| A Views block's component id `block.views_block.{view}-{display}` in a page's or a template's tree, and the Views display option `pager.type` (`full` or `mini`), else the default display's | `Resolver::paged()` | a paged listing's canonical folds its page away again (as before) | `CoupledHeadTest::testPagedListing`, `HeadlessHeadTest::testFrontPage` |
 
 Proved by contract tests only on Canvas 1.x: components in an item's own
 slots (the farm site's templates expose none) and an instance on a version
@@ -1146,6 +1176,7 @@ that fails if Metatag changes it.
 | `MetatagManagerInterface::tagsFromEntityWithDefaults()` | `Resolver::metatagTags()` | Metatag's tags are dropped and logged; the head is built without them | `MetatagCoexistenceTest::testPassThrough`, `testFailureKeepsHead` |
 | `MetatagManagerInterface::generateRawElements()` (render arrays of `#tag` and `#attributes`; tokens bubble into the render context) | `Resolver::metatagTags()` | the same; a new element shape is left out | `MetatagCoexistenceTest::testPassThrough` (sharing keys included), `testUserContextDropsLayer` |
 | `MetatagManagerInterface::sortedTags()` (tag definitions by id, each with its output `name`) | `Resolver::metatagTags()` | the same; a tag without a definition is generated and judged by its rows | `MetatagCoexistenceTest::testOwnedTagsNotRead`, `testPassThrough` |
+| `MetatagManagerInterface::tagsFromEntity()` and the `metatag_defaults` config entities `global`, `front`, `{type}`, `{type}__{bundle}` (`tags`, `status()`), merged on the owned front page as Metatag merges them there: the entity's own tags, then enabled `front`, then `global`, without the type's or bundle's; elsewhere as `tagsFromEntityWithDefaults()` | `Resolver::metatagDefaults()` | the front page's Metatag tags follow another order, or none | `MetatagCoexistenceTest::testFrontDefaults` |
 
 ### JavaScript (all in `extension/src/host.ts`)
 
@@ -1156,7 +1187,8 @@ guessed write.
 | Dependency | If Canvas changes it | Caught by |
 |---|---|---|
 | `parent.drupalSettings.canvas.store` (Redux store Canvas exposes for extensions) | read-only; site settings still work | `host-contract.spec.ts` "exposes every path", `access.spec.ts` "editor cannot be read" |
-| State paths `ui.currentRoute.pathname`, `pageDataOwner`, `pageData.present['title[0][value]', 'description[0][value]', 'path[0][alias]']`, `publishReview.clientInstanceId`, `publishReview.autoSavesHash`, `queryError.latestError.status` | wrong context, no token (read-only), no conflict signal | `host-contract.spec.ts` "exposes every path" |
+| State paths `ui.currentRoute.pathname`, `pageDataOwner`, `pageData.present['title[0][value]', 'description[0][value]', 'path[0][alias]', 'langcode[0][value]' (only with a language selector), 'path[0][langcode]']`, `publishReview.clientInstanceId`, `publishReview.autoSavesHash`, `queryError.latestError.status` | wrong context, no token (read-only), no conflict signal; without the form's language, another translation's Page data could lend its title and alias | `host-contract.spec.ts` "exposes every path" |
+| State path `configuration.homepagePath`, which "Set as homepage" changes without a round trip (action `configuration/setHomepagePath`), before it stores the staged update; and `contentApi.mutations`, whose `setStagedConfig` entry is `fulfilled` once the update is stored (the state is read again then, when `canvas_set_homepage` is saved) | the dialog says "Becomes the home page" only after the next round trip | `host-contract.spec.ts` "exposes every path", "Canvas's Set as homepage makes the dialog follow the staged homepage" (Canvas's own Pages menu), `host.test.ts` "subscribe()" |
 | Layout URL keys of `autoSavesHash` (mirror `replaceEntityParamsInUrl`) | no token: read-only | same |
 | Action types `formState/setFieldValue` (form `page_data_form`), `layoutModel/setUpdatePreview`, `pageData/updatePageDataExternally`, `pendingChangesApi/invalidateTags` | description not handed over; review list refreshes on Canvas's own poll | `host-contract.spec.ts` "store actions", `page.spec.ts` description test |
 | `drupalSettings.canvas.canvasLayoutRequestInProgress`, `canvasLayoutRequestComplete` event | the write may race an editor save (read-back still retries) | `host-contract.spec.ts` "signal idle", `page.spec.ts` rapid edits |
@@ -1283,6 +1315,10 @@ account; both page caches stay effective.
 | the content language | context `languages:language_content` | `resolve()` |
 | site settings, with overrides | `config:canvas_metatag.site` | `site()` |
 | site name, front page, timezone | `config:system.site`, `config:system.date` | `facts()`, `url()` |
+| the alias the front page setting names, while it holds one or leads nowhere (an alias deleted and created again) | `route_match` (core invalidates it on every alias save, so only then) | `FrontPage::addCacheableDependency()`, through `url()` |
+| URL language negotiation (prefixes, domains), where the language module is on | `config:language.negotiation` | the same |
+| a paged listing's page, on a page or template whose tree has one | context `url.query_args:page`; the view's config tag | `resolve()`, `paged()` |
+| the other front pages of a per-language cluster | their entity tags | `alternates()` |
 | node field definitions, media type sources, the order of the form | `entity_field_info`, `config:media_type_list`, the bundle's default form display (its list tag while it does not exist: creating it invalidates only that) | `facts()`, `formFields()`, `Sources::vocabulary()` |
 | a link's value | the tags and max-age of what Canvas read, `config:user.role.anonymous` (all of it, with contexts, for a node anonymous may not view) | `Sources::evaluate()` |
 | the template | its tags; without one the `content_template` list tag | `layers()`; coupled node pages that are not owned also get the list tag (`pageAttachments()`) |
@@ -1336,7 +1372,13 @@ not carry the parent's tag. The JSON-LD stays equal to what visitors see.
   for users with update access.
 - A translation that exists only as a draft is published with its own value,
   also when it equals the default translation's (`pagePresave()`, section 11).
-- Hreflang lists published translations only, with `x-default`.
+- Hreflang lists published translations only, with `x-default` on the
+  translation in the site's default language, else the original. Separate
+  front pages per language (one alias, an entity per language) list each
+  other's published front pages instead of their own translations.
+- A translation is the front page only in a language whose setting finds it
+  (`FrontPage`): with an alias in one language only, the other translations
+  keep their own addresses.
 - Site and template values and the identity name are config, the same in
   every language (non-goal).
 

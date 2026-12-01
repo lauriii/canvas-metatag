@@ -9,6 +9,7 @@ identity:
   share_fallback: card
   same_as: {  }
   verification: {  }
+  alternate_names: {  }
 values:
   robots:
     max_image_preview: large

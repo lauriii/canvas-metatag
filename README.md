@@ -65,6 +65,37 @@ If building the head fails (an invalid site timezone, an incompatible Canvas
 version), the page is served with core's head and the error is logged under
 `canvas_metatag`.
 
+### The home page
+
+The home page is the page Drupal's front page setting (Basic site settings)
+leads to, decided per language: a translation is the home page only in a
+language where the setting finds it (a language-neutral page counts as the
+default language's). When it is a Canvas page or a templated node, its
+canonical is the public address followed by `/` (with the language's
+prefix), its structured data says it is about the site, and the dialog and
+Checks treat it as the page search engines read your site's name, icon and
+verification from. Set the front page by the page's permanent address
+(`/page/5`, which Canvas's "Set as homepage" stores): an alias there stops
+the home page from opening when the alias changes, and Checks say so before
+it is published. A home page named only "Home" (or the site's name) is titled
+and shared by the site, with Drupal's slogan when one is set; give it a real
+name to change that. Links never show such a name: with a search title of its
+own and no social title, they show that title. On the home page the Metatag
+module's front page defaults are merged as that module merges them there:
+over its global defaults, without its content type or bundle defaults. Site ›
+Home page says what the home page is and what the
+module does there. A listing or a custom route as the home page is not the
+module's: its head stays core's.
+
+- Redirect `/index.php/…` to `/…` at the web server. The module's addresses
+  never carry the script name, but a redirect is a stronger signal than a
+  canonical.
+- With the default language behind a prefix (`/en`), `/` and `/en` show the
+  same page. Remove the prefix, or redirect `/` to it.
+- A page or template with a paged listing (a Views block with a pager) keeps
+  the `page` parameter in its canonical, so that each page of the list is its
+  own; every other parameter is folded away, as on every other page.
+
 ## Structured data: the Schema tab
 
 The Schema tab opens on what search engines read: one to three plain
@@ -451,7 +482,11 @@ cleaned again before it is rendered.
   all languages, the words typed in a composed template value included: use
   punctuation ("‹Title› · ‹City›") where words would need translating. The
   fields and dates in it read in each translation's language.
-- Published translations get reciprocal hreflang links and an `x-default`.
+- Published translations get reciprocal hreflang links and an `x-default`,
+  on the translation in the site's default language (else the original).
+  Separate front pages per language (one alias, a page per language) list
+  each other. A root that redirects by language or shows a language picker
+  wants `x-default` on itself: add it in the theme or the frontend.
 
 ## AI suggestions (optional)
 
@@ -534,6 +569,12 @@ $settings['canvas_metatag_public_base'] = 'https://www.example.com';
 
 Rebuild caches after changing it. Site › Identity shows the address in use and
 where it comes from.
+
+The frontend serves `/` with the front page's head (`requestUri=/`) and
+redirects the front page's alias to `/`; it renders `head.script` on the
+server, where search engines read it. A frontend that paginates with its own
+query parameter sets its own canonical on those pages: the module keeps only
+Drupal's `page` parameter, of a listing it can see in the page's components.
 
 The headless head depends on Canvas resolving this module's content
 controller. If a Canvas update changes that, the status report shows an error
@@ -803,6 +844,13 @@ the type's name, the values the module works out under "Automatic".
   version; a site without one now shares a card made from each page's title.
   The update refreshes cached pages. A Canvas page still named "Untitled
   page" now shares under its first heading, and a cut title keeps its ending.
+- The home page (release note). Addresses no longer carry `index.php` when a
+  visitor requests `/index.php/…`; `x-default` points at the default
+  language's translation; a translation the front page setting does not find
+  keeps its own canonical instead of a language root that does not open; a
+  paged listing keeps its page in the canonical; the home page's structured
+  data says it is about the site; a home page named only "Home" is titled by
+  the site. The update refreshes cached pages.
 - To keep a staging site out of search engines, override the site setting in
   its `settings.php`. The dialog shows such pages as hidden and says the
   setting comes from outside:

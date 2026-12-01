@@ -61,6 +61,9 @@ test('the editor exposes every path the host adapter reads', async ({ page }) =>
         title: state.pageData.present['title[0][value]'],
         description: state.pageData.present['description[0][value]'],
         alias: state.pageData.present['path[0][alias]'],
+        // The translation the form holds: the language widget's, when the
+        // form has one (a language selector), else the stored alias's.
+        langcode: state.pageData.present['langcode[0][value]'] ?? state.pageData.present['path[0][langcode]'],
         clientId: typeof state.publishReview.clientInstanceId,
         draft:
           state.publishReview.autoSavesHash[`canvas/api/v0/layout/canvas_page/${pageId}`]?.[
@@ -70,6 +73,8 @@ test('the editor exposes every path the host adapter reads', async ({ page }) =>
         conflict: state.queryError?.latestError?.status === '409',
         inFlight: inFlight === undefined || Array.isArray(inFlight),
         preview: Boolean(preview?.contentDocument?.body),
+        // What "Set as homepage" changes (front-page).
+        homepagePath: typeof state.configuration?.homepagePath,
       };
     }, id);
     expect(shape).toEqual({
@@ -81,12 +86,14 @@ test('the editor exposes every path the host adapter reads', async ({ page }) =>
       title: PAGES.pricing.title,
       description: PAGES.pricing.description,
       alias: '/pricing',
+      langcode: 'en',
       clientId: 'string',
       draft: { autoSaveStartingPoint: expect.anything(), hash: null },
       queryError: 'object',
       conflict: false,
       inFlight: true,
       preview: true,
+      homepagePath: 'string',
     });
   }).toPass({ timeout: 60_000 });
 });
@@ -248,4 +255,42 @@ test('inside the frame: Enter, links, the clipboard and a typed date', async ({ 
   // override.
   await page.keyboard.type('04042027');
   await expect(date).toHaveValue('2027-04-04');
+});
+
+// Last: it leaves a staged homepage update, set back to the seed's home page.
+test("Canvas's Set as homepage makes the dialog follow the staged homepage", async ({ drupal, page }) => {
+  // Canvas stores a staged homepage only for who may administer site configuration.
+  await drupal.logout();
+  await drupal.login(USERS.siteAdmin);
+  await openPage(page, id);
+  const frame = await openSeo(page);
+  const search = frame.getByRole('tabpanel', { name: 'Search' });
+  await expect(search.getByText('Search result', { exact: true })).toBeVisible();
+  // Canvas's own menu: it changes the homepage in its store, then stores the
+  // staged update (setStagedConfig); the dialog reads its state once stored.
+  const setHomepage = async (pageId: number, title: string) => {
+    // The page list stays open after a choice: opened only when closed.
+    const item = page.locator(`[data-canvas-page-id="${pageId}"]`);
+    if (!(await item.isVisible())) {
+      await page.getByTestId('canvas-navigation-button').click();
+    }
+    await item.hover();
+    await page.getByLabel(`Page options for ${title}`).click();
+    await page.getByRole('menuitem', { name: 'Set as homepage' }).click();
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          Object.values(
+            (window.drupalSettings.canvas.store.getState() as { contentApi?: { mutations?: Record<string, { endpointName?: string; status?: string }> } }).contentApi?.mutations ?? {},
+          ).some((one) => one.endpointName === 'setStagedConfig' && one.status === 'fulfilled'),
+        ),
+      )
+      .toBe(true);
+  };
+  await setHomepage(id, PAGES.pricing.title);
+  await expect(search.getByText('Becomes the home page when you publish', { exact: true })).toBeVisible();
+  // Staged back to the seed's home page: nothing changes when published.
+  await setHomepage(PAGES.home.id, PAGES.home.title);
+  await expect(search.getByText('Becomes the home page when you publish', { exact: true })).toHaveCount(0);
+  await expect(search.getByText('Search result', { exact: true })).toBeVisible();
 });

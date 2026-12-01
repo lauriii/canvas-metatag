@@ -2,7 +2,7 @@ import { Select, Switch } from '@radix-ui/themes';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { useApp } from '../App';
-import { meter, setPath, wellFormed, writtenRows } from '../model';
+import { counted, foreignForm, homeNameSentence, leavingNameSentence, meter, setPath, wellFormed, writtenRows } from '../model';
 import { AI_USE, AI_USE_FROM, aiUseNotYet, dayWords, isStopDate, today } from '../tags';
 import type { Robots, Scope, SuggestField } from '../types';
 import { Field, useHeld } from './Field';
@@ -562,8 +562,11 @@ export function SearchTab() {
       onClick={() => setSuggesting(suggesting === field ? null : field)}
     />
   );
+  // Canvas's Page data holds another translation: its description is not
+  // this one's, and nothing is written into it.
+  const foreign = page && foreignForm(state.live.langcode, server);
   const tray = (field: 'title' | 'description') =>
-    suggesting === field && (
+    suggesting === field && !(foreign && field === 'description') && (
       <TextSuggest
         fields={[field]}
         opener={ids[field]}
@@ -578,7 +581,12 @@ export function SearchTab() {
         }}
       />
     );
-  const titleMeter = meter('title', view.texts.title, measurer);
+  // A typed title the server refuses (too long) is counted as typed, not the
+  // title still in use.
+  // Why the site titles the home page; a page leaving it, what titles it then.
+  const name = view.facts.title?.value ?? '';
+  const homeNote = target.front === 'leaving' ? leavingNameSentence(name, page ? null : target.label) : homeNameSentence(name, true, page ? null : target.label);
+  const titleMeter = meter('title', counted(state.edits.target.title, state.errors.target.title !== undefined, view.texts.title), measurer);
   // A typed description is counted as typed, also while the server refuses
   // it (too long) and the output still shows the default.
   const typedDescription = state.edits.target.description;
@@ -598,7 +606,10 @@ export function SearchTab() {
         meter={titleMeter}
         onSuggest={() => setSuggesting('title')}
         after={tray('title')}
-        placeholder={view.facts.title?.value}
+        // A vaguely named home page is titled by the site: the hint says
+        // what is used, and the line why (design D10).
+        placeholder={view.texts.home ? view.texts.title_main : view.facts.title?.value}
+        note={view.texts.home ? homeNote : undefined}
         trailing={sparkle('title')}
       />
 
@@ -608,6 +619,7 @@ export function SearchTab() {
           path="description"
           label="Description"
           source={derived ? "From the page's text" : 'Also in Page data'}
+          note={foreign ? "Page data shows another language's version now, so this description can't be changed here." : undefined}
           meter={descriptionMeter}
           onSuggest={() => setSuggesting('description')}
           after={tray('description')}
@@ -621,6 +633,7 @@ export function SearchTab() {
                 dir="auto"
                 className="seo-input"
                 disabled={field.disabled}
+                readOnly={foreign}
                 aria-describedby={field.describedBy}
                 aria-description="The same field as Page data. Translated with the page."
                 value={typing ?? live}
@@ -644,7 +657,7 @@ export function SearchTab() {
                   }
                 }}
               />
-              <div className="seo-trail">{sparkle('description')}</div>
+              {!foreign && <div className="seo-trail">{sparkle('description')}</div>}
             </div>
           )}
         </Field>

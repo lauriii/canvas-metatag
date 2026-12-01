@@ -32,7 +32,7 @@ function useSample(sample: Sample, always?: 'card'): ShareSample | null {
   // The colour's sheet shows the card whatever pages without an image share.
   const share_fallback = always ?? state.edits.site.identity.share_fallback;
   const share = state.server?.share;
-  const title = sampleTitle(state.server?.target?.scope, view?.facts.title?.value, !!always);
+  const title = sampleTitle(state.server?.target?.scope, view?.facts.title?.value, !!always, !!view?.texts.home);
   const [shown, setShown] = useState<ShareSample | null>(null);
   const first = shown === null;
   useEffect(() => {

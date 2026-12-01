@@ -13,6 +13,8 @@ import {
   emptyDescription,
   inSentence,
   previewNote,
+  homeCaption,
+  homeSentence,
   previewText,
   resultDescription,
   resultName,
@@ -204,6 +206,7 @@ export function SearchPreview() {
   const crumbs = breadcrumb(address, Array.isArray(trail) ? trail.map((crumb) => String((crumb as { name?: unknown }).name ?? '')) : [], !!server.resolved?.schema.trail_home);
   const name = useSettled(resultName({ hidden: !!view.hidden, site, crumbs, title, description: shownDescription }), 1000);
   const template = target.scope === 'template';
+  const homeNote = homeCaption(target.front);
   const note = previewNote({
     template,
     published: target.published,
@@ -232,6 +235,12 @@ export function SearchPreview() {
             {template ? (
               <>
                 Previewing <em dir="auto">{server.preview?.label ?? ''}</em>
+                {homeNote && <span>· {homeNote}</span>}
+              </>
+            ) : homeNote ? (
+              <>
+                <span>{homeNote}</span>
+                <span>· Search result</span>
               </>
             ) : (
               <span>Search result</span>
@@ -245,7 +254,10 @@ export function SearchPreview() {
       buttons={
         <>
           <OutputButton />
-          <InfoTip label="About this preview" text={note.info} />
+          <InfoTip
+            label="About this preview"
+            text={target.front === 'current' ? `${homeSentence(server)} ${note.info}` : note.info}
+          />
         </>
       }
     >
@@ -352,6 +364,7 @@ export function SocialPreview(props: { suggest?: ReactNode }) {
   const view = app.view!;
   const server = state.server!;
   const target = server.target;
+  const homeNote = homeCaption(target?.front ?? null);
   // At template scope, a node visitors cannot see yet.
   const unpublished =
     target?.scope === 'template' && server.preview?.published === false
@@ -406,11 +419,15 @@ export function SocialPreview(props: { suggest?: ReactNode }) {
           </span>
         ) : (
           <>
-            <span>
-              {target?.scope === 'template'
-                ? `When this ${inSentence(target.label)} is shared`
-                : 'When this page is shared'}
-            </span>
+            {/* As Search's caption: the home page first. */}
+            {homeNote ? (
+              <>
+                <span>{homeNote}</span>
+                <span>· When shared</span>
+              </>
+            ) : (
+              <span>{target?.scope === 'template' ? `When this ${inSentence(target.label)} is shared` : 'When this page is shared'}</span>
+            )}
             {small && <span>· Small card</span>}
             {unpublished && <span>· Not published yet</span>}
           </>

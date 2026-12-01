@@ -3,15 +3,20 @@
 import type { PageFacts } from './host';
 import {
   andList,
+  article,
   dimensions,
   fileSize,
   inSentence,
   kindOfType,
   largeCardNeeds,
   leaveOut,
+  homeNameSentence,
+  leavingNameSentence,
+  homeSentence,
   meter,
   NO_DESCRIPTION_SENT,
   offered,
+  vague,
   SHARE_MAX_PIXELS,
   sizeKnown,
   typeOf,
@@ -37,6 +42,8 @@ import type {
   StatePayload,
   Source,
   Tab,
+  Target,
+  HomeInfo,
   Texts,
   Value,
   Verdict,
@@ -108,7 +115,7 @@ export interface ChecksInput {
   scope: 'page' | 'template';
   /** A headless frontend decides what to show where the head has nothing. */
   headless?: boolean;
-  can: { target: boolean; site: boolean };
+  can: { target: boolean; site: boolean; site_config?: boolean };
   langcode: string;
   /** AI suggestions are available. */
   ai: boolean;
@@ -135,6 +142,18 @@ export interface ChecksInput {
   today?: string;
   /** Administrators: the Metatag module's default image (StatePayload `metatag_image`). */
   metatagImage?: { url: string; media: string | null } | null;
+  /** The target (a template's previewed node) is, becomes or stops being the home page. */
+  front?: Target['front'];
+  /** A template: the node of its type that is the home page. */
+  governsFront?: Target['governs_front'];
+  /** The site's home page (StatePayload `home`). */
+  homeInfo?: HomeInfo;
+  /** Where the public base comes from (StatePayload `origin`): what the home page sentences may claim. */
+  origin?: { url: string; source: string };
+  /** Canvas's live alias of a page. */
+  alias?: string;
+  /** Language names by langcode. */
+  languageNames?: Record<string, string>;
 }
 
 const GENERIC = ['home', 'homepage', 'untitled', 'page', 'new page', 'welcome'];
@@ -253,6 +272,11 @@ export function checks(input: ChecksInput): Issue[] {
   const site = lookup.facts.site?.value ?? '';
   const sep = input.separator;
   const bare = withoutSite(texts.title, site, sep);
+  // The home page, or the page about to become it: site-wide signals are
+  // read from it (front-page).
+  const home = input.front === 'current' || input.front === 'staged';
+  const info = input.homeInfo;
+  const admin = !!input.can.site_config;
   if (texts.title === '') {
     issues.push({
       id: 'title-empty',
@@ -262,6 +286,7 @@ export function checks(input: ChecksInput): Issue[] {
       jump: jump('search', 'title'),
     });
   } else if (
+    !home &&
     input.langcode.startsWith('en') &&
     GENERIC.includes(normal(bare))
   ) {
@@ -271,6 +296,52 @@ export function checks(input: ChecksInput): Issue[] {
       message: 'Make the title specific',
       detail: `"${bare}" says little about ${page}.`,
       jump: jump('search', 'title'),
+    });
+  }
+
+  // A home page named for nothing ("Home", the site's name): its name, else
+  // a social title of its own, else only the search title. Each points where
+  // it is fixed; only a vague title of its own is fixed by a suggestion.
+  const name = lookup.facts.title?.value ?? '';
+  // The site's names: the identity's (else Drupal's), Drupal's own, the others.
+  const names = [site, info?.site_name ?? '', ...(input.site.identity.alternate_names ?? [])];
+  const isVague = (text: string) => vague(text, info?.words ?? [], names);
+  const vagueName = isVague(name);
+  const vagueShared = !vagueName && !!effective.social?.title && isVague(texts.social_title);
+  if (home && (vagueName || vagueShared || isVague(bare))) {
+    // A title set here that says nothing either: renaming the page leaves it.
+    const typedToo = vagueName && !texts.home && isVague(bare);
+    const brandOnly = vague(bare, [], names);
+    const type = onPage ? null : input.typeLabel;
+    issues.push({
+      id: 'home-name',
+      severity: 'improve',
+      message: 'Say what the site offers',
+      detail: typedToo
+        ? `${type === null ? `This page is called “${name}”` : `This ${inSentence(type)}'s title is “${name}”`}, and ${
+            brandOnly ? "the title set here is only your site's name" : `the title set here, “${bare}”, says nothing either`
+          }. ${type === null ? 'Rename the page in Page data' : `Rename the ${inSentence(type)}`}, then rewrite or clear the title.`
+        : vagueName
+          ? homeNameSentence(name, !!texts.home, type)
+          : vagueShared
+            ? `Links to your home page show “${texts.social_title}”. Say in the social title what the site offers.`
+            : brandOnly
+              ? "The title is only your site's name. Say in it what the site offers."
+              : `“${bare}” says nothing about the site. Say in the title what the site offers.`,
+      // The page's name is renamed in Canvas, which the dialog can't lead
+      // to: no field of its own to show then (the Title field says why).
+      jump: vagueShared ? jump('social', 'social.title') : vagueName && !typedToo ? undefined : jump('search', 'title'),
+      fix: vagueName ? undefined : suggest(vagueShared ? 'social.title' : 'title'),
+    });
+  }
+  // Titled by the site until Canvas publishes another home page: then by
+  // its vague name, as any page.
+  if (input.front === 'leaving' && texts.home) {
+    issues.push({
+      id: 'leaving-name',
+      severity: 'improve',
+      message: `Rename the ${onPage ? 'page' : inSentence(input.typeLabel)} before you publish`,
+      detail: leavingNameSentence(name, onPage ? null : input.typeLabel),
     });
   }
 
@@ -509,7 +580,9 @@ export function checks(input: ChecksInput): Issue[] {
     });
   }
 
-  if (facts?.h1.length === 1) {
+  // A home page titled only by a name of the site, by the site or typed, is
+  // not compared: "Say what the site offers" says what to fix.
+  if (facts?.h1.length === 1 && !texts.home && !(home && vague(bare, [], names))) {
     const [title, heading] = [normal(texts.title), normal(facts.h1[0])];
     const [mine, theirs] = words(title, heading);
     if (
@@ -595,7 +668,11 @@ export function checks(input: ChecksInput): Issue[] {
       id: 'description-missing',
       severity: 'improve',
       message: 'Add a description',
-      detail: input.headless ? NO_DESCRIPTION_SENT : 'Without one, search engines pick text from the page.',
+      detail: input.headless
+        ? NO_DESCRIPTION_SENT
+        : home
+          ? "Describe the whole site: what it offers and who it's for. Without one, search engines pick text from the page."
+          : 'Without one, search engines pick text from the page.',
       jump: jump('search', 'description'),
       fix: suggest('description'),
     });
@@ -644,34 +721,63 @@ export function checks(input: ChecksInput): Issue[] {
     input.robotsSettled && !robots.noindex && /(^|,\s*)noindex\b/.test(emitted);
   const noindex = robots.noindex === true || byConfig;
   const on = (path: string) => input.sources(path) === 'target';
-  if (noindex && input.published) {
-    const from = byConfig ? 'config' : input.sources('robots.noindex');
+  const from = byConfig ? 'config' : input.sources('robots.noindex');
+  const setWhere = `Set ${
+    {
+      target: onPage ? 'on this page' : `for every ${input.typeLabel}`,
+      default: `on the ${input.defaultLanguage} version`,
+      site: 'for the whole site',
+      config: 'in site configuration outside SEO',
+      fallback: 'outside SEO',
+    }[from]
+  }.`;
+  const hiddenJump: Jump | undefined =
+    from === 'site' && input.can.site
+      ? { scope: 'site', tab: 'defaults', field: 'values.robots.noindex' }
+      : from === 'target'
+        ? jump('search', 'robots.noindex')
+        : undefined;
+  const showFix = from === 'target' ? { label: 'Show in search results', apply: set('robots.noindex', false) } : undefined;
+  // Site-wide facts are read from the home page: hiding it is to fix,
+  // unless only this environment's configuration hides it.
+  const readFrom = homeSentence(
+    { origin: input.origin ?? { url: input.home, source: 'settings' }, headless: input.headless, home: input.homeInfo, site: input.site },
+    'your home page',
+  );
+  if (noindex && home && (input.published || input.front === 'staged')) {
+    issues.push({
+      id: 'home-noindex',
+      severity: from === 'config' ? 'improve' : 'fix',
+      message: 'Show your home page in search',
+      detail: [
+        input.front === 'staged' && 'This page becomes your home page when you publish.',
+        readFrom,
+        from === 'config'
+          ? 'Hidden by site configuration outside SEO: it applies to this environment only and does not travel with configuration.'
+          : setWhere,
+      ].filter(Boolean).join(' '),
+      jump: hiddenJump,
+      fix: showFix,
+    });
+  } else if (noindex && input.published) {
     issues.push({
       id: 'noindex',
       severity: 'improve',
       message: `Show ${page} in search`,
-      detail: `Hidden from search engines. Set ${
-        {
-          target: onPage ? 'on this page' : `for every ${input.typeLabel}`,
-          default: `on the ${input.defaultLanguage} version`,
-          site: 'for the whole site',
-          config: 'in site configuration outside SEO',
-          fallback: 'outside SEO',
-        }[from]
-      }.`,
-      jump:
-        from === 'site' && input.can.site
-          ? { scope: 'site', tab: 'defaults', field: 'values.robots.noindex' }
-          : from === 'target'
-            ? jump('search', 'robots.noindex')
-            : undefined,
-      fix:
-        from === 'target'
-          ? {
-              label: 'Show in search results',
-              apply: set('robots.noindex', false),
-            }
-          : undefined,
+      detail: `Hidden from search engines. ${setWhere}`,
+      jump: hiddenJump,
+      fix: showFix,
+    });
+  }
+  // A template that also renders the home page, previewed with another node.
+  if (!onPage && !home && input.governsFront && robots.noindex === true) {
+    issues.push({
+      id: 'home-noindex',
+      severity: 'fix',
+      message: 'Show your home page in search',
+      detail: `This also applies to your home page ${input.governsFront.label}. ${readFrom}`,
+      jump: hiddenJump,
+      fix: showFix,
     });
   }
   if (noindex && effective.canonical) {
@@ -684,7 +790,25 @@ export function checks(input: ChecksInput): Issue[] {
   }
   const canonical = head?.link.find((row) => row.rel === 'canonical')?.href;
   const own = lookup.facts.url?.value ?? '';
-  if (canonical && own && canonical !== own) {
+  if (home && canonical && own && canonical !== own) {
+    // Exactly: an http address, or one without its slash, is another one.
+    issues.push({
+      id: 'home-canonical',
+      severity: 'fix',
+      message: 'Your home page sends search engines to another address',
+      detail: `It asks them to show ${canonical} instead, and with it the site-wide facts read from the home page.`,
+      jump: jump('search', 'canonical'),
+      fix: on('canonical')
+        ? {
+            label: 'Remove',
+            apply: (values) => {
+              const { canonical: _, ...rest } = values;
+              return rest;
+            },
+          }
+        : undefined,
+    });
+  } else if (canonical && own && canonical !== own) {
     issues.push({
       id: 'canonical-elsewhere',
       severity: 'info',
@@ -697,10 +821,12 @@ export function checks(input: ChecksInput): Issue[] {
       (robots.nosnippet === true && on('robots.nosnippet')) ||
       (robots.max_snippet === 0 && on('robots.max_snippet'));
     issues.push({
-      id: 'snippet-off',
-      severity: 'info',
-      message: 'Text previews are off',
-      detail: `Results show no description and answer engines cannot quote ${page}.`,
+      id: home ? 'home-snippet-off' : 'snippet-off',
+      severity: home ? 'improve' : 'info',
+      message: home ? 'Text previews are off on your home page' : 'Text previews are off',
+      detail: home
+        ? 'Searches for your site by name then show no description, and AI answers in search cannot quote the page.'
+        : `Results show no description and answer engines cannot quote ${page}.`,
       jump: jump('search', 'robots.nosnippet'),
       fix: mine
         ? {
@@ -714,6 +840,17 @@ export function checks(input: ChecksInput): Issue[] {
         : undefined,
     });
   }
+  if (home && robots.nofollow === true) {
+    issues.push({
+      id: 'home-nofollow',
+      severity: 'improve',
+      message: "Search engines won't follow links from your home page",
+      detail: 'Its links are how search engines find the rest of the site.',
+      jump: jump('search', 'robots.nofollow'),
+      fix: on('robots.nofollow') ? { label: 'Follow links', apply: set('robots.nofollow', false) } : undefined,
+    });
+  }
+  issues.push(...homeRows(input, { home, onPage, page, jump, admin }));
   if ((robots.max_image_preview ?? 'standard') !== 'large') {
     issues.push({
       id: 'image-preview',
@@ -779,7 +916,7 @@ export function checks(input: ChecksInput): Issue[] {
         issues.push({
           id: 'image-card',
           severity: 'improve',
-          message: field ? `Add a ${field} to ${noun}` : `Add a photo of ${noun}`,
+          message: field ? `Add ${article(field)} ${field} to ${noun}` : `Add a photo of ${noun}`,
           detail: field
             ? 'Links show a card made from the title until then.'
             : `Links show a card made from the title. A photo of ${noun} usually gets more attention.`,
@@ -974,6 +1111,132 @@ export function checks(input: ChecksInput): Issue[] {
       severity: 'info',
       message: identitySentence(gaps),
       jump: { scope: 'site', tab: 'identity', field: gaps[0].field },
+    });
+  }
+  return issues;
+}
+
+/** Where the front page setting is changed: the site information form. */
+export const SITE_INFORMATION = 'admin/config/system/site-information';
+
+/**
+ * The rows only the home page has: its address, its languages, what it is
+ * typed as, what it shares and the one site name (front-page). Severity
+ * follows the cost: `fix` where `/` or a language root stops opening.
+ */
+export function homeRows(
+  input: ChecksInput,
+  { home, onPage, page, jump, admin }: { home: boolean; onPage: boolean; page: string; jump: (tab: Tab, field: string) => Jump; admin: boolean },
+): Issue[] {
+  const issues: Issue[] = [];
+  const info = input.homeInfo;
+  const type = inSentence(input.typeLabel);
+  // A template rendering the home page while another node is previewed.
+  if (!onPage && input.governsFront) {
+    issues.push({
+      id: 'home-shared',
+      severity: 'info',
+      // The previewed node is named once, above the rows.
+      message: home ? `This ${type} is your home page` : 'Your home page uses this template',
+      // Quoted: a long title is no sentence's subject.
+      detail: `${home ? 'Its' : `“${input.governsFront.label}” is your home page: its`} title and description follow every ${type}. A Canvas page as the home page can have its own.`,
+    });
+  }
+  if (!home || !info) {
+    return issues;
+  }
+  // Who can fix the address: an administrator of site configuration.
+  // Without one permanent address (a page per language), who and where.
+  const steer = info.permanent
+    ? admin
+      ? ` Set the home page to its permanent address ${info.permanent} in Basic site settings.`
+      : ` A site administrator can fix this by setting the home page to its permanent address ${info.permanent}.`
+    : admin
+      ? ' Fix it in Basic site settings.'
+      : ' A site administrator can fix this in Basic site settings.';
+  const toForm = admin ? { label: 'Open Basic site settings', href: SITE_INFORMATION } : undefined;
+  // Canvas's live alias moved away from the stored one the setting names: a
+  // cleared one moves too. An older alias the setting names stays when the
+  // page gets a new one. Aliases are looked up ignoring case.
+  const same = (one: string, other: string) => one.toLowerCase() === other.toLowerCase();
+  if (onPage && input.front === 'current' && info.alias && info.page_alias && same(info.page_alias, info.alias) && input.alias !== undefined && !same(input.alias, info.page_alias)) {
+    issues.push({
+      id: 'home-address',
+      severity: 'fix',
+      message: 'Your home page will show “Page not found”',
+      detail: `The home page is set by its address ${info.alias}, and this page ${
+        input.alias === '' ? 'may have no address of its own' : `will be at ${input.alias}`
+      } once published.${steer}`,
+      fix: toForm,
+    });
+  }
+  if (input.front === 'current') {
+    for (const root of info.missing) {
+      issues.push({
+        id: `home-language:${root.langcode}`,
+        severity: 'fix',
+        message: `${root.path} doesn't open your home page`,
+        detail: `The home page is set by an address the ${input.languageNames?.[root.langcode] ?? root.langcode} version doesn't have, so ${root.path} shows “Page not found”.${steer}`,
+        fix: toForm,
+      });
+    }
+  }
+  if (info.prefix) {
+    issues.push({
+      id: 'home-prefixed',
+      severity: 'improve',
+      message: 'Your home page has two addresses',
+      detail: `/ and /${info.prefix} show the same page, while the site's structured data names / as the home page. Remove the prefix of the default language in language detection, or redirect / to /${info.prefix}.`,
+    });
+  }
+  // One thing typed on a page that lists many. Not a node home page: its
+  // type is set for every item of its kind, and it may be that one thing.
+  const kind = kindOfType(input.registry, input.effective.schema?.type);
+  if (onPage && (kind === 'Product' || kind === 'Article')) {
+    issues.push({
+      id: 'home-listing',
+      severity: 'improve',
+      message: kind === 'Product' ? 'Your home page shows many products' : 'Your home page lists articles',
+      detail: `Describe each ${kind === 'Product' ? 'product' : 'article'} on its own page, and keep ${page} a web page.`,
+      jump: jump('schema', 'schema.type'),
+    });
+  }
+  // What links to the home page show, when the module made it for the site.
+  const resolved = input.resolved;
+  if (resolved?.share?.made === 'card' && input.texts.home) {
+    issues.push({
+      id: 'home-image',
+      severity: 'info',
+      message: 'Links to your home page show your logo and site name',
+      detail: 'Choose a social image to show something else.',
+      jump: jump('social', 'social.image'),
+    });
+  }
+  // One site name, for who can set it.
+  const identity = input.site.identity;
+  const others = identity.alternate_names ?? [];
+  if (input.can.site && identity.name && info.site_name && identity.name.toLowerCase() !== info.site_name.toLowerCase()) {
+    const listed = others.some((one) => one.toLowerCase() === info.site_name.toLowerCase());
+    if (!listed) {
+      issues.push({
+        id: 'home-site-name',
+        severity: 'info',
+        message: 'Your site has two names',
+        // Five other names are all there may be.
+        detail: `Search engines use one site name: your identity says “${identity.name}” and the site is named “${info.site_name}”. ${
+          others.length < 5 ? `Add “${info.site_name}” as another name, or use one name in both.` : 'Use one name in both.'
+        }`,
+        jump: { scope: 'site', tab: 'identity', field: 'identity.alternate_names' },
+        fix: others.length < 5 ? { label: `Add “${info.site_name}”`, site: { path: 'identity.alternate_names', value: [...others, info.site_name] } } : undefined,
+      });
+    }
+  } else if (input.can.site && !identity.name && info.names_differ) {
+    issues.push({
+      id: 'home-site-name',
+      severity: 'info',
+      message: 'Your site name is translated',
+      detail: 'Search engines use one site name per site. Give your identity one name for every language.',
+      jump: { scope: 'site', tab: 'identity', field: 'identity.name' },
     });
   }
   return issues;

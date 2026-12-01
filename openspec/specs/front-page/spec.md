@@ -1,12 +1,11 @@
-# Spec Delta
+# front-page Specification
 
 ## Purpose
-
 Decide which entity is the site's front page in each language, now and after
 the next publish, so that the head, the structured data, the checks and the
 dialog all agree about the home page.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: The front page is an entity, per language
 
@@ -62,13 +61,19 @@ page.
 
 The dialog's state MUST say, for the target translation, one of: it is the
 home page; it becomes the home page when published; it stops being the home
-page when published; or none. At template scope it MUST name the node of the
-type that is the front page, if any.
+page when published; or none. Canvas stages the stored setting: a language
+that overrides it keeps its front page. At template scope it MUST name the node
+of the type that is the front page, if any.
 
 #### Scenario: A home page staged in Canvas
 
 - **WHEN** an editor sets a page as the homepage in Canvas and has not published
 - **THEN** that page's state MUST say it becomes the home page when published, and the current home page's state MUST say it stops being the home page when published
+
+#### Scenario: A language that overrides the setting
+
+- **WHEN** the Swedish configuration overrides the front page setting with page 9 and another page is staged as the homepage
+- **THEN** page 9's Swedish state MUST say it is the home page, not that it stops being it
 
 #### Scenario: A template that renders the home page
 
@@ -78,7 +83,7 @@ type that is the front page, if any.
 #### Scenario: Canvas changes the staged homepage
 
 - **WHEN** an editor sets another page as the homepage while the dialog is open
-- **THEN** the dialog MUST read the state again and follow it, without a reload
+- **THEN** the dialog MUST read the state again once Canvas has stored the staged update, and follow it, without a reload
 
 ### Requirement: A staged home page changes nothing public
 
@@ -95,7 +100,8 @@ when it is published.
 
 For Site settings, the state MUST report the home page per language: the
 entity, whether the module owns its head, whether the front page setting holds
-an alias, and whether the public base is a host root or has a path.
+an alias, whether the public base is a host root or has a path, and the page
+staged to become the home page, if another one is.
 
 #### Scenario: A listing as the home page
 
@@ -105,7 +111,12 @@ an alias, and whether the public base is a host root or has a path.
 #### Scenario: Set by an alias
 
 - **WHEN** the front page setting is `/home`, page 5's alias
-- **THEN** the state MUST report page 5, owned, set by its alias `/home`
+- **THEN** the state MUST report page 5, owned, set by its alias `/home`, and page 5's state the alias its Page data shows
+
+#### Scenario: Another page staged
+
+- **WHEN** the page "Welcome" is staged as the homepage
+- **THEN** the state MUST report "Welcome" as the page that becomes the home page, and none once the current one is staged again
 
 #### Scenario: A base with a path
 

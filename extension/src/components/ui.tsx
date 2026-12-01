@@ -1,6 +1,7 @@
 import {
   EyeNoneIcon,
   ExclamationTriangleIcon,
+  ExternalLinkIcon,
   InfoCircledIcon,
 } from '@radix-ui/react-icons';
 import { Tooltip } from '@radix-ui/themes';
@@ -374,3 +375,13 @@ export const Crumbs = (props: { parts: string[] }) => (
     ))}
   </>
 );
+
+/** Said on a button that opens a new tab: an icon, and the words for who can't see it. */
+export function NewTab() {
+  return (
+    <>
+      <ExternalLinkIcon aria-hidden />
+      <span className="seo-visually-hidden"> (opens in a new tab)</span>
+    </>
+  );
+}

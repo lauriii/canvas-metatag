@@ -47,8 +47,9 @@ the published Canvas page that changed last; else for nothing.
 The identity MAY hold up to five alternate names of the site, in order of
 preference, each plain text of at most 255 characters. Blank entries MUST be
 ignored, a name equal to the identity name or to an earlier alternate name
-MUST be refused, and a sixth MUST be refused. Like the rest of the identity,
-they MUST be the same in every language.
+MUST be refused, and a sixth MUST be refused. The structured data MUST leave
+out one equal to the site's name (the identity name, else the Site name). Like
+the rest of the identity, they MUST be the same in every language.
 
 #### Scenario: Two alternate names
 
@@ -59,6 +60,16 @@ they MUST be the same in every language.
 
 - **WHEN** the identity is named "Example" and the first alternate name is "example"
 - **THEN** the save MUST be refused with "This is already the site's name." keyed to that alternate name
+
+#### Scenario: A repeat among several lines
+
+- **WHEN** the identity is named "Example" and the alternate names are "ES" and "example"
+- **THEN** the save MUST be refused with "Line 2 is already the site's name."
+
+#### Scenario: The Site name among the other names
+
+- **WHEN** the identity has no name of its own, the Site name is "Example", and the alternate names are "Example" and "ES"
+- **THEN** the identity and the website MUST carry the name "Example" and the alternate name "ES" only
 
 #### Scenario: Older configuration
 
@@ -71,7 +82,8 @@ Site settings MUST show one read-only "Home page" row that names the home page
 and says what this module does there: for an owned page, what search engines
 read from it; for a page set by its alias, that it is; for a page the module
 does not own, what is missing from it; for a language without a home page, that
-its root does not open.
+its root does not open; for another page staged as the homepage, that it
+becomes the home page when Canvas publishes.
 
 #### Scenario: An owned Canvas page
 
@@ -81,7 +93,7 @@ its root does not open.
 #### Scenario: Set by its alias
 
 - **WHEN** the front page setting holds the page's alias `/home`
-- **THEN** the row MUST add "Set by its address /home" and explain that changing that address takes the home page down
+- **THEN** the row MUST add "Set by its address /home" and explain that changing that address stops the home page from opening
 
 #### Scenario: A listing
 
@@ -92,6 +104,11 @@ its root does not open.
 
 - **WHEN** the front page is an article rendered by a template
 - **THEN** the row MUST name the article and offer to open "Every Article" previewing it
+
+#### Scenario: Another page staged as the homepage
+
+- **WHEN** the page "About" is staged as the homepage in Canvas while "Home" is the front page, set by its alias
+- **THEN** the row MUST say "“About” becomes the home page when you publish." first, and MUST NOT give a permanent address to copy, which Canvas sets when it publishes
 
 ### Requirement: Home page actions follow site permissions
 

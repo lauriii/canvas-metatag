@@ -126,6 +126,9 @@ class CanvasMetatagTestSetup implements TestSetupInterface {
   public const string USER_ADMIN = 'e2e_admin';
   // Holds "edit canvas metatag" but cannot edit any Canvas page.
   public const string USER_VIEWER = 'e2e_viewer';
+  // An admin who may also administer site configuration: Canvas's "Set as
+  // homepage" stores its staged update only for them.
+  public const string USER_SITE_ADMIN = 'e2e_site_admin';
 
   // The complex fixture's nodes and their ids, mirrored in constants.ts.
   public const array COMPLEX_NODES = [
@@ -285,7 +288,7 @@ class CanvasMetatagTestSetup implements TestSetupInterface {
   }
 
   /**
-   * Creates the four people the specs sign in as.
+   * Creates the five people the specs sign in as.
    */
   private function createUsers(bool $headless, bool $ai): void {
     $canvas = [
@@ -309,6 +312,7 @@ class CanvasMetatagTestSetup implements TestSetupInterface {
       // Themes too: Site › Sharing reads the theme's own logo.
       'e2e_seo_admin' => ['administer canvas metatag', 'administer themes'],
       'e2e_seo_only' => ['access content', 'view media', 'edit canvas metatag'],
+      'e2e_site_config' => ['administer site configuration'],
     ];
     foreach ($roles as $id => $permissions) {
       Role::create(['id' => $id, 'label' => $id, 'permissions' => $permissions])->save();
@@ -318,6 +322,7 @@ class CanvasMetatagTestSetup implements TestSetupInterface {
       self::USER_EDITOR => ['e2e_canvas', 'e2e_seo'],
       self::USER_ADMIN => ['e2e_canvas', 'e2e_seo', 'e2e_seo_admin'],
       self::USER_VIEWER => ['e2e_seo_only'],
+      self::USER_SITE_ADMIN => ['e2e_canvas', 'e2e_seo', 'e2e_seo_admin', 'e2e_site_config'],
     ];
     foreach ($users as $name => $user_roles) {
       User::create([
