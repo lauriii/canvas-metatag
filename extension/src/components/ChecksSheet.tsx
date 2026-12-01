@@ -17,6 +17,8 @@ const FIELDS: [RegExp, string][] = [
   [/^title$/, 'title'],
   [/^description$/, 'description'],
   [/^canonical$/, 'canonical address'],
+  [/^expires$/, 'stop date'],
+  [/^identity\.verification$/, 'verification codes'],
   [/^social\.image$/, 'social image'],
   [/^social\.title$/, 'social title'],
   [/^social\.description$/, 'social description'],
@@ -159,11 +161,19 @@ export function ChecksSheet() {
             {fix.label}
           </Btn>
         )}
+        {fix && 'output' in fix && (
+          <Btn variant="ghost" aria-describedby={titleId} onClick={() => openSheet({ kind: 'output' })}>
+            {fix.label}
+          </Btn>
+        )}
         {fix && 'site' in fix && !locked.site && (
           <Btn
             variant="soft"
             aria-describedby={titleId}
             onClick={() => {
+              if (fix.site.also) {
+                dispatch({ type: 'edit', scope: 'site', path: fix.site.also.path, value: fix.site.also.value });
+              }
               dispatch({ type: 'edit', scope: 'site', path: fix.site.path, value: fix.site.value });
               // Saved there, with the rest of Site.
               if (jump) {
