@@ -23,6 +23,7 @@ use Drupal\Tests\content_translation\Traits\ContentTranslationTestTrait;
 use Drupal\user\Entity\Role;
 use Drupal\views\Entity\View;
 use Masterminds\HTML5;
+use Drupal\Tests\canvas_metatag\Traits\PolicyNamesTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -40,6 +41,7 @@ use Symfony\Component\HttpFoundation\Response;
 #[Group('canvas_metatag')]
 final class CoupledHeadTest extends CanvasKernelTestBase {
 
+  use PolicyNamesTrait;
   use ContentTranslationTestTrait;
   use GenerateComponentConfigTrait;
   use RequestTrait;
@@ -59,6 +61,8 @@ final class CoupledHeadTest extends CanvasKernelTestBase {
     'page_cache',
     'dynamic_page_cache',
     'canvas_metatag',
+    // Adds the rows its state names (testRepeatedRows()); nothing otherwise.
+    'canvas_metatag_head_test',
   ];
 
   /**
@@ -729,6 +733,148 @@ final class CoupledHeadTest extends CanvasKernelTestBase {
     // Only the refused item is left out.
     self::assertContains('Kept', array_column($head['json_ld'][0]['@graph'], 'name'));
     self::assertNotNull(Page::load($page->id()));
+  }
+
+  /**
+   * Rows that share a name are all emitted, in order, with no Link header.
+   *
+   * Head-output "Repeated tags are all emitted".
+   */
+  public function testRepeatedRows(): void {
+    $this->createPage();
+    \Drupal::state()->set('canvas_metatag_head_test', [
+      'meta' => [['name' => 'example:one', 'content' => 'First'], ['name' => 'example:one', 'content' => 'Second']],
+      'link' => [['rel' => 'manifest', 'href' => 'https://example.com/manifest.webmanifest']],
+    ]);
+    $response = $this->get('/pricing');
+    $rows = self::headRows($response);
+    self::assertSame([['name' => 'example:one', 'content' => 'First'], ['name' => 'example:one', 'content' => 'Second']], array_slice($rows['meta'], -2));
+    self::assertSame(['rel' => 'manifest', 'href' => 'https://example.com/manifest.webmanifest'], end($rows['link']));
+    self::assertNull($response->headers->get('Link'));
+    // The fixed rows are as before.
+    self::assertSame(['description', 'robots'], array_column(array_slice($rows['meta'], 0, 2), 'name'));
+  }
+
+  /**
+   * Each new kind of row where it belongs in the head.
+   *
+   * AI use, the new robots directives, the stop date, verification codes
+   * and other tags.
+   *
+   * Head-output "The head has fixed rows in a fixed order" (every kind of
+   * row), "AI use is one tag per directive", "The stop date is emitted with
+   * its offset"; other-tags "A meta row on the site" and "A feed path".
+   */
+  public function testAddedRows(): void {
+    $row = static fn (string $key, string $content): array => [
+      'element' => 'meta',
+      'attr' => 'name',
+      'key' => $key,
+      'value' => ['text' => $content],
+    ];
+    $this->config('canvas_metatag.site')
+      ->set('values', [
+        'robots' => ['max_image_preview' => 'large', 'max_video_preview' => 0, 'ai_training' => 'deny'],
+        'tags' => [
+          $row('dcterms.rights', '© Example Co'),
+          [
+            'element' => 'link',
+            'attr' => 'rel',
+            'key' => 'me',
+            'value' => ['text' => 'https://social.example.com/@example'],
+          ],
+        ],
+      ])
+      ->set('identity.verification', [
+        ['name' => self::verificationName(), 'code' => 'first-owner'],
+        ['name' => self::verificationName(), 'code' => 'second-owner'],
+      ])
+      ->save();
+    $values = [
+      'robots' => ['noimageindex' => TRUE, 'ai_answers' => 'own'],
+      'expires' => ['text' => '2027-03-12'],
+      'tags' => [
+        $row('rating', 'general'),
+        [
+          'element' => 'link',
+          'attr' => 'rel',
+          'key' => 'alternate',
+          'type' => 'application/rss+xml',
+          'value' => ['text' => '/journal/feed.xml'],
+        ],
+      ],
+    ];
+    $this->createPage(['canvas_metatag' => json_encode($values)]);
+    $rows = self::headRows($this->get('/pricing'));
+    $key = static fn (array $row): string => $row['name'] ?? $row['property'];
+    $names = array_map($key, $rows['meta']);
+    self::assertSame(['description', 'robots', self::aiUseCrawler(), self::aiUseCrawler(), 'og:type'], array_slice($names, 0, 5));
+    self::assertSame([
+      'twitter:card',
+      self::verificationName(),
+      self::verificationName(),
+      'dcterms.rights',
+      'rating',
+    ], array_slice($names, -5));
+    $meta = array_slice($rows['meta'], 1, 3);
+    self::assertSame([
+      [
+        'name' => 'robots',
+        'content' => 'max-image-preview:large, max-video-preview:0, noimageindex, unavailable_after:2027-03-12T23:59:59+02:00',
+      ],
+      ['name' => self::aiUseCrawler(), 'content' => 'ai-grounding:disallowextended'],
+      ['name' => self::aiUseCrawler(), 'content' => 'ai-training:disallow'],
+    ], $meta);
+    self::assertSame(['first-owner', 'second-owner', '© Example Co', 'general'], array_column(array_slice($rows['meta'], -4), 'content'));
+    // A web page has no article times.
+    self::assertNotContains('article:expiration_time', $names);
+    self::assertSame([
+      ['rel' => 'canonical', 'href' => 'http://localhost/pricing'],
+      ['rel' => 'me', 'href' => 'https://social.example.com/@example'],
+      ['rel' => 'alternate', 'type' => 'application/rss+xml', 'href' => 'http://localhost/journal/feed.xml'],
+    ], $rows['link']);
+  }
+
+  /**
+   * Verification codes are on owned routes only.
+   *
+   * A Views front page keeps its head.
+   *
+   * Head-output "Verification codes are on every owned page".
+   */
+  public function testVerification(): void {
+    $this->createPage();
+    View::create([
+      'id' => 'home',
+      'label' => 'Home',
+      'base_table' => 'node_field_data',
+      'base_field' => 'nid',
+      'display' => [
+        'default' => [
+          'id' => 'default',
+          'display_plugin' => 'default',
+          'display_title' => 'Default',
+          'position' => 0,
+          'display_options' => ['title' => 'Home', 'access' => ['type' => 'none', 'options' => []]],
+        ],
+        'page_1' => [
+          'id' => 'page_1',
+          'display_plugin' => 'page',
+          'display_title' => 'Page',
+          'position' => 1,
+          'display_options' => ['path' => 'home'],
+        ],
+      ],
+    ])->save();
+    $this->container->get('router.builder')->rebuild();
+    $this->config('system.site')->set('page.front', '/home')->save();
+    $before = self::headRows($this->get('/'));
+    $this->config('canvas_metatag.site')->set('identity.verification', [
+      ['name' => self::verificationName(1), 'code' => '0123456789ABCDEF'],
+    ])->save();
+    self::assertContains(['name' => self::verificationName(1), 'content' => '0123456789ABCDEF'], self::headRows($this->get('/pricing'))['meta']);
+    self::assertSame($before, self::headRows($this->get('/')));
+    self::assertNotContains(self::verificationName(1), array_column($before['meta'], 'name'));
   }
 
   /**

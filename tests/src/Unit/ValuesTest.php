@@ -7,11 +7,12 @@ namespace Drupal\Tests\canvas_metatag\Unit;
 use Drupal\canvas_metatag\SchemaGraph;
 use Drupal\canvas_metatag\Values;
 use Drupal\Tests\UnitTestCase;
+use Drupal\Tests\canvas_metatag\Traits\PolicyNamesTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
-// cspell:ignore cing Ünïcode ééééé hinnasto päivä ddev lndo
+// cspell:ignore cing Ünïcode ééééé hinnasto päivä ddev lndo scription
 /**
  * Tests the value shape: validation, encoding, layers and text output.
  */
@@ -19,6 +20,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[Group('canvas_metatag')]
 final class ValuesTest extends UnitTestCase {
 
+  use PolicyNamesTrait;
   private const UUID = '6f1c2a0e-5b7d-4c1e-9a53-0d6f7c1b2e44';
 
   /**
@@ -875,6 +877,7 @@ final class ValuesTest extends UnitTestCase {
         'colour' => '',
         'share_fallback' => 'card',
         'same_as' => ['https://social.example.com/ada', 'https://example.org/ada'],
+        'verification' => [],
       ],
       [],
     ], Values::cleanIdentity($identity));
@@ -907,6 +910,7 @@ final class ValuesTest extends UnitTestCase {
       'colour' => '',
       'share_fallback' => 'card',
       'same_as' => ['https://example.org/a'],
+      'verification' => [],
     ], $clean);
 
     // Nothing given: the defaults, and nothing to report.
@@ -920,6 +924,7 @@ final class ValuesTest extends UnitTestCase {
         'colour' => '',
         'share_fallback' => 'card',
         'same_as' => [],
+        'verification' => [],
       ],
       [],
     ], Values::cleanIdentity([]));
@@ -1378,6 +1383,14 @@ final class ValuesTest extends UnitTestCase {
       'canonical' => '/a',
     ], $site));
     self::assertSame([], Values::cascade([], []));
+    // The shared fixture's directives, the new ones and AI use included.
+    foreach (self::fixture()['robots'] as $case) {
+      self::assertEquals($case['expect'], Values::cascade(['robots' => $case['target']], ['robots' => $case['site']])['robots'], $case['name']);
+      self::assertSame([], Values::clean(['robots' => $case['target']], 'page', static fn (): bool => FALSE)[1], $case['name']);
+      self::assertSame([], Values::clean(['robots' => $case['site']], 'site', static fn (): bool => FALSE)[1], $case['name']);
+    }
+    // Other tags never cascade with the rest: cascadeTags() layers them.
+    self::assertArrayNotHasKey('tags', Values::cascade(['tags' => [['element' => 'meta']]], []));
   }
 
   /**
@@ -1525,6 +1538,358 @@ final class ValuesTest extends UnitTestCase {
       'source' => self::SUMMARY,
       'unit' => 'hour',
     ], 'template'));
+  }
+
+  /**
+   * The new robots directives and AI use.
+   *
+   * Page-seo "Robots directives have fixed values".
+   */
+  public function testRobotsExtras(): void {
+    $robots = ['max_video_preview' => 0, 'noimageindex' => TRUE, 'ai_answers' => 'own', 'ai_training' => 'deny'];
+    self::assertSame([
+      ['robots' => ['ai_answers' => 'own', 'ai_training' => 'deny', 'max_video_preview' => 0, 'noimageindex' => TRUE]],
+      [],
+    ], Values::clean(['robots' => $robots], 'site', static fn (): bool => FALSE));
+    foreach ([-1, 0, 3600] as $seconds) {
+      self::assertSame([], Values::clean(['robots' => ['max_video_preview' => $seconds]], 'page', static fn (): bool => FALSE)[1]);
+    }
+    foreach ([
+      ['max_video_preview', 4000],
+      ['max_video_preview', -2],
+      ['max_video_preview', '30'],
+      ['noimageindex', 'yes'],
+      ['ai_answers', 'no'],
+      ['ai_training', 'own'],
+    ] as [$key, $item]) {
+      [$clean, $errors] = Values::clean(['robots' => [$key => $item]], 'page', static fn (): bool => FALSE);
+      self::assertSame(["robots.$key"], array_keys($errors), "$key " . json_encode($item));
+      self::assertSame([], $clean);
+    }
+    // Merged one by one: Allowed on the page wins over the site's deny.
+    self::assertSame(['ai_training' => 'allow', 'ai_answers' => 'own'], Values::cascade(['robots' => ['ai_training' => 'allow']], [
+      'robots' => ['ai_training' => 'deny', 'ai_answers' => 'own'],
+    ])['robots']);
+  }
+
+  /**
+   * The stop date at each scope.
+   *
+   * Page-seo "A page may set a stop date", template-seo, and site-seo "Site
+   * settings are one configuration object".
+   */
+  public function testExpires(): void {
+    $accepts = static fn (array $source, string $kind): bool => $kind === 'date';
+    foreach (['2027-03-12', '2027-03-12T09:30', '2028-02-29'] as $date) {
+      self::assertSame([['expires' => ['text' => $date]], []], Values::clean(['expires' => ['text' => $date]], 'page', static fn (): bool => FALSE), $date);
+    }
+    foreach (['2027-02-30', 'next week', '2027-3-12', '2027-03-12 09:30', '2027-03-12T24:00', str_repeat('2', 300)] as $text) {
+      self::assertSame(['expires' => 'Enter a date.'], Values::clean(['expires' => ['text' => $text]], 'page', static fn (): bool => FALSE)[1], $text);
+    }
+    // Never a site setting; at a page typed only.
+    self::assertSame(['expires' => 'This setting is not available here.'], Values::clean(['expires' => ['text' => '2027-03-12']], 'site', static fn (): bool => FALSE)[1]);
+    self::assertSame(['expires' => 'This setting is not available here.'], Values::clean(['expires' => ['fact' => 'published']], 'page', static fn (): bool => FALSE)[1]);
+    // A template links to a date field, never to text.
+    self::assertSame([['expires' => ['source' => self::SUMMARY]], []], Values::clean(['expires' => ['source' => self::SUMMARY]], 'template', $accepts));
+    self::assertSame(['expires' => 'Choose a field from the list.'], Values::clean(['expires' => ['source' => self::SUMMARY]], 'template', static fn (): bool => FALSE)[1]);
+    // A page date fact is always past: it would take every item of the type
+    // out of search at once. Refused on write, left out on read.
+    foreach (['published', 'modified', 'title'] as $fact) {
+      self::assertSame(['expires' => 'Choose a field from the list.'], Values::clean(['expires' => ['fact' => $fact]], 'template', $accepts)[1], $fact);
+      self::assertSame([], Values::clean(['expires' => ['fact' => $fact]], 'template', NULL)[0], $fact);
+    }
+    // A stop date never composes.
+    self::assertSame(['expires' => 'This setting is not available here.'], Values::clean([
+      'expires' => ['parts' => [['fact' => 'published'], ['text' => ' ']]],
+    ], 'template', $accepts)[1]);
+  }
+
+  /**
+   * Verification codes in the identity.
+   *
+   * Site-seo "Verification codes are part of the identity".
+   */
+  public function testVerification(): void {
+    $codes = [
+      ['name' => self::verificationName(), 'code' => 'abc_DEF-123='],
+      ['name' => self::verificationName(), 'code' => 'second.owner'],
+      ['name' => strtoupper(self::verificationName(1)), 'code' => ' 0123456789ABCDEF '],
+    ];
+    [$clean, $errors] = Values::cleanIdentity(['verification' => $codes]);
+    self::assertSame([], $errors);
+    self::assertSame([
+      ['name' => self::verificationName(), 'code' => 'abc_DEF-123='],
+      ['name' => self::verificationName(), 'code' => 'second.owner'],
+      ['name' => self::verificationName(1), 'code' => '0123456789ABCDEF'],
+    ], $clean['verification']);
+
+    $refused = [
+      ['name' => self::verificationName(), 'code' => '<meta name="' . self::verificationName() . '" content="abc">'],
+      ['name' => 'example-verification', 'code' => 'abc'],
+      ['name' => self::verificationName(), 'code' => str_repeat('a', 129)],
+    ];
+    $errors = Values::cleanIdentity(['verification' => $refused])[1];
+    self::assertSame([
+      'identity.verification.0.code' => "This doesn't look like a code. Paste the code or the whole tag.",
+      'identity.verification.1.name' => 'Choose which tag this code is for.',
+      'identity.verification.2.code' => "This doesn't look like a code. Paste the code or the whole tag.",
+    ], $errors);
+
+    // A code pasted twice, or repeated in a snippet, is one tag.
+    $again = ['name' => self::verificationName(1), 'code' => '0123456789ABCDEF'];
+    [$clean, $errors] = Values::cleanIdentity(['verification' => [...$codes, $codes[0], $again]]);
+    self::assertSame([], $errors);
+    self::assertCount(3, $clean['verification']);
+
+    $eleven = array_map(static fn (int $n): array => ['name' => self::verificationName(2), 'code' => "abc$n"], range(0, 10));
+    [$clean, $errors] = Values::cleanIdentity(['verification' => $eleven]);
+    self::assertSame(['identity.verification.10' => 'Use at most 10 codes.'], $errors);
+    self::assertCount(10, $clean['verification']);
+  }
+
+  /**
+   * Every refusal of other-tags, and the cases it accepts.
+   *
+   * @param string $scope
+   *   The scope written.
+   * @param array $row
+   *   The one row sent.
+   * @param string|null $message
+   *   The sentence at `tags.0.key` or `tags.0.value`; NULL for accepted.
+   * @param string $at
+   *   Which of the two.
+   */
+  #[DataProvider('tagCases')]
+  public function testTags(string $scope, array $row, ?string $message, string $at = 'key'): void {
+    $accepts = static fn (array $source, string $kind): bool => in_array($kind, ['words', 'line', 'address'], TRUE);
+    [$clean, $errors] = Values::clean(['tags' => [$row]], $scope, $scope === 'template' ? $accepts : static fn (): bool => FALSE);
+    if ($message === NULL) {
+      self::assertSame([], $errors);
+      self::assertCount(1, $clean['tags']);
+      // Read mode keeps what write mode accepts.
+      self::assertSame($clean, Values::clean(['tags' => [$row]], $scope, NULL)[0]);
+      return;
+    }
+    self::assertSame([($at === '' ? 'tags.0' : "tags.0.$at") => $message], $errors);
+    self::assertArrayNotHasKey('tags', $clean);
+    // Stored without the dialog, it is left out on output without an error;
+    // text that is only too long is kept cut, as everywhere.
+    if (!str_starts_with($message, 'Use at most')) {
+      self::assertArrayNotHasKey('tags', Values::clean(['tags' => [$row]], $scope, NULL)[0]);
+    }
+  }
+
+  /**
+   * Rows and their verdicts.
+   */
+  public static function tagCases(): \Generator {
+    // Typed rows: the cases tags.test.ts runs through the dialog's rules too
+    // (tests/fixtures/text-cases.json, "tags").
+    foreach (self::fixture()['tags'] as $case) {
+      $row = $case['row'];
+      foreach ($case['pad'] ?? [] as $field => $count) {
+        $row[$field] .= str_repeat('a', $count);
+      }
+      $row['value'] = ['text' => $row['text']];
+      unset($row['text']);
+      yield $case['name'] => [$case['scope'], $row, $case['expect'], $case['at'] ?? 'key'];
+    }
+
+    // Protocol names, which no fixture holds (they live in the policy file
+    // only), and rows the dialog never sends.
+    $meta = static fn (string $key, string $content = 'Example'): array => [
+      'element' => 'meta',
+      'attr' => 'name',
+      'key' => $key,
+      'value' => ['text' => $content],
+    ];
+    yield 'a verification code on a page' => [
+      'page',
+      $meta(self::verificationName(), 'abc'),
+      'Verification codes belong to the whole site.',
+    ];
+    yield 'a verification code on a type' => [
+      'template',
+      $meta(self::verificationName(5), 'abc'),
+      'Verification codes belong to the whole site.',
+    ];
+    yield 'a verification code at the site' => [
+      'site',
+      $meta(self::verificationName(1), 'abc'),
+      self::verificationName(1) . ' is set in Site › Services.',
+    ];
+    yield 'robots for one crawler' => [
+      'page',
+      $meta(self::searchCrawler(), 'noindex'),
+      'Not allowed: it combines with Show in search results and could hide the page. Use the settings in Search.',
+    ];
+    yield 'the AI use crawler' => [
+      'site',
+      $meta(self::aiUseCrawler(), 'ai-training:disallow'),
+      'Not allowed: it combines with Show in search results and could hide the page. Use the settings in Search.',
+    ];
+    yield 'another element' => [
+      'page',
+      ['element' => 'script', 'attr' => 'name', 'key' => 'x', 'value' => ['text' => 'x']],
+      'Only meta and link tags can be added.',
+    ];
+    yield 'another attribute' => [
+      'page',
+      ['element' => 'meta', 'attr' => 'http-equiv', 'key' => 'x', 'value' => ['text' => 'x']],
+      'This value is not valid.',
+    ];
+    yield 'a linked page row' => [
+      'page',
+      ['element' => 'meta', 'attr' => 'name', 'key' => 'rating', 'value' => ['fact' => 'author']],
+      'This setting is not available here.',
+      'value',
+    ];
+    yield 'a template row linked to a field' => [
+      'template',
+      ['element' => 'meta', 'attr' => 'name', 'key' => 'fediverse:creator', 'value' => ['source' => self::SUMMARY]],
+      NULL,
+    ];
+    yield 'a composed template row' => [
+      'template',
+      [
+        'element' => 'meta',
+        'attr' => 'name',
+        'key' => 'citation_title',
+        'value' => ['parts' => [['fact' => 'title'], ['text' => ' – '], ['source' => self::SUMMARY]]],
+      ],
+      NULL,
+    ];
+    yield 'a composed address' => [
+      'template',
+      [
+        'element' => 'link',
+        'attr' => 'rel',
+        'key' => 'author',
+        'value' => ['parts' => [['text' => 'https://example.com/'], ['source' => self::SUMMARY]]],
+      ],
+      'This setting is not available here.',
+      'value',
+    ];
+    yield 'a composed script address' => [
+      'template',
+      [
+        'element' => 'meta',
+        'attr' => 'name',
+        'key' => 'al:web:url',
+        'value' => ['parts' => [['text' => 'javascript:'], ['source' => self::SUMMARY]]],
+      ],
+      'Addresses starting with javascript: are not allowed.',
+      'value',
+    ];
+    yield 'turning a key off at the site' => [
+      'site',
+      ['element' => 'meta', 'attr' => 'name', 'key' => 'rating', 'off' => TRUE],
+      'This setting is not available here.',
+      '',
+    ];
+  }
+
+  /**
+   * How many rows, and of one key; turning keys off; duplicates.
+   */
+  public function testTagLimits(): void {
+    $row = static fn (string $key, string $content = 'x'): array => [
+      'element' => 'meta',
+      'attr' => 'property',
+      'key' => $key,
+      'value' => ['text' => $content],
+    ];
+    $rows = array_map(static fn (int $n): array => $row("x:$n"), range(1, 21));
+    [$clean, $errors] = Values::clean(['tags' => $rows], 'page', static fn (): bool => FALSE);
+    self::assertSame(['tags' => 'Use at most 20 tags here. Remove one first.'], $errors);
+    self::assertSame([], $clean);
+    self::assertCount(20, Values::clean(['tags' => $rows], 'page', NULL)[0]['tags']);
+    // A key turned off is not one of the 20 rows; up to 20 keys may be off.
+    $off = static fn (int $n): array => ['element' => 'meta', 'attr' => 'name', 'key' => "off-$n", 'off' => TRUE];
+    $mixed = [...array_slice($rows, 0, 20), $off(1)];
+    [$clean, $errors] = Values::clean(['tags' => $mixed], 'page', static fn (): bool => FALSE);
+    self::assertSame([], $errors);
+    self::assertCount(21, $clean['tags']);
+    $offs = array_map($off, range(1, 21));
+    self::assertSame(['tags' => 'Turn off at most 20 inherited tags here. Turn one back on first.'], Values::clean(['tags' => $offs], 'page', static fn (): bool => FALSE)[1]);
+    self::assertCount(21, Values::clean(['tags' => [...$offs, $row('rating')]], 'page', NULL)[0]['tags'], 'read mode keeps 20 keys off and the row');
+
+    $tags = array_map(static fn (int $n): array => $row('article:tag', "Tag $n"), range(1, 11));
+    [$clean, $errors] = Values::clean(['tags' => $tags], 'template', static fn (): bool => FALSE);
+    self::assertSame(['tags.10.key' => 'Use at most 10 article:tag tags.'], $errors);
+    self::assertCount(10, $clean['tags']);
+
+    // An exact duplicate goes; an inherited key turned off at a page stays.
+    [$clean, $errors] = Values::clean([
+      'tags' => [
+        $row('rating', 'adult'),
+        $row('rating', 'adult'),
+        ['element' => 'meta', 'attr' => 'name', 'key' => 'dcterms.rights', 'off' => TRUE],
+      ],
+    ], 'page', static fn (): bool => FALSE);
+    self::assertSame([], $errors);
+    self::assertSame([
+      ['attr' => 'property', 'element' => 'meta', 'key' => 'rating', 'value' => ['text' => 'adult']],
+      ['attr' => 'name', 'element' => 'meta', 'key' => 'dcterms.rights', 'off' => TRUE],
+    ], $clean['tags']);
+    // Removing every row removes the key.
+    self::assertNull(Values::encode(Values::clean(['tags' => []], 'page', static fn (): bool => FALSE)[0]));
+  }
+
+  /**
+   * Per key, the nearest layer wins with all its rows.
+   *
+   * Other-tags "The nearest scope wins per key".
+   */
+  public function testTagCascade(): void {
+    $meta = static fn (string $key, string $content, string $attr = 'name'): array => [
+      'element' => 'meta',
+      'attr' => $attr,
+      'key' => $key,
+      'value' => ['text' => $content],
+    ];
+    $me = static fn (string $href): array => [
+      'element' => 'link',
+      'attr' => 'rel',
+      'key' => 'me',
+      'value' => ['text' => $href],
+    ];
+    $rows = static fn (array $layers): array => array_map(static fn (array $one): array => [
+      $one['source'],
+      $one['row']['key'],
+      $one['row']['value']['text'],
+    ], Values::cascadeTags($layers));
+
+    // The site's rows first, then the page's own.
+    self::assertSame([['site', 'dcterms.rights', '© Example Co'], ['target', 'rating', 'general']], $rows([
+      'metatag' => [],
+      'site' => [$meta('dcterms.rights', '© Example Co')],
+      'target' => [$meta('rating', 'general')],
+    ]));
+    // A page's one `me` link replaces the site's two.
+    self::assertSame([['target', 'me', 'https://c.example.com']], $rows([
+      'site' => [$me('https://a.example.com'), $me('https://b.example.com')],
+      'target' => [$me('https://c.example.com')],
+    ]));
+    // Turned off on the page; a name and a property are one key; the
+    // Metatag module's survivors come first.
+    self::assertSame([['metatag', 'theme-color', '#0F8A7E']], $rows([
+      'metatag' => [$meta('theme-color', '#0F8A7E'), $meta('dcterms.rights', 'Metatag')],
+      'site' => [$meta('DCTERMS.rights', 'Site', 'property')],
+      'target' => [['element' => 'meta', 'attr' => 'name', 'key' => 'dcterms.rights', 'off' => TRUE]],
+    ]));
+    // A feed is its own key per type.
+    $feed = static fn (string $type): array => [
+      'element' => 'link',
+      'attr' => 'rel',
+      'key' => 'alternate',
+      'type' => $type,
+      'value' => ['text' => "/feed.$type"],
+    ];
+    self::assertCount(2, Values::cascadeTags([
+      'site' => [$feed('application/rss+xml')],
+      'target' => [$feed('application/atom+xml')],
+    ]));
   }
 
 }

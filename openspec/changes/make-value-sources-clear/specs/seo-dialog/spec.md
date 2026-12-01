@@ -646,10 +646,11 @@ field MUST return to Canvas's value.
 The Search view MUST show visibility as one switch row, "Show in search
 results", that says its source on its second line, and an "Advanced" row
 with "Follow links", "Text previews" (Allowed, Limited, Off), "Image
-previews" (Large, Standard, None) and, for a page, "Canonical address", which
-has one source and no source control. Advanced MUST summarize the sources of
-its rows while closed, and start open when something is set or an issue is
-about one of its rows.
+previews" (Large, Standard, None), for a page "Canonical address" (one
+source, no source control), and the rows of "Advanced rows in plain words".
+Closed, Advanced MUST summarize what is set here in its rows' words, two
+items and then how many more, or else its rows' source; it MUST start open
+when something is set or an issue is about one of its rows.
 
 #### Scenario: Hiding a page
 
@@ -658,13 +659,18 @@ about one of its rows.
 
 #### Scenario: Nothing advanced set
 
-- **WHEN** links are followed, text previews are allowed, image previews are large and no canonical address is set, all from the site
+- **WHEN** links are followed, text previews are allowed, image previews are large, video previews are allowed, images show in image search and AI use is allowed, all from the site, and no stop date, canonical address or other tag is set
 - **THEN** Advanced MUST be closed and summarized as "Site settings"
 
 #### Scenario: A typed address
 
 - **WHEN** an editor types a canonical address or a character limit
 - **THEN** it MUST be taken when the field is left or Enter is pressed, not per key
+
+#### Scenario: The new settings in the summary
+
+- **WHEN** a page sets video previews up to 30 seconds, images hidden from image search and AI training "Not allowed"
+- **THEN** Advanced MUST start open and its summary MUST read "Video up to 30 s, Hidden from image search, 1 more"
 
 ### Requirement: The title is edited as a main part and an ending
 
