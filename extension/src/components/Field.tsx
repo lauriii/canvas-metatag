@@ -416,7 +416,8 @@ export function IssueFix(props: {
     <Btn
       variant="ghost"
       size={24}
-      aria-label={`Suggest a ${props.label}`}
+      // Named for its issue too: the field's own sparkle is "Suggest a …".
+      aria-label={`Suggest a ${props.label}: ${props.issue.message}`}
       aria-description={AI_SENDS}
       onClick={props.onSuggest}
     >
@@ -512,8 +513,9 @@ export function Field(
         tone={issue.severity === 'fix' ? 'fix' : 'improve'}
         count={count}
       >
-        {/* Under its field, a fix named as the issue says what it is about. */}
-        {issue.fix?.label === issue.message && issue.detail ? issue.detail : issue.message}
+        {/* Under its field, a fix named as the issue says what it is about;
+            a home page's vague title, what is vague in it (Checks' sentence). */}
+        {(issue.fix?.label === issue.message || issue.id === 'home-name') && issue.detail ? issue.detail : issue.message}
         <IssueFix
           issue={issue}
           label={props.label.toLowerCase()}

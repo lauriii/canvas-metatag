@@ -266,6 +266,13 @@ final class CoupledHeadTest extends CanvasKernelTestBase {
     foreach ($front as $link) {
       self::assertMatchesRegularExpression('#^http://localhost/canvas-metatag/share/icon/(32|192|180)/[0-9a-f]{16}\.png$#', $link['href']);
     }
+    // Through index.php: the same addresses, without the script name.
+    $this->container->get('entity.memory_cache')->deleteAll();
+    $through = $this->request(Request::create('/index.php', 'GET', [], [], [], [
+      'SCRIPT_NAME' => '/index.php',
+      'SCRIPT_FILENAME' => DRUPAL_ROOT . '/index.php',
+    ]));
+    self::assertSame(array_column($front, 'href'), array_column($icons($through), 'href'));
     // Another page keeps core's favicon and gets none of the module's.
     self::assertSame([['rel' => 'icon', 'href' => '/core/misc/favicon.ico', 'type' => 'image/vnd.microsoft.icon']], $icons($this->get('/services')));
     // A theme with its own favicon keeps it, also on the front page: the
@@ -934,6 +941,210 @@ final class CoupledHeadTest extends CanvasKernelTestBase {
    */
   private static function stable(Response $response): string {
     return (string) preg_replace('/js-view-dom-id-[0-9a-f]+/', 'js-view-dom-id-', (string) $response->getContent());
+  }
+
+  /**
+   * The front page's addresses: no script name, the alias and prefixes.
+   *
+   * Head-output "No address carries the script name", "Every dependency
+   * invalidates the head" (the front page alias moves, the default language
+   * loses its prefix).
+   */
+  public function testFrontPageAddresses(): void {
+    $five = $this->createPage(['title' => 'Home', 'path' => ['alias' => '/home']]);
+    $nine = $this->createPage(['title' => 'Pumps for breweries', 'path' => ['alias' => '/pumps']]);
+    $about = $this->createPage(['title' => 'About', 'path' => ['alias' => '/about']]);
+    $about->addTranslation('fr', ['title' => 'À propos', 'status' => TRUE, 'path' => ['alias' => '/a-propos']])->save();
+    $this->config('system.site')->set('page.front', '/home')->save();
+    $addresses = static function (Response $response): array {
+      $head = self::readHead($response);
+      $graph = array_column($head['json_ld'][0]['@graph'] ?? [], '@id');
+      return [
+        'canonical' => array_values(array_filter($head['links'], static fn (array $link): bool => $link['rel'] === 'canonical'))[0]['href'] ?? '',
+        'og:url' => self::meta($head)['og:url'] ?? '',
+        'ids' => $graph,
+        'hreflang' => array_column(array_filter($head['links'], static fn (array $link): bool => $link['rel'] === 'alternate'), 'href', 'hreflang'),
+        'og:image' => self::meta($head)['og:image'] ?? '',
+      ];
+    };
+
+    // Through index.php, with the public base from the request and from
+    // the setting: the same addresses as without it.
+    foreach ([NULL, 'https://www.example.com'] as $base) {
+      // A setting takes a cache rebuild.
+      $this->setSetting('canvas_metatag_public_base', $base);
+      Cache::invalidateTags(['rendered']);
+      $root = $base ?? 'http://localhost';
+      foreach (['/' => '/', '/index.php' => '/', '/about' => '/about', '/index.php/about' => '/about'] as $path => $own) {
+        $found = $addresses($this->getThrough($path));
+        self::assertSame($root . $own, $found['canonical'], $path);
+        self::assertSame($root . $own, $found['og:url'], $path);
+        self::assertContains($root . $own . '#webpage', $found['ids'], $path);
+        self::assertStringContainsString('/canvas-metatag/share/', $found['og:image'], $path);
+        self::assertStringNotContainsString('index.php', (string) json_encode($found), $path);
+      }
+      // The translated page's hreflang links are the same for both forms.
+      $hreflang = $addresses($this->getThrough('/about'))['hreflang'];
+      self::assertSame(['en' => $root . '/about', 'fr' => $root . '/fr/a-propos', 'x-default' => $root . '/about'], $hreflang);
+      self::assertSame($hreflang, $addresses($this->getThrough('/index.php/about'))['hreflang']);
+      // A cached /about is right for both forms of the request.
+      self::assertSame($root . '/about', $addresses($this->getThrough('/about'))['canonical']);
+      self::assertSame($root . '/about', $addresses($this->getThrough('/index.php/about'))['canonical']);
+    }
+    $this->setSetting('canvas_metatag_public_base', NULL);
+    Cache::invalidateTags(['rendered']);
+
+    // Two addresses of the home page, one head (front-page "Every consumer
+    // gets the same answer").
+    self::assertSame(self::readHead($this->get('/')), self::readHead($this->get('/home')));
+
+    // The alias the setting names moves from page 5 to page 9 in the alias
+    // list, without saving either page.
+    self::assertSame('http://localhost/', $addresses($this->get('/page/' . $five->id()))['canonical']);
+    $aliases = $this->container->get('entity_type.manager')->getStorage('path_alias');
+    $home = current($aliases->loadByProperties(['alias' => '/home']));
+    $home->setPath('/page/' . $nine->id())->save();
+    self::assertSame('http://localhost/page/' . $five->id(), $addresses($this->get('/page/' . $five->id()))['canonical']);
+    $front = $this->get('/');
+    self::assertSame('http://localhost/', $addresses($front)['canonical']);
+    self::assertStringContainsString('<title>Pumps for breweries | Example</title>', (string) $front->getContent());
+    // The alias's moves count only while the setting holds an alias.
+    $tags = fn (): array => $this->resolver()->resolve(Page::load($nine->id()))['cacheability']->getCacheTags();
+    self::assertContains('route_match', $tags());
+    $this->config('system.site')->set('page.front', '/page/' . $nine->id())->save();
+    $this->container->get('request_stack')->push(Request::create('/'));
+    self::assertNotContains('route_match', $tags());
+    self::assertContains('config:language.negotiation', $tags());
+    $this->container->get('request_stack')->pop();
+
+    // The default language gains, then loses, its prefix.
+    $negotiation = $this->config('language.negotiation');
+    $negotiation->set('url.prefixes.en', 'en')->save();
+    $alternates = static fn (Response $response): array => array_column(array_filter(self::readHead($response)['links'], static fn (array $link): bool => $link['rel'] === 'alternate'), 'href', 'hreflang');
+    self::assertSame('http://localhost/en/about', $alternates($this->get('/fr/a-propos'))['en']);
+    $negotiation->set('url.prefixes.en', '')->save();
+    self::assertSame('http://localhost/about', $alternates($this->get('/fr/a-propos'))['en']);
+  }
+
+  /**
+   * A page whose tree holds a paged listing keeps its page in the canonical.
+   *
+   * Head-output "A paged listing keeps its page in the canonical"; the
+   * Canvas internal it reads (the Views block component id and the Views
+   * pager option) is pinned here.
+   */
+  public function testPagedListing(): void {
+    View::create([
+      'id' => 'news',
+      'label' => 'News',
+      'base_table' => 'node_field_data',
+      'base_field' => 'nid',
+      'display' => [
+        'default' => [
+          'id' => 'default',
+          'display_plugin' => 'default',
+          'display_title' => 'Default',
+          'position' => 0,
+          'display_options' => [
+            'access' => ['type' => 'none', 'options' => []],
+            'pager' => ['type' => 'full', 'options' => ['items_per_page' => 10]],
+          ],
+        ],
+        'block_1' => [
+          'id' => 'block_1',
+          'display_plugin' => 'block',
+          'display_title' => 'Paged',
+          'position' => 1,
+          'display_options' => [],
+        ],
+        'block_2' => [
+          'id' => 'block_2',
+          'display_plugin' => 'block',
+          'display_title' => 'Latest',
+          'position' => 2,
+          'display_options' => [
+            'defaults' => ['pager' => FALSE],
+            'pager' => ['type' => 'some', 'options' => ['items_per_page' => 5]],
+          ],
+        ],
+      ],
+    ])->save();
+    $this->generateComponentConfig();
+    $block = static fn (string $display): array => self::placed('cccccccc-0000-4000-8000-00000000000' . substr($display, -1), "block.views_block.news-$display", [
+      'label' => '',
+      'label_display' => '0',
+      'views_label' => '',
+      'items_per_page' => 10,
+    ]);
+    $news = $this->createPage(['title' => 'News', 'path' => ['alias' => '/news'], 'components' => [$block('block_1')]]);
+    $this->createPage(['title' => 'Latest', 'path' => ['alias' => '/latest'], 'components' => [$block('block_2')]]);
+    $about = $this->createPage(['title' => 'About', 'path' => ['alias' => '/about']]);
+    $this->config('system.site')->set('page.front', '/page/' . $news->id())->save();
+    $canonical = fn (string $path): string => array_values(array_filter(self::readHead($this->get($path))['links'], static fn (array $link): bool => $link['rel'] === 'canonical'))[0]['href'];
+
+    self::assertSame('http://localhost/?page=2', $canonical('/?page=2&utm_source=x'));
+    self::assertSame('http://localhost/', $canonical('/?page=0'));
+    self::assertSame('http://localhost/', $canonical('/?page=0,0'));
+    self::assertSame('http://localhost/?page=0,2', $canonical('/?page=0,2'));
+    self::assertSame('http://localhost/?page=2', $canonical('/?page=2,0'));
+    self::assertSame('http://localhost/', $canonical('/?page=abc'));
+    // Its alias is the front page's: the canonical is the root's.
+    self::assertSame('http://localhost/?page=1', $canonical('/news?page=1'));
+    // No pager, or a listing without one: the page's own address.
+    self::assertSame('http://localhost/about', $canonical('/about?page=7'));
+    self::assertSame('http://localhost/latest', $canonical('/latest?page=1'));
+
+    // Cached per page, by every cache: the paged page varies by its page,
+    // and only it (the page cache below keys by the whole address anyway).
+    $contexts = function (Page $page): array {
+      $this->container->get('request_stack')->push(Request::create('/?page=2'));
+      try {
+        return $this->resolver()->resolve(Page::load($page->id()))['cacheability']->getCacheContexts();
+      }
+      finally {
+        $this->container->get('request_stack')->pop();
+      }
+    };
+    self::assertContains('url.query_args:page', $contexts($news));
+    self::assertNotContains('url.query_args:page', $contexts($about));
+    // Each second request is a hit with its own canonical.
+    foreach (['/?page=1' => 'http://localhost/?page=1', '/?page=2' => 'http://localhost/?page=2'] as $path => $expected) {
+      $this->get($path);
+      $response = $this->get($path);
+      self::assertSame('HIT', $response->headers->get('X-Drupal-Cache'), $path);
+      self::assertSame($expected, array_values(array_filter(self::readHead($response)['links'], static fn (array $link): bool => $link['rel'] === 'canonical'))[0]['href'], $path);
+      self::assertSame($expected, self::meta(self::readHead($response))['og:url'], $path);
+    }
+
+    // A node whose Full template holds the paged listing keeps its page too.
+    ContentTemplate::create([
+      'content_entity_type_id' => 'node',
+      'content_entity_type_bundle' => 'article',
+      'content_entity_type_view_mode' => 'full',
+      'component_tree' => [$block('block_1')],
+      'status' => TRUE,
+    ])->save();
+    $node = Node::create(['type' => 'article', 'title' => 'Archive', 'uid' => $this->author->id()]);
+    $node->save();
+    $head = self::readHead($this->get('/node/' . $node->id() . '?page=3'));
+    self::assertSame('http://localhost/node/' . $node->id() . '?page=3', array_values(array_filter($head['links'], static fn (array $link): bool => $link['rel'] === 'canonical'))[0]['href']);
+    self::assertSame('http://localhost/node/' . $node->id() . '?page=3', self::meta($head)['og:url']);
+    // An out-of-range number makes no address of its own.
+    self::assertSame('http://localhost/node/' . $node->id(), $canonical('/node/' . $node->id() . '?page=99999999999999999999999'));
+  }
+
+  /**
+   * Requests a path as an anonymous visitor, through index.php if it says so.
+   */
+  private function getThrough(string $path): Response {
+    $this->container->get('entity.memory_cache')->deleteAll();
+    $server = str_starts_with($path, '/index.php') ? [
+      'SCRIPT_NAME' => '/index.php',
+      'SCRIPT_FILENAME' => DRUPAL_ROOT . '/index.php',
+    ] : [];
+    $response = $this->request(Request::create($path, 'GET', [], [], [], $server));
+    self::assertSame(Response::HTTP_OK, $response->getStatusCode(), $path);
+    return $response;
   }
 
   /**

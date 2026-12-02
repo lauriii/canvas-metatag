@@ -878,6 +878,7 @@ final class ValuesTest extends UnitTestCase {
         'share_fallback' => 'card',
         'same_as' => ['https://social.example.com/ada', 'https://example.org/ada'],
         'verification' => [],
+        'alternate_names' => [],
       ],
       [],
     ], Values::cleanIdentity($identity));
@@ -911,6 +912,7 @@ final class ValuesTest extends UnitTestCase {
       'share_fallback' => 'card',
       'same_as' => ['https://example.org/a'],
       'verification' => [],
+      'alternate_names' => [],
     ], $clean);
 
     // Nothing given: the defaults, and nothing to report.
@@ -925,6 +927,7 @@ final class ValuesTest extends UnitTestCase {
         'share_fallback' => 'card',
         'same_as' => [],
         'verification' => [],
+        'alternate_names' => [],
       ],
       [],
     ], Values::cleanIdentity([]));
@@ -1095,6 +1098,47 @@ final class ValuesTest extends UnitTestCase {
   }
 
   /**
+   * Alternate names: ordered, plain, at most five, no repeat.
+   */
+  public function testAlternateNames(): void {
+    $clean = static fn (array $names, string $name = 'Example Studio'): array => Values::cleanIdentity([
+      'name' => $name,
+      'alternate_names' => $names,
+    ]);
+    [$identity, $errors] = $clean(['ES', '', '  ', 'Example']);
+    self::assertSame([['ES', 'Example'], []], [$identity['alternate_names'], $errors]);
+    // Older configuration has none, without an update.
+    self::assertSame([], Values::cleanIdentity([])[0]['alternate_names']);
+    // A repeat of the name, in any case, or of another.
+    self::assertSame(["This is already the site's name."], array_values($clean(['example'], 'Example')[1]));
+    self::assertSame(['identity.alternate_names.0'], array_keys($clean(['example'], 'Example')[1]));
+    // Several lines: the one at fault is named.
+    self::assertSame(['identity.alternate_names.1' => 'Line 2 repeats another name.'], $clean(['ES', 'es'])[1]);
+    self::assertSame(['identity.alternate_names.1' => "Line 2 is already the site's name."], $clean(['ES', 'example'], 'Example')[1]);
+    // A sixth.
+    [$five, $errors] = $clean(['A', 'B', 'C', 'D', 'E', 'F']);
+    self::assertSame(['A', 'B', 'C', 'D', 'E'], $five['alternate_names']);
+    self::assertSame(['identity.alternate_names.5' => 'Use at most 5 other names.'], $errors);
+    $long = $clean(['ES', str_repeat('a', 256)])[1];
+    self::assertSame(['identity.alternate_names.1' => 'Line 2: use at most 255 characters.'], $long);
+    self::assertSame('This value is not valid.', $clean(['a' => 'B'])[1]['identity.alternate_names'] ?? NULL);
+  }
+
+  /**
+   * A vague name, in its own language only.
+   */
+  public function testVague(): void {
+    self::assertTrue(Values::vague('Home', 'en', ['Example']));
+    self::assertTrue(Values::vague(' HOME! ', 'en-gb', []));
+    self::assertTrue(Values::vague('Etusivu', 'fi', []));
+    self::assertFalse(Values::vague('Etusivu', 'en', []));
+    self::assertFalse(Values::vague('Start Up Labs', 'de', []));
+    self::assertTrue(Values::vague('example', 'de', ['Example']));
+    self::assertTrue(Values::vague('', 'xx', []));
+    self::assertFalse(Values::vague('Industrial pumps for breweries', 'en', ['Example']));
+  }
+
+  /**
    * Output text is normalized and cut in code points.
    */
   public function testPlain(): void {
@@ -1111,7 +1155,7 @@ final class ValuesTest extends UnitTestCase {
    * The shared fixture: the same cases run against model.ts.
    */
   #[DataProvider('providerTextCases')]
-  public function testTexts(array $target, array $site, array $facts, array $links, string $separator, array $expect): void {
+  public function testTexts(array $target, array $site, array $facts, array $links, string $separator, array $expect, ?array $home): void {
     $read = static fn (array $value): string => match (array_key_first($value)) {
       'text' => $value['text'],
       'fact' => $facts[$value['fact']] ?? '',
@@ -1119,7 +1163,7 @@ final class ValuesTest extends UnitTestCase {
       default => '',
     };
     $text = static fn (array $value, string $form): string|array => isset($value['parts']) ? Values::compose($value['parts'], $read) : $read($value);
-    $texts = Values::texts(Values::cascade($target, $site), $text, $separator, $site['title_end'] ?? NULL);
+    $texts = Values::texts(Values::cascade($target, $site), $text, $separator, $site['title_end'] ?? NULL, $home);
     foreach ($expect as $key => $expected) {
       self::assertSame($expected, $texts[$key], $key);
     }
@@ -1138,6 +1182,7 @@ final class ValuesTest extends UnitTestCase {
         $case['links'] ?? [],
         $case['separator'] ?? $file['separator'],
         $case['expect'],
+        $case['home'] ?? NULL,
       ];
     }
   }

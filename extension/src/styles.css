@@ -668,6 +668,24 @@ h2.seo-scope {
   gap: 8px;
   margin-top: 8px;
 }
+/* Site › Home page: the page's name, then what is read from it, as one
+   explanation; the actions follow closely. */
+.seo-home-text > p {
+  margin: var(--seo-2) 0 0;
+  color: var(--seo-ink-2);
+  font-size: 13px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.seo-home-text > .seo-home-name {
+  margin: 0;
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+.seo-home-actions {
+  margin-top: var(--seo-3);
+}
 
 /* ── Stage (the only tinted surface) ── */
 .seo-stage {
@@ -2279,6 +2297,17 @@ textarea.seo-textarea:not([data-multiline]) {
 /* Nothing to preview: the ending at rest, not a control. */
 .seo-ending-btn[data-static] {
   cursor: default;
+}
+/* Set by the site, not here: text beside the main part, not a control. It
+   shares the row and is cut short; the preview shows it whole. */
+.seo-ending:has(> [data-locked]) {
+  flex: 0 1 45%;
+}
+.seo-ending-btn[data-locked] {
+  padding: 0 2px;
+  background: none;
+  box-shadow: none;
+  color: var(--seo-ink-2);
 }
 .seo-ending-btn > span:not(.seo-ending-sep) {
   overflow: hidden;
@@ -5442,4 +5471,15 @@ button.seo-tag-text:focus-visible {
   .seo-codes {
     border: 1px solid CanvasText;
   }
+}
+
+/* Labels that take turns in one control, which keeps the widest one's width. */
+.seo-swap {
+  display: inline-grid;
+}
+.seo-swap > span {
+  grid-area: 1 / 1;
+}
+.seo-swap > span:not([data-on]) {
+  visibility: hidden;
 }

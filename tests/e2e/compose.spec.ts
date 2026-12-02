@@ -114,6 +114,15 @@ async function settled(frame: FrameLocator) {
     .toBe(true);
 }
 
+/**
+ * Until the frame's fades have ended. Colours are read after: mid-fade, a
+ * line's ink is lighter than it ever rests.
+ */
+const faded = (frame: FrameLocator) =>
+  frame.locator('body').evaluate((body) =>
+    Promise.all(body.ownerDocument.getAnimations().filter((one) => one.effect?.getComputedTiming().endTime !== Infinity).map((one) => one.finished.catch(() => undefined))),
+  );
+
 /** Nothing sideways in the dialog, and no chip of a composer split over two lines. */
 async function whole(frame: FrameLocator, field: Locator) {
   expect(await frame.locator('.seo-body').first().evaluate((body) => body.scrollWidth - body.clientWidth)).toBeLessThanOrEqual(1);
@@ -402,11 +411,7 @@ test('paste, input methods, assistive technology and small frames', async ({ dru
 
   // No serious or critical violation, at rest and with the menu open.
   const scan = async () => {
-    // Colours are read once a line has faded in: mid-fade, its ink is
-    // lighter than it ever rests.
-    await frame.locator('body').evaluate((body) =>
-      Promise.all(body.ownerDocument.getAnimations().filter((one) => one.effect?.getComputedTiming().endTime !== Infinity).map((one) => one.finished.catch(() => undefined))),
-    );
+    await faded(frame);
     if (browserName === 'firefox') {
       await hideAriaElementReflection(page);
     }
@@ -446,8 +451,17 @@ test('paste, input methods, assistive technology and small frames', async ({ dru
   const eventName = composer(frame, 'Event name');
   await expect(chips(eventName)).toHaveText(['Title', 'Venue › City']);
   expect(await scan()).toEqual([]);
-  // Its Reset goes back to the default it follows, said so.
-  await frame.getByRole('button', { name: 'Reset Event name', exact: true }).focus();
+  // Its Reset goes back to the default it follows, said so. Focused in view:
+  // a focus that scrolls its button closes the tip as it opens.
+  const resetName = frame.getByRole('button', { name: 'Reset Event name', exact: true });
+  await resetName.evaluate(async (button) => {
+    button.scrollIntoView({ block: 'center' });
+    // Until its scroll has been dispatched.
+    for (let i = 0; i < 2; i++) {
+      await new Promise(requestAnimationFrame);
+    }
+  });
+  await resetName.focus();
   await expect(frame.getByRole('tooltip')).toHaveText("Back to each event's title");
   await frame.getByRole('tab', { name: 'Search', exact: true }).click();
 
@@ -1116,6 +1130,8 @@ test('a worked-out value in a composer: started from, added, replaced, and where
   if (browserName === 'firefox') {
     await hideAriaElementReflection(page);
   }
+  // The field's aside ("Reset Description") fades as the menu takes focus.
+  await faded(frame);
   const scan = await new AxeBuilder({ page }).include({ fromFrames: [SEO_IFRAME, 'body'] }).analyze();
   expect(scan.violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target.join(' ')).join(', ')}`)).toEqual([]);
   await offered.click();

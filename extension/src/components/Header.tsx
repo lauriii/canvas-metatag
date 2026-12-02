@@ -18,7 +18,7 @@ import {
 } from 'react';
 
 import { useApp } from '../App';
-import { type Footer, inSentence } from '../model';
+import { type Footer, scopeNote } from '../model';
 import type { Scope } from '../types';
 import { summary } from './ChecksSheet';
 import { IconBtn } from './ui';
@@ -50,7 +50,7 @@ const TONES: Record<Footer['dot'], string> = {
 
 /** The scope is the view's title; its menu says what each scope means. */
 function ScopeMenu(props: { status: Footer | null }) {
-  const { state, dispatch, closeSheet } = useApp();
+  const { state, dispatch, closeSheet, view } = useApp();
   const server = state.server!;
   const target = server.target;
   const trigger = useRef<HTMLElement>(null);
@@ -168,13 +168,7 @@ function ScopeMenu(props: { status: Footer | null }) {
           >
             <span className="seo-mi">
               <b>{own}</b>
-              <small id={`${id}-target`}>
-                {page
-                  ? target.label
-                  : server.preview
-                    ? `Previewing ${server.preview.label}`
-                    : `No ${inSentence(target.label)} yet`}
-              </small>
+              <small id={`${id}-target`}>{scopeNote(target, server.preview, !!view?.texts.home)}</small>
             </span>
           </DropdownMenu.RadioItem>
           <DropdownMenu.RadioItem
@@ -530,10 +524,10 @@ export function Sheet(props: {
           }
         } else if (event.key === 'Tab' && !event.defaultPrevented && leavesFrame(event.target, event.shiftKey)) {
           // Past the last stop, focus would leave the dialog's frame and the
-          // next Escape would reach the editor: the title takes it, as it
-          // does for a control that went.
+          // next Escape would reach the editor: it goes round to Back, the
+          // sheet's first control; before the first, to the title.
           event.preventDefault();
-          title.current?.focus();
+          (event.shiftKey ? title : back).current?.focus();
         }
       }}
       onBlur={(event) => {

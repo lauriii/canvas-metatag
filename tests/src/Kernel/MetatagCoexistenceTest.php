@@ -299,6 +299,14 @@ final class MetatagCoexistenceTest extends CanvasKernelTestBase {
     // An address that is no file of a media item.
     $this->setGlobalDefaults(['og_image' => 'https://cdn.example.com/og.png']);
     self::assertSame(['url' => 'https://cdn.example.com/og.png', 'media' => NULL], $state());
+    // The same path on another host is not this site's file.
+    $elsewhere = preg_replace('#^(https?://)[^/]+#', '$1other.example.com', $url);
+    $this->setGlobalDefaults(['og_image' => $elsewhere]);
+    self::assertSame(['url' => $elsewhere, 'media' => NULL], $state());
+    // The path alone is this site's file.
+    $path = (string) parse_url($url, PHP_URL_PATH);
+    $this->setGlobalDefaults(['og_image' => $path]);
+    self::assertSame(['url' => $path, 'media' => $media->uuid()], $state());
     // An unpublished media item is not offered.
     $media->setUnpublished()->save();
     $this->forgetAccess();
@@ -370,6 +378,43 @@ final class MetatagCoexistenceTest extends CanvasKernelTestBase {
     self::assertStringContainsString('name="robots"', $html);
     self::assertCount(1, $this->log->records);
     self::assertStringContainsString('The tags of the Metatag module were left out', $this->log->records[0]);
+  }
+
+  /**
+   * Metatag's front page defaults count on the owned front page only.
+   *
+   * Head-output "Metatag's front page defaults count on the front page".
+   */
+  public function testFrontDefaults(): void {
+    $code = self::verificationName();
+    $this->setGlobalDefaults([]);
+    $front = MetatagDefaults::load('front');
+    self::assertInstanceOf(MetatagDefaults::class, $front);
+    $front->set('tags', [self::metatagPlugin($code) => 'front-code'])->save();
+    // As the module merges them on its front page, the type's defaults are
+    // not used there; every other page of the type gets them.
+    $type = MetatagDefaults::load('canvas_page') ?? MetatagDefaults::create(['id' => 'canvas_page', 'label' => 'Page']);
+    $type->set('tags', [self::metatagPlugin($code) => 'type-code'])->set('status', TRUE)->save();
+    $home = $this->createPage(['title' => 'Home', 'path' => ['alias' => '/home']]);
+    $about = $this->createPage(['title' => 'About', 'path' => ['alias' => '/about']]);
+    $this->config('system.site')->set('page.front', '/page/' . $home->id())->save();
+    $codes = fn (Page $page): array => array_column(array_filter($this->resolver()->resolve($page)['head']['meta'], static fn (array $row): bool => ($row['name'] ?? '') === $code), 'content');
+
+    // Coupled, and in the head the content API sends.
+    self::assertStringContainsString('<meta name="' . $code . '" content="front-code" />', $this->html('/'));
+    self::assertSame(['front-code'], $codes(Page::load($home->id())));
+    self::assertStringNotContainsString('front-code', $this->html('/about'));
+    self::assertSame(['type-code'], $codes(Page::load($about->id())));
+
+    // Editing the front page defaults makes the cached front page stale.
+    $cid = 'http://localhost/:';
+    self::assertNotFalse(\Drupal::cache('page')->get($cid));
+    $front->set('tags', [self::metatagPlugin($code) => 'new-code'])->save();
+    self::assertFalse(\Drupal::cache('page')->get($cid));
+    drupal_static_reset();
+    $this->container->get('request_stack')->push(Request::create('/'));
+    self::assertSame(['new-code'], $codes(Page::load($home->id())));
+    $this->container->get('request_stack')->pop();
   }
 
   /**

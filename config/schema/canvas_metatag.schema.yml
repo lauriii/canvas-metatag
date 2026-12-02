@@ -316,6 +316,14 @@ canvas_metatag.site:
           sequence:
             type: canvas_metatag.verification
             label: 'Code'
+        alternate_names:
+          type: sequence
+          label: 'Other names of the site, in order of preference'
+          # Absent on a site from before them.
+          requiredKey: false
+          sequence:
+            type: string
+            label: 'Name'
     values:
       type: canvas_metatag.values
       label: 'Site defaults'

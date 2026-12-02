@@ -7,6 +7,7 @@ services:
       # The Metatag module's tags pass through as other tags, when it is
       # installed (Resolver::metatagTags()).
       $metatag: '@?metatag.manager'
+  Drupal\canvas_metatag\FrontPage: {}
   Drupal\canvas_metatag\Sources: {}
   Drupal\canvas_metatag\Words: {}
   Drupal\canvas_metatag\Vocabulary: {}

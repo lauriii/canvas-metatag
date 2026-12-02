@@ -594,9 +594,11 @@ test('on a long event the link menu works by keyboard in a short window, long va
   await expect.poll(active).toBe('Description');
   const reads = menu.getByRole('option', { name: /^Description, Default, / });
   await expect(reads).toHaveAttribute('aria-selected', 'true');
-  const check = (await reads.locator('svg[data-check]').boundingBox())!;
-  const row = (await reads.boundingBox())!;
-  expect(row.x + row.width - (check.x + check.width)).toBeLessThanOrEqual(12);
+  // Measured once it has grown in: its entrance scales it, and the row and
+  // its check are read in the same frame.
+  await frame.locator('.seo-menu').evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).map((one) => one.finished)));
+  const gap = await reads.evaluate((row) => row.getBoundingClientRect().right - row.querySelector('svg[data-check]')!.getBoundingClientRect().right);
+  expect(gap).toBeLessThanOrEqual(12);
   await page.keyboard.press('ArrowDown');
   await expect.poll(active).toBe('Description › Summary');
   await expect(menu.getByRole('option', { name: /^Description › Summary/ })).toBeInViewport();

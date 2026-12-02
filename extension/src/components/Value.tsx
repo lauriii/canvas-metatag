@@ -1475,6 +1475,22 @@ function Ending(props: { scope: Scope; disabled: boolean; wide?: boolean }) {
       <span dir="auto">{none ? 'No ending' : shownEnd || 'Site name'}</span>
     </>
   );
+  // A home page titled by the site (design D10): its ending is Drupal's
+  // slogan or none, whatever is chosen here, until it has a title of its own.
+  if (props.scope === 'target' && view!.texts.home) {
+    const slogan = view!.texts.title_end;
+    // Text, not a control: the Title field's source says it is the site's
+    // slogan; without one there is no ending to show.
+    return slogan ? (
+      <span className="seo-ending" data-wide={props.wide || undefined}>
+        <span className="seo-ending-btn" data-static="" data-locked="">
+          <span className="seo-visually-hidden">Title ending, the site's slogan: </span>
+          <span className="seo-ending-sep" aria-hidden>{separator}</span>
+          <span dir="auto">{slogan}</span>
+        </span>
+      </span>
+    ) : null;
+  }
   if (state.readonly === 'empty') {
     // Nothing to preview: the ending is said at rest, as text.
     return (
@@ -1623,7 +1639,12 @@ export function TitleField(
       also={['title_end']}
       label="Title"
       source={
-        endingOnly
+        // A home page titled by the site (design D10): what titles it.
+        view?.texts.home
+          ? view.texts.title_end
+            ? "From your site's name and slogan"
+            : "From your site's name"
+          : endingOnly
           ? server.target?.scope === 'page'
             ? 'Ending set on this page'
             : `Ending set for every ${server.target?.label}`
