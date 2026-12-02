@@ -153,8 +153,8 @@ final class SharePreviewTest extends CanvasKernelTestBase {
     // Cards are still described, for the Colour row.
     self::assertGreaterThanOrEqual(5.5, $chosen['contrast']);
 
-    // The home page shares what the front page shares: never the site card
-    // here. Without its own image, the card of its title.
+    // The home page shares what the front page shares: named for what it
+    // is, without its own image, the card of its title.
     $home = $this->createPage(['title' => 'Welcome home', 'path' => ['alias' => '/home']]);
     $this->config('system.site')->set('page.front', '/home')->save();
     $card = $json(['sample' => 'home']);
@@ -174,6 +174,15 @@ final class SharePreviewTest extends CanvasKernelTestBase {
     self::assertSame('card', $json(['sample' => 'home'])['shows']);
     $drawn = end(ShareRendererSpy::$drawn)[1];
     self::assertSame(['Welcome home', 'Recipe'], [$drawn['title'], $drawn['label']]);
+    // A home page the site titles: the site card its head would share, while
+    // the site stores another choice (design D10).
+    $this->config('canvas_metatag.site')->set('identity.share_fallback', 'image')->save();
+    $home = Page::load($home->id());
+    $home->set('title', 'Home')->set('canvas_metatag', Values::encode([]))->save();
+    self::assertSame('card', $json(['sample' => 'home'])['shows']);
+    $drawn = end(ShareRendererSpy::$drawn)[1];
+    self::assertSame(['site', 'Example'], [$drawn['layout'], $drawn['site_name']]);
+    $home->set('title', 'Welcome home')->save();
     $this->config('canvas_metatag.site')->set('identity.share_fallback', 'card')->save();
     // With its own image: the address its head sends.
     $home = Page::load($home->id());

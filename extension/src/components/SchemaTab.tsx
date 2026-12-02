@@ -1065,12 +1065,13 @@ export function HoursSheet(props: { path: string; label: string; onClose(): void
  * Site", "from the Price field". `linked` names the field a stored value is
  * linked to.
  */
-function sourceWords(fact: ReadFact, sources: Record<string, string>, type: Registry[string], here: string, linked: (key: string) => string | null): string {
+function sourceWords(fact: ReadFact, sources: Record<string, string>, type: Registry[string], here: string, linked: (key: string) => string | null, named = ''): string {
   if (fact.site) {
     return 'from Site';
   }
   if (fact.fact === 'title') {
-    return 'from Search';
+    // A home page the site's name titles keeps its own name here.
+    return named || 'from Search';
   }
   const source = fact.prop ? sources[fact.prop] : undefined;
   if (source === 'site') {
@@ -1199,7 +1200,7 @@ function Stage(props: { onReveal(key: string): void }) {
       className="seo-fact"
       data-fact=""
       tabIndex={at === active ? 0 : -1}
-      aria-label={`${fact.label}, ${fact.full}, ${sourceWords(fact, sources, type, here, linked)}`}
+      aria-label={`${fact.label}, ${fact.full}, ${sourceWords(fact, sources, type, here, linked, app.view?.texts.home ? (server.target?.scope === 'template' ? `from ${page}'s title` : "from the page's name") : '')}`}
       onFocus={() => setActive(at)}
       onKeyDown={(event) => keys(event, at)}
       onClick={() => press(fact)}

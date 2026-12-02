@@ -36,6 +36,7 @@ import { ColourSheet } from './components/Sharing';
 import { SocialTab } from './components/SocialTab';
 import { Btn, InfoTip, Notice, reveal } from './components/ui';
 import { OtherTagsSheet } from './components/OtherTags';
+import { HomePageSheet } from './components/HomePage';
 import { type Host, type HostContext, createHost } from './host';
 import { setDateLocale } from './readback';
 import { refusedRows } from './tags';
@@ -51,6 +52,7 @@ import {
   catchingUp,
   draftPayload,
   footer,
+  foreignForm,
   freshStore,
   holdsStore,
   inSentence,
@@ -104,7 +106,9 @@ export type SheetState =
   | { kind: 'hours'; path: string; label: string }
   | { kind: 'colour' }
   /** Other tags of a scope: the page's or type's, or the site's. */
-  | { kind: 'tags'; scope: Scope };
+  | { kind: 'tags'; scope: Scope }
+  /** What the site's home page is (Site). */
+  | { kind: 'home' };
 
 // What components get. One context, read with useApp().
 
@@ -713,7 +717,8 @@ export default function App() {
           },
         });
       }
-      if (change.roundTrip) {
+      // Which page is the home page shows in the state (front-page).
+      if (change.roundTrip || change.homepage) {
         refetch();
       }
       if (change.conflict && host.conflict()) {
@@ -927,9 +932,15 @@ export default function App() {
       refused: server.target.refused?.message ?? null,
       // Read again when a sheet closes: it may have left a draft.
       unsaved: readDraft(draftKey(server.target.auto_save_key, server.langcode, 'schema.custom')) !== null,
+      front: server.target.front ?? null,
+      governsFront: server.target.governs_front ?? null,
+      homeInfo: server.home,
+      origin: server.origin,
+      alias: state.ctx.kind === 'page' ? state.live.alias : undefined,
+      languageNames: server.languages,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [measurer, robotsSettled, shownView, state.facts, state.server, sheet]);
+  }, [measurer, robotsSettled, shownView, state.facts, state.server, state.live.alias, sheet]);
 
   const app = useMemo<AppContext>(
     () => ({
@@ -994,9 +1005,11 @@ export default function App() {
         held.current = null;
         const { ctx, readonly } = now.current;
         // Canvas's own field takes it while a new page's draft is on its way.
+        // Never into another translation's Page data.
         const taken =
           ctx.kind === 'page' &&
           (readonly === 'no' || (readonly === 'store' && holding.current)) &&
+          !foreignForm(host.inputs()?.langcode, now.current.server) &&
           (text === (host.inputs()?.description ?? '') ||
             host.setDescription(ctx.id, text));
         dispatch({
@@ -1620,6 +1633,9 @@ function SheetHost(props: { sheet: SheetState; onClose(): void }) {
   }
   if (sheet.kind === 'tags') {
     return <OtherTagsSheet scope={sheet.scope} onClose={onClose} />;
+  }
+  if (sheet.kind === 'home') {
+    return <HomePageSheet onClose={onClose} />;
   }
   if (sheet.kind === 'custom') {
     // One sheet per text: another node is a new sheet, never this one with old state.

@@ -131,6 +131,7 @@ final class InstallTest extends CanvasKernelTestBase {
         'share_fallback' => 'card',
         'same_as' => [],
         'verification' => [],
+        'alternate_names' => [],
       ],
       // No ending: every title ends with the site name.
       'values' => ['robots' => ['max_image_preview' => 'large']],

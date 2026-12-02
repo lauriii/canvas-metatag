@@ -128,6 +128,11 @@ final class Values {
   private const MAX_CODES = 10;
 
   /**
+   * At most this many other names of the site.
+   */
+  private const MAX_ALTERNATE_NAMES = 5;
+
+  /**
    * A row's key: a short name of plain characters.
    */
   private const TAG_KEY = '/^[A-Za-z][A-Za-z0-9:._-]{0,63}$/D';
@@ -279,6 +284,7 @@ final class Values {
       'share_fallback' => 'card',
       'same_as' => [],
       'verification' => [],
+      'alternate_names' => [],
     ];
 
     $kind = $input['kind'] ?? $clean['kind'];
@@ -390,7 +396,79 @@ final class Values {
         $clean['verification'][] = ['name' => $name, 'code' => $code];
       }
     }
+
+    // Other names of the site, in order of preference: none repeats the
+    // name or another. Blank lines are skipped.
+    $names = $input['alternate_names'] ?? [];
+    if (!is_array($names) || !array_is_list($names)) {
+      $errors['identity.alternate_names'] = self::INVALID;
+      $names = [];
+    }
+    $seen = $clean['name'] === '' ? [] : [mb_strtolower($clean['name'])];
+    foreach ($names as $index => $one) {
+      $path = "identity.alternate_names.$index";
+      if (is_string($one) && self::blank($one)) {
+        continue;
+      }
+      if (count($clean['alternate_names']) === self::MAX_ALTERNATE_NAMES) {
+        $errors[$path] = sprintf('Use at most %d other names.', self::MAX_ALTERNATE_NAMES);
+        break;
+      }
+      $one = is_string($one) ? self::strip($one) : NULL;
+      if ($one === NULL) {
+        $errors[$path] = self::INVALID;
+      }
+      elseif (mb_strlen($one) > 255) {
+        // Several lines share one field: say which. The field sends its
+        // lines without blank ones, as it shows them once left.
+        $errors[$path] = sprintf('Line %d: use at most 255 characters.', $index + 1);
+      }
+      elseif (in_array(mb_strtolower($one), $seen, TRUE)) {
+        $line = sprintf('Line %d', $index + 1);
+        $errors[$path] = $seen[0] === mb_strtolower($one) && $clean['name'] !== ''
+          ? (count($names) > 1 ? $line : 'This') . " is already the site's name."
+          : "$line repeats another name.";
+      }
+      else {
+        $clean['alternate_names'][] = $one;
+        $seen[] = mb_strtolower($one);
+      }
+    }
     return [$clean, $errors];
+  }
+
+  /**
+   * Whether a front page's name says nothing about the site.
+   *
+   * Empty, the site's name, one of its other names, or a word of the
+   * language's list (data/vague-words.json), compared lower case with
+   * punctuation as spaces, in the name's own language only.
+   *
+   * @param string $name
+   *   The page's name.
+   * @param string $langcode
+   *   Its language.
+   * @param list<string> $names
+   *   The site's name and its other names.
+   */
+  public static function vague(string $name, string $langcode, array $names): bool {
+    $normal = static fn (string $text): string => trim((string) preg_replace('/[^\p{L}\p{N}]+/u', ' ', mb_strtolower($text)));
+    $name = $normal($name);
+    return $name === '' || in_array($name, array_map($normal, [...$names, ...self::vagueWords($langcode)]), TRUE);
+  }
+
+  /**
+   * The vague words of a language (data/vague-words.json), or none.
+   *
+   * By the langcode, else its primary subtag ("pt-br" reads "pt").
+   *
+   * @return list<string>
+   *   The words, as listed.
+   */
+  public static function vagueWords(string $langcode): array {
+    static $words = NULL;
+    $words ??= json_decode((string) file_get_contents(dirname(__DIR__) . '/data/vague-words.json'), TRUE, 4, JSON_THROW_ON_ERROR);
+    return $words[$langcode] ?? $words[explode('-', $langcode)[0]] ?? [];
   }
 
   /**
@@ -699,12 +777,23 @@ final class Values {
    * @param array|null $siteEnd
    *   The site layer's ending: what an ending that gives nothing for the item
    *   falls back to. Not set means the site name.
+   * @param array{site: string, site_name?: string, slogan: string, names: list<string>, langcode: string}|null $home
+   *   The owned front page in its language: the Site name, Drupal's own site
+   *   name (default language, no overrides), Drupal's slogan, the site's
+   *   other names. When its main part is its name (the Title
+   *   fact, by default or linked) and that name is vague (vague()), the
+   *   title is the Site name and the slogan, and so is the social title
+   *   that falls back to the name (design D10). With a vague name and a
+   *   title of its own, the social title that falls back to the name is
+   *   that title's main part, or the site's title when that is vague too:
+   *   links never show the vague name.
    *
-   * @return array{title: string, description: string, social_title: string, social_description: string, title_main: string, title_end: string}
+   * @return array{title: string, description: string, social_title: string, social_description: string, title_main: string, title_end: string, home?: true}
    *   Plain text; the consumer escapes it. `title_main` and `title_end` are
-   *   the parts the title is made of, as they were cut.
+   *   the parts the title is made of, as they were cut. `home`: titled by
+   *   the site.
    */
-  public static function texts(array $effective, callable $text, string $separator, ?array $siteEnd = NULL): array {
+  public static function texts(array $effective, callable $text, string $separator, ?array $siteEnd = NULL, ?array $home = NULL): array {
     $segments = static function (?array $value, ?array $default, string $form) use ($text): array {
       $out = $value === NULL ? [] : (array) $text($value, $form);
       return self::plain(implode('', $out), PHP_INT_MAX) !== '' || $default === NULL ? $out : (array) $text($default, $form);
@@ -720,18 +809,27 @@ final class Values {
     $site_end = $siteEnd ?? ['fact' => 'site'];
     $ending = $effective['title_end'] ?? $site_end;
     $end = $ending === ['text' => ''] ? '' : $value($ending, $site_end, 255, 'text');
-    [$title, $main, $end] = self::title($main, $end, $separator);
+    $known = $home === NULL ? [] : [$home['site'], $home['site_name'] ?? '', ...$home['names']];
+    $vague_name = $home !== NULL && self::vague(implode('', (array) $text(['fact' => 'title'], 'line')), $home['langcode'], $known);
+    $named = $vague_name && in_array($effective['title'] ?? NULL, [NULL, ['fact' => 'title']], TRUE);
+    $by_site = $home === NULL ? NULL : self::title([$home['site']], self::plain($home['slogan'], 255), $separator);
+    [$title, $main, $end] = $named ? $by_site : self::title($main, $end, $separator);
+    $shared = match (TRUE) {
+      $named => ['text' => $title],
+      $vague_name => ['text' => self::vague($main, $home['langcode'], $known) ? $by_site[0] : $main],
+      default => ['fact' => 'title'],
+    };
     $description = $value($effective['description'] ?? NULL, ['fact' => 'description'], 1000, 'words');
     $social = $effective['social'] ?? [];
     $social_description = $value($social['description'] ?? NULL, NULL, 1000, 'words');
     return [
       'title' => $title !== '' ? $title : $value(['fact' => 'site'], NULL, 255, 'text'),
       'description' => $description,
-      'social_title' => $value($social['title'] ?? NULL, ['fact' => 'title'], 255, 'line'),
+      'social_title' => $value($social['title'] ?? NULL, $shared, 255, 'line'),
       'social_description' => $social_description !== '' ? $social_description : $description,
       'title_main' => $main,
       'title_end' => $end,
-    ];
+    ] + ($named ? ['home' => TRUE] : []);
   }
 
   /**
@@ -1626,8 +1724,16 @@ final class Values {
 
   /**
    * Other tags cleaned in read mode, for a scope or for 'metatag'.
+   *
+   * @param array $rows
+   *   The rows.
+   * @param string $scope
+   *   One of 'page', 'template', 'site', 'metatag'.
+   * @param array|null $errors
+   *   Set to what cleaning refused or changed (a value cut back to its
+   *   longest), by dotted path.
    */
-  public static function readTags(array $rows, string $scope): array {
+  public static function readTags(array $rows, string $scope, ?array &$errors = NULL): array {
     $errors = [];
     return self::tags(array_values($rows), $scope, NULL, $errors);
   }

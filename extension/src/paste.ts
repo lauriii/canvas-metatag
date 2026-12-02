@@ -79,7 +79,8 @@ export function reviewElements(found: PastedElement[], scope: 'page' | 'template
   if (!found.some((one) => one.tag === 'meta' || one.tag === 'link')) return { error: messages.nothing };
   const have = new Set(existing.filter((row) => !row.off).map((row) => `${tagIdentity(row)}\n${row.value && 'text' in row.value ? row.value.text : ''}`));
   const counted = new Map<string, number>();
-  for (const row of existing) counted.set(tagIdentity(row), (counted.get(tagIdentity(row)) ?? 0) + 1);
+  // A key turned off goes once a row of that key is added (withoutShadowedOff()).
+  for (const row of existing.filter((one) => !one.off)) counted.set(tagIdentity(row), (counted.get(tagIdentity(row)) ?? 0) + 1);
   // A key turned off is not one of the rows (Values::tags()).
   let room = MAX_TAGS - existing.filter((row) => !row.off).length;
   return {

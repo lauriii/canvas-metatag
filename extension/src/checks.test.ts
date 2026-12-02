@@ -4,11 +4,13 @@ import { describe, expect, it } from 'vitest';
 
 import { type ChecksInput, QUIET, checks, countIssues, identityGaps, isOwnNode, notYetText, rankImages, verdictText } from './checks';
 import policyFile from '../../data/head-tag-policy.json';
+import vagueFile from '../../data/vague-words.json';
 import { EMPTY_SCHEMA, REGISTRY, RULES } from './data.test-helper';
 import { cascade, imageSize, merge, source, texts as textsOf } from './model';
 import type {
   BrokenLink,
   Fact,
+  HomeInfo,
   Identity,
   ImageInfo,
   Issue,
@@ -101,7 +103,25 @@ interface Setup {
   robotsMeta?: string;
   canonical?: string;
   input?: Partial<ChecksInput>;
+  /** The target is the home page: titled as the server titles it there. */
+  home?: { slogan?: string; info?: Partial<HomeInfo> };
 }
+
+const HOME_INFO: HomeInfo = {
+  pages: { en: { entity_type: 'canvas_page', id: '5', label: 'Home', owned: true, template: null, type: null } },
+  alias: null,
+  permanent: '/page/5',
+  at_root: true,
+  missing: [],
+  prefix: null,
+  site_name: 'Example Inc',
+  names_differ: false,
+  slogan: '',
+  words: [],
+};
+
+/** The vague words of a language, as the state serves them. */
+const vagueOf = (langcode: string): string[] => (vagueFile as unknown as Record<string, string[]>)[langcode.split('-')[0]] ?? [];
 
 function input(setup: Setup = {}): ChecksInput {
   const facts = { ...FACTS, ...setup.facts };
@@ -132,10 +152,11 @@ function input(setup: Setup = {}): ChecksInput {
     merge(layers.from_default, layers.target),
     layers.site,
   );
+  const langcode = setup.input?.langcode ?? 'en';
   return {
     effective,
     sources: (path) => source(path, layers),
-    texts: textsOf(effective, textOf(lookup), '|'),
+    texts: textsOf(effective, textOf(lookup), '|', undefined, setup.home ? { site: facts.site, site_name: setup.home.info?.site_name ?? HOME_INFO.site_name, slogan: setup.home.slogan ?? '', names: [], words: vagueOf(langcode) } : null),
     lookup,
     separator: '|',
     resolved:
@@ -180,6 +201,7 @@ function input(setup: Setup = {}): ChecksInput {
     robotsSettled: true,
     // Every character is 7 px wide.
     measurer: (value) => Array.from(value).length * 7,
+    ...(setup.home && { front: 'current' as const, homeInfo: { ...HOME_INFO, words: vagueOf(langcode), ...setup.home.info } }),
     ...setup.input,
   };
 }
@@ -2519,5 +2541,257 @@ describe('the head rows: stop date, AI use, the Metatag module, verification', (
     expect(one(at('2026-11-13', { input: { site: using, metatagImage: { url: 'https://cms.example.com/og.png', media: 'a1b2' } } }), 'metatag-image')).toBeUndefined();
     const other = { ...SITE, identity: { ...SITE.identity, share_fallback: 'image' as const, default_image: 'c3d4' } };
     expect(one(at('2026-11-13', { input: { site: other, metatagImage: { url: 'https://cms.example.com/og.png', media: 'a1b2' } } }), 'metatag-image')).toBeUndefined();
+  });
+});
+
+describe('the home page (front-page)', () => {
+  const HOME = 'https://www.example.com/';
+  const home = (setup: Setup = {}): Setup => ({
+    canonical: HOME,
+    ...setup,
+    facts: { url: HOME, title: 'Home', ...setup.facts },
+    home: setup.home ?? {},
+  });
+  const named = (setup: Setup) => find(home(setup), 'home-name');
+
+  it('a page named Home says what the site offers, not "Make the title specific"', () => {
+    const issue = named({});
+    expect(issue).toMatchObject({ severity: 'improve', message: 'Say what the site offers' });
+    // Titled and shared by the site: the name is the problem, renamed in
+    // Page data; a suggested search title would not fix it, and no field
+    // here renames the page, so there is none to show.
+    expect(issue?.detail).toBe('This page is called “Home”, so your site name titles it. Rename the page in Page data to say what the site offers.');
+    expect(issue?.jump).toBeUndefined();
+    // Set by its alias: the same sentence (the address row speaks once the alias moves).
+    expect(named({ home: { info: { alias: '/home', page_alias: '/home' } } })?.detail).toBe(issue?.detail);
+    // A real title typed: the name is still what to fix, in Page data.
+    expect(named({ target: { title: t('Accounting software') } })).toMatchObject({ detail: 'This page is called “Home”. Rename the page in Page data to say what the site offers.', jump: undefined });
+    // The site's name typed as the title too: renaming the page leaves it, so both are said, and Show leads to the title.
+    expect(named({ target: { title: t('Example') } })).toMatchObject({
+      detail: "This page is called “Home”, and the title set here is only your site's name. Rename the page in Page data, then rewrite or clear the title.",
+      jump: { tab: 'search', field: 'title' },
+    });
+    expect(named({ target: { title: t('Welcome') } })?.detail).toBe('This page is called “Home”, and the title set here, “Welcome”, says nothing either. Rename the page in Page data, then rewrite or clear the title.');
+    expect(find(home({ input: { ai: true } }), 'home-name')?.fix).toBeUndefined();
+    expect(ids(checks(input(home())))).not.toContain('title-generic');
+    // Elsewhere "Home" is only generic.
+    const elsewhere = ids(checks(input({ facts: { title: 'Home' } })));
+    expect(elsewhere).toContain('title-generic');
+    expect(elsewhere).not.toContain('home-name');
+    // The title the site's name makes can't match the main heading ("Pricing"):
+    // the name is what to fix, said once.
+    expect(ids(checks(input(home())))).not.toContain('title-heading');
+    expect(ids(checks(input(home({ target: { title: t('Accounting software') } }))))).toContain('title-heading');
+    // Nor a title typed as only the site's name: the same title, said once.
+    expect(ids(checks(input(home({ facts: { title: 'Studio' }, target: { title: t('Example') } }))))).not.toContain('title-heading');
+    // Drupal's own site name is the site's name too.
+    expect(named({ facts: { title: 'Example Inc' } })).toBeDefined();
+    expect(input(home({ facts: { title: 'Example Inc' } })).texts.title).toBe('Example');
+  });
+
+  it('a page staged to stop being the home page is not judged as one', () => {
+    const leaving = home({ target: { robots: { noindex: true } }, input: { front: 'leaving' } });
+    expect(ids(checks(input(leaving)))).not.toContain('home-name');
+    expect(ids(checks(input(leaving)))).not.toContain('home-noindex');
+    expect(ids(checks(input(leaving)))).toContain('noindex');
+    // Titled by the site until then: once published, its vague name titles it.
+    expect(find(leaving, 'leaving-name')).toMatchObject({
+      severity: 'improve',
+      message: 'Rename the page before you publish',
+      detail: 'This page stops being the home page when you publish, and its name, “Home”, then titles it. Rename the page in Page data to say what it is.',
+    });
+    expect(find(leaving, 'leaving-name')?.jump).toBeUndefined();
+    expect(find(home({ input: { front: 'leaving', scope: 'template', typeLabel: 'Event' } }), 'leaving-name')?.detail).toBe(
+      'This event stops being the home page when you publish, and its title, “Home”, then titles it. Rename the event to say what it is.',
+    );
+    // A real name: nothing to say.
+    expect(find(home({ facts: { title: 'Industrial pumps' }, input: { front: 'leaving' } }), 'leaving-name')).toBeUndefined();
+  });
+
+  it('a title that is only the brand, a vague word in its own language only, and a vague shared title', () => {
+    const brand: Setup = { facts: { title: 'Pricing for teams' }, target: { title: t('Example'), title_end: t('') }, input: { ai: true } };
+    expect(named(brand)?.detail).toBe("The title is only your site's name. Say in it what the site offers.");
+    // A vague word typed as the title, on a page with a real name: the word is named.
+    const welcome = named({ facts: { title: 'Pricing for teams' }, target: { title: t('Welcome') } });
+    expect(welcome?.detail).toBe('“Welcome” says nothing about the site. Say in the title what the site offers.');
+    // Its fix suggests a title; one that says what the site offers clears the row.
+    expect(named(brand)?.fix).toEqual({ label: 'Suggest', suggest: 'title' });
+    expect(named({ ...brand, target: { title: t('Pricing for small teams'), title_end: t('') } })).toBeUndefined();
+    expect(named({ facts: { title: 'Etusivu' }, input: { langcode: 'fi' } })).toBeDefined();
+    // "start" is vague in English only.
+    expect(named({ facts: { title: 'Start Up Labs' }, input: { langcode: 'de' } })).toBeUndefined();
+    expect(named({ facts: { title: 'Start' }, input: { langcode: 'de' } })).toBeUndefined();
+    expect(named({ facts: { title: 'Start' }, input: { langcode: 'en' } })).toBeDefined();
+    // The title says what the site offers, the page is still named "Home":
+    // the detail is about the name, never the good title links now show.
+    const titled = named({ target: { title: t('Accounting software for small firms') } });
+    expect(titled?.detail).toBe('This page is called “Home”. Rename the page in Page data to say what the site offers.');
+    expect(input(home({ target: { title: t('Accounting software for small firms') } })).texts.social_title).toBe('Accounting software for small firms');
+    expect(named({ facts: { title: 'Accounting software for small firms' } })).toBeUndefined();
+    // A vague social title of its own: said, and led to.
+    const shared = named({ facts: { title: 'Accounting software for small firms' }, target: { social: { title: t('Home') } } });
+    expect(shared).toMatchObject({ detail: 'Links to your home page show “Home”. Say in the social title what the site offers.', jump: { tab: 'social', field: 'social.title' } });
+    // A page staged to become the home page is judged as one.
+    expect(named({ input: { front: 'staged' } })).toBeDefined();
+  });
+
+  it('a node home page names its title and offers no title of its own', () => {
+    const issue = named({ input: { scope: 'template', typeLabel: 'Event' } });
+    expect(issue?.detail).toBe("This event's title is “Home”, so your site name titles it. Rename the event to say what the site offers.");
+    expect(issue?.fix).toBeUndefined();
+  });
+
+  it('a composed title keeps its words, and the name is still judged', () => {
+    // "Home in Helsinki": the main part is the builder's; the page is still named Home.
+    const setup = home({ input: { scope: 'template', typeLabel: 'Event' }, target: { title: { parts: [{ fact: 'title' }, t(' in Helsinki')] } } });
+    expect(input(setup).texts.title).toBe('Home in Helsinki | Example');
+    expect(ids(checks(input(setup)))).toContain('home-name');
+  });
+
+  it('hiding the home page is graded by where it is set', () => {
+    const own = find(home({ target: { robots: { noindex: true } } }), 'home-noindex');
+    expect(own).toMatchObject({ severity: 'fix', message: 'Show your home page in search' });
+    expect(own?.detail).toBe('Search engines read your site name and icon from your home page. Set on this page.');
+    // Verification codes are named only when some are set.
+    const codes = find(home({ target: { robots: { noindex: true } }, input: { site: { ...SITE, identity: { ...SITE.identity, verification: [{ name: 'example-site-verification', code: 'abc' }] } } } }), 'home-noindex');
+    expect(codes?.detail).toBe('Search engines read your site name from your home page, with its icon and verification codes. Set on this page.');
+    // True for the setup: a public base with a path, a headless frontend.
+    const sub = find(home({ target: { robots: { noindex: true } }, home: { info: { at_root: false } }, input: { origin: { url: 'https://www.example.com/shop', source: 'settings' } } }), 'home-noindex');
+    expect(sub?.detail).toMatch(/^Search engines read site names and icons from https:\/\/www\.example\.com\/, which this site does not control\. Set on this page\./);
+    expect(sub?.detail).not.toContain('your site name from');
+    const frontend = find(home({ target: { robots: { noindex: true } }, input: { headless: true, origin: { url: 'https://www.example.com', source: 'frontend' } } }), 'home-noindex');
+    expect(frontend?.detail).toMatch(/^If your frontend serves your home page at its home address, search engines read your site name/);
+    expect(own?.fix?.label).toBe('Show in search results');
+    expect(ids(checks(input(home({ target: { robots: { noindex: true } } }))))).not.toContain('noindex');
+    const site = find(home({ site: { robots: { noindex: true, max_image_preview: 'large' } } }), 'home-noindex');
+    expect(site).toMatchObject({ severity: 'fix', jump: { scope: 'site', field: 'values.robots.noindex' } });
+    expect(site?.detail).toContain('Set for the whole site.');
+    // Only a settings file: per environment.
+    const config = find(home({ robotsMeta: 'noindex' }), 'home-noindex');
+    expect(config?.severity).toBe('improve');
+    expect(config?.detail).toContain('it applies to this environment only and does not travel with configuration');
+    // About to become the home page, never published.
+    const staged = find(home({ target: { robots: { noindex: true } }, input: { front: 'staged', published: false } }), 'home-noindex');
+    expect(staged?.severity).toBe('fix');
+    expect(staged?.detail).toMatch(/^This page becomes your home page when you publish\./);
+    // A home page never published is not reported.
+    expect(find(home({ target: { robots: { noindex: true } }, input: { published: false } }), 'home-noindex')).toBeUndefined();
+  });
+
+  it('a template that renders the home page is judged for it', () => {
+    const setup: Setup = { target: { robots: { noindex: true } }, input: { scope: 'template', governsFront: { nid: '3', label: 'Welcome' } } };
+    const issues = checks(input(setup));
+    expect(issues.find((issue) => issue.id === 'home-noindex')).toMatchObject({ severity: 'fix', message: 'Show your home page in search' });
+    expect(issues.find((issue) => issue.id === 'home-noindex')?.detail).toMatch(/^This also applies to your home page Welcome\./);
+    expect(issues.find((issue) => issue.id === 'noindex')?.message).toBe('Show this article in search');
+    // Its shared settings are said, good to know.
+    expect(issues.find((issue) => issue.id === 'home-shared')).toMatchObject({
+      severity: 'info',
+      message: 'Your home page uses this template',
+      detail: '“Welcome” is your home page: its title and description follow every article. A Canvas page as the home page can have its own.',
+    });
+    // Previewing the home node itself: named once, above the rows.
+    const itself = find(home({ input: { scope: 'template', governsFront: { nid: '3', label: 'Welcome' } } }), 'home-shared');
+    expect(itself).toMatchObject({ message: 'This article is your home page', detail: 'Its title and description follow every article. A Canvas page as the home page can have its own.' });
+  });
+
+  it('sending search engines elsewhere from the home page is to fix, exactly', () => {
+    const away = home({ target: { canonical: '/welcome' }, canonical: 'https://www.example.com/welcome' });
+    expect(find(away, 'home-canonical')).toMatchObject({ severity: 'fix', message: 'Your home page sends search engines to another address' });
+    const remove = find(away, 'home-canonical')?.fix;
+    expect(remove && 'apply' in remove && remove.label === 'Remove' && remove.apply({ canonical: '/welcome', title: t('Welcome') })).toEqual({ title: t('Welcome') });
+    expect(ids(checks(input(away)))).not.toContain('canonical-elsewhere');
+    // An http address on an https base is another address; set for the site, nothing to remove here.
+    expect(find(home({ canonical: 'http://www.example.com/' }), 'home-canonical')?.severity).toBe('fix');
+    expect(find(home({ canonical: 'http://www.example.com/' }), 'home-canonical')?.fix).toBeUndefined();
+  });
+
+  it('text previews off and links not followed cost the home page', () => {
+    const off = home({ target: { robots: { nosnippet: true } } });
+    expect(find(off, 'home-snippet-off')).toMatchObject({ severity: 'improve', message: 'Text previews are off on your home page' });
+    expect(find(off, 'home-snippet-off')?.detail).toContain('AI answers in search cannot quote the page');
+    expect(ids(checks(input(off)))).not.toContain('snippet-off');
+    const nofollow = home({ target: { robots: { nofollow: true } } });
+    expect(find(nofollow, 'home-nofollow')).toMatchObject({ severity: 'improve', message: "Search engines won't follow links from your home page" });
+    expect(afterFix(nofollow, 'home-nofollow')).not.toContain('home-nofollow');
+  });
+
+  it('a home page address that will stop working is to fix, for who can fix it', () => {
+    const moved = (siteConfig: boolean) => home({ home: { info: { alias: '/home', page_alias: '/home' } }, input: { alias: '/start', can: { target: true, site: true, site_config: siteConfig } } });
+    const admin = find(moved(true), 'home-address');
+    expect(admin).toMatchObject({ severity: 'fix', message: 'Your home page will show “Page not found”', fix: { href: 'admin/config/system/site-information' } });
+    expect(admin?.detail).toBe('The home page is set by its address /home, and this page will be at /start once published. Set the home page to its permanent address /page/5 in Basic site settings.');
+    const editor = find(moved(false), 'home-address');
+    expect(editor?.detail).toContain('A site administrator can fix this by setting the home page to its permanent address /page/5.');
+    expect(editor?.fix).toBeUndefined();
+    // Unchanged, or set by the permanent address: nothing to say.
+    expect(find(home({ home: { info: { alias: '/home', page_alias: '/home' } }, input: { alias: '/home' } }), 'home-address')).toBeUndefined();
+    expect(find(home({ input: { alias: '/start' } }), 'home-address')).toBeUndefined();
+    // The setting names an older alias the page keeps beside its newest one,
+    // which Page data shows: / opens, and moving the newest leaves the old one.
+    expect(find(home({ home: { info: { alias: '/start', page_alias: '/home' } }, input: { alias: '/home' } }), 'home-address')).toBeUndefined();
+    expect(find(home({ home: { info: { alias: '/start', page_alias: '/home' } }, input: { alias: '/welcome' } }), 'home-address')).toBeUndefined();
+    // A cleared alias differs too: the alias the setting names goes with it.
+    const cleared = find(home({ home: { info: { alias: '/home', page_alias: '/home' } }, input: { alias: '' } }), 'home-address');
+    expect(cleared?.detail).toMatch(/^The home page is set by its address \/home, and this page may have no address of its own once published\./);
+    // Only the current home page: a staged one is not served at its alias yet.
+    expect(find(home({ home: { info: { alias: '/home', page_alias: '/home' } }, input: { alias: '/start', front: 'staged' } }), 'home-address')).toBeUndefined();
+    // A language root that opens nothing.
+    const root = find(home({ home: { info: { missing: [{ langcode: 'fi', path: '/fi' }] } }, input: { languageNames: { en: 'English', fi: 'Finnish' } } }), 'home-language:fi');
+    expect(root).toMatchObject({ severity: 'fix', message: "/fi doesn't open your home page" });
+    expect(root?.detail).toContain("the Finnish version doesn't have");
+    // A page per language has no one permanent address: who and where, still.
+    const perLanguage = (siteConfig: boolean) =>
+      find(home({ home: { info: { permanent: null, missing: [{ langcode: 'fi', path: '/fi' }] } }, input: { can: { target: true, site: true, site_config: siteConfig } } }), 'home-language:fi');
+    expect(perLanguage(false)?.detail).toMatch(/ A site administrator can fix this in Basic site settings\.$/);
+    expect(perLanguage(false)?.fix).toBeUndefined();
+    expect(perLanguage(true)?.detail).toMatch(/ Fix it in Basic site settings\.$/);
+    // Aliases are looked up ignoring case: a setting typed "/Home" still opens /home.
+    expect(find(home({ home: { info: { alias: '/Home', page_alias: '/home' } }, input: { alias: '/home' } }), 'home-address')).toBeUndefined();
+  });
+
+  it('a prefixed default language is reported where prefixes negotiate', () => {
+    expect(find(home({ home: { info: { prefix: 'en' } } }), 'home-prefixed')).toMatchObject({
+      severity: 'improve',
+      detail: "/ and /en show the same page, while the site's structured data names / as the home page. Remove the prefix of the default language in language detection, or redirect / to /en.",
+    });
+    // Domains (or no prefix): the server reports none.
+    expect(find(home(), 'home-prefixed')).toBeUndefined();
+  });
+
+  it('a home page typed as one article or product, and what it shares', () => {
+    expect(find(home({ target: { schema: { type: 'BlogPosting' } } }), 'home-listing')?.message).toBe('Your home page lists articles');
+    expect(find(home({ target: { schema: { type: 'Product' } } }), 'home-listing')?.message).toBe('Your home page shows many products');
+    expect(find(home(), 'home-listing')).toBeUndefined();
+    // A node home page: its type is every article's, and it may be one.
+    expect(find(home({ target: { schema: { type: 'BlogPosting' } }, input: { scope: 'template', typeLabel: 'Article' } }), 'home-listing')).toBeUndefined();
+    // The page's own image: what the page shows, nothing to say.
+    expect(find(home(), 'home-image')).toBeUndefined();
+    expect(find(home({ resolved: { image: null, share: { made: 'card', url: 'x' } } }), 'home-image')?.message).toBe('Links to your home page show your logo and site name');
+  });
+
+  it('one site name, said to who can set it', () => {
+    const two = find(home({ home: { info: { site_name: 'Example' } } }), 'home-site-name');
+    expect(two).toMatchObject({ severity: 'info', fix: { label: 'Add “Example”', site: { path: 'identity.alternate_names', value: ['Example'] } } });
+    expect(find(home({ home: { info: { site_name: 'Example' } }, input: { can: { target: true, site: false } } }), 'home-site-name')).toBeUndefined();
+    // Five other names already: no sixth is offered or advised.
+    const full = find(home({ home: { info: { site_name: 'Example' } }, input: { site: { ...SITE, identity: { ...SITE.identity, alternate_names: ['A', 'B', 'C', 'D', 'E'] } } } }), 'home-site-name');
+    expect(full?.fix).toBeUndefined();
+    expect(full?.detail).toMatch(/” and the site is named “Example”\. Use one name in both\.$/);
+    // Once the site name is one of the other names: nothing.
+    expect(find(home({ home: { info: { site_name: 'Example' } }, input: { site: { ...SITE, identity: { ...SITE.identity, alternate_names: ['Example'] } } } }), 'home-site-name')).toBeUndefined();
+    // Same name, in any language: nothing.
+    expect(find(home({ input: { langcode: 'fi' } }), 'home-site-name')).toBeUndefined();
+    const translated = find(
+      home({ home: { info: { names_differ: true } }, input: { site: { ...SITE, identity: { ...SITE.identity, name: '' } } } }),
+      'home-site-name',
+    );
+    expect(translated).toMatchObject({ message: 'Your site name is translated', jump: { field: 'identity.name' } });
+  });
+
+  it('a home page without a description asks for the whole site', () => {
+    expect(find(home({ facts: { description: '' } }), 'description-missing')?.detail).toBe(
+      "Describe the whole site: what it offers and who it's for. Without one, search engines pick text from the page.",
+    );
   });
 });
