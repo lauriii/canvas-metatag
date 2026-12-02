@@ -12,8 +12,10 @@ import { aiOffText, andList, currencyChoices, originNote, ownEndingNote, placesT
 import { detailLabel } from '../custom/project';
 import type { SearchFeatures } from '../types';
 import { Field, useHeld } from './Field';
-import { PICKED, Thumb } from './MediaPicker';
+import { Thumb } from './MediaPicker';
 import { HomePageRow } from './HomePage';
+import { ProfilesField, PublisherAbout, PublisherContact, PublisherReadback,
+  PublisherVerdicts, PublisherSiteName, useShippedLogo } from './Publisher';
 import { Sharing } from './Sharing';
 import { Stage } from './Previews';
 import { Visibility } from './SearchTab';
@@ -233,11 +235,10 @@ export function SiteView() {
   })();
   const edit = (path: string, value: unknown) =>
     dispatch({ type: 'edit', scope: 'site', path, value });
-  const image = (uuid: string) => PICKED[uuid] ?? server.media[uuid] ?? null;
-  const gaps = identityGaps(state.edits.site, view?.facts.site?.value ?? '');
+  const gaps = identityGaps(state.edits.site, view?.facts.identity?.value ?? '', !!server.share?.theme_logo, server.publisher);
   const ai = server.capabilities.ai;
   const currencies = currencyChoices(server.ui, [state.edits.site.currency, server.site.currency]);
-  const name = identity.name.trim() || view?.facts.site?.value || '';
+  const name = identity.name.trim() || view?.facts.identity?.value || '';
   const otherNames = useHeld(
     (identity.alternate_names ?? []).join('\n'),
     (text) =>
@@ -250,18 +251,7 @@ export function SiteView() {
       ),
     true,
   );
-  const profiles = useHeld(
-    identity.same_as.join('\n'),
-    (text) =>
-      edit(
-        'identity.same_as',
-        text
-          .split('\n')
-          .map((line) => line.trim())
-          .filter(Boolean),
-      ),
-    true,
-  );
+  const logo = useShippedLogo();
   const separators = SEPARATORS.includes(identity.separator)
     ? SEPARATORS
     : [...SEPARATORS, identity.separator].filter(Boolean);
@@ -283,24 +273,27 @@ export function SiteView() {
         }
         buttons={
           <InfoTip
-            label="About the public address"
-            text={originNote(server.origin.source)}
+            label="About the publisher"
+            text="Who publishes this site. Every page's structured data names it, and search engines use it to connect your pages, logo and profiles."
           />
         }
       >
         <div className="seo-publisher">
-          <Thumb src={image(identity.logo)?.thumb} />
+          <Thumb src={logo.src} />
           <div>
-            <b>{name}</b>
-            <small>
-              {identity.kind === 'person' ? 'Person' : 'Organization'} ·{' '}
-              {breakable(host(server.origin.url))}
-            </small>
-            {identity.same_as.length > 0 && (
-              <small>{breakable(identity.same_as.map(host).join(' · '))}</small>
-            )}
+            <PublisherReadback
+              name={name}
+              host={
+                <>
+                  {breakable(host(server.origin.url))}
+                  {/* Said where the address shows, while it is the one asked. */}
+                  {server.origin.source === 'request' && <InfoTip label="About the public address" text={originNote(server.origin.source)} size={24} />}
+                </>
+              }
+            />
           </div>
         </div>
+        <PublisherVerdicts name={name} logo={logo.size} />
       </Stage>
 
       <HomePageRow />
@@ -336,7 +329,7 @@ export function SiteView() {
             className="seo-input"
             dir="auto"
             value={identity.name}
-            placeholder={view?.facts.site?.value}
+            placeholder={view?.facts.identity?.value}
             disabled={field.disabled}
             aria-invalid={field.invalid || undefined}
             aria-describedby={field.describedBy}
@@ -344,21 +337,8 @@ export function SiteView() {
           />
         )}
       </Field>
-      <Field scope="site" path="identity.same_as" label="Profiles">
-        {(field) => (
-          <textarea
-            id={field.id}
-            rows={2}
-            spellCheck={false}
-            className="seo-input"
-            placeholder="One address per line"
-            disabled={field.disabled}
-            aria-invalid={field.invalid || undefined}
-            aria-describedby={field.describedBy}
-            {...profiles}
-          />
-        )}
-      </Field>
+      <PublisherAbout />
+      <ProfilesField />
       <Field scope="site" path="identity.alternate_names" label="Other names" note="Shorter or older names people search for, best first.">
         {(field) => (
           <textarea
@@ -374,6 +354,8 @@ export function SiteView() {
           />
         )}
       </Field>
+      <PublisherSiteName name={name} />
+      {identity.kind === 'organization' && <PublisherContact />}
       {added.length > 0 && (
         <p className="seo-site-added">
           <button type="button" className="seo-link-btn" onClick={() => openSheet({ kind: 'custom', node: '#identity' })}>

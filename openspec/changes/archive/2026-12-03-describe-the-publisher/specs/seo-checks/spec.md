@@ -44,23 +44,58 @@ from the identity MUST be named as the site's description.
 
 #### Scenario: No description on the home page
 
-- **WHEN** the front page has no description and the identity has none
+- **WHEN** the front page has no description, the identity has none, and no text of its own gives one (its resolved description is empty)
 - **THEN** "Add a description" MUST be listed to improve, with "Describe the whole site: what it offers and who it's for. Without one, search engines pick text from the page."
+
+### Requirement: Site identity is reported only to those who can fix it
+
+For people who can administer SEO site settings, the checks MUST list as good to
+know what search engines do not know about who runs the site: no name, no logo,
+no profile link. A name is the identity's, else Drupal's Site name, never the
+website's own site name; profiles that follow a component count by what they
+ship now. It MUST lead to the first gap in Site settings. Others MUST NOT
+see it.
+
+#### Scenario: An incomplete identity
+
+- **WHEN** the site has a name but no logo and no profile link
+- **THEN** the row MUST say "Search engines know little about who runs this site: no logo, no profile link."
+
+#### Scenario: The site name stands in
+
+- **WHEN** the identity has no name but the site has one
+- **THEN** a missing name MUST NOT be reported
+
+#### Scenario: Only the website's own name
+
+- **WHEN** the identity has no name, Drupal's Site name is empty and the identity's site name is set
+- **THEN** a missing name MUST be reported
+
+#### Scenario: Profiles that follow the footer
+
+- **WHEN** no profile is typed and Profiles follow the footer's two profile links
+- **THEN** a missing profile link MUST NOT be reported, and the Site stage MUST NOT ask to add one
+
+#### Scenario: An editor without site permission
+
+- **WHEN** the site has no logo and the editor may not administer site settings
+- **THEN** the identity row MUST NOT be listed
 
 ## ADDED Requirements
 
 ### Requirement: Typed profiles that differ from the footer are reported
 
 For people who can administer SEO site settings, when the identity's typed
-profiles differ from the profile links of the footer component, a row to
-improve MUST say so and offer "Use the footer's profiles", which links
-Profiles to those links. Only links that would be ticked as profiles MUST be
-compared.
+profiles differ from the profile links of the last component that renders
+with the front page and has some (the footer, mostly), a row to improve MUST
+say so, naming that component by its label, and offer "Use the ‹label›'s
+profiles", which links Profiles to those links. Only links that would be
+ticked as profiles MUST be compared.
 
 #### Scenario: A missing profile
 
 - **WHEN** the typed profiles are one network profile and the footer links two network profiles and a partner agency
-- **THEN** "Your profiles in structured data don't match the profile links in your footer." MUST be listed, comparing the two profiles only
+- **THEN** "Match your footer's profiles" MUST be listed, saying "Your footer links ‹host› and ‹host›. Follow the footer so your profiles stay in step." with the two profiles' hosts only, and "Use the footer's profiles"
 
 #### Scenario: Linked profiles
 

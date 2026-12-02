@@ -4,9 +4,10 @@
 
 For people who can administer SEO site settings, the checks MUST list as good to
 know what search engines do not know about who runs the site: no name, no logo,
-no profile link. In the dialog it MUST lead to the first gap in Site settings;
-on the command line it MUST be listed for the `site` target. Others MUST NOT
-see it.
+no profile link. A name is the identity's, else Drupal's Site name, never the
+website's own site name; profiles that follow a component count by what they
+ship now. In the dialog it MUST lead to the first gap in Site settings; on the
+command line it MUST be listed for the `site` target. Others MUST NOT see it.
 
 #### Scenario: An incomplete identity
 
@@ -17,6 +18,16 @@ see it.
 
 - **WHEN** the identity has no name but the site has one
 - **THEN** a missing name MUST NOT be reported
+
+#### Scenario: Only the website's own name
+
+- **WHEN** the identity has no name, Drupal's Site name is empty and the identity's site name is set
+- **THEN** a missing name MUST be reported
+
+#### Scenario: Profiles that follow the footer
+
+- **WHEN** no profile is typed and Profiles follow the footer's two profile links
+- **THEN** a missing profile link MUST NOT be reported, and the Site stage MUST NOT ask to add one
 
 #### Scenario: An editor without site permission
 

@@ -340,7 +340,8 @@ main heading.
 
 The checks MUST judge the resolved search description: whether it exists, fits,
 and says more than the title. On the front page, the missing-description row
-MUST ask for a description of the whole site.
+MUST ask for a description of the whole site, and a description that comes
+from the identity MUST be named as the site's description.
 
 #### Scenario: No description
 
@@ -372,9 +373,14 @@ MUST ask for a description of the whole site.
 - **WHEN** no description is typed and the module writes it from the page's own text, cut at whole sentences
 - **THEN** "Shorten the description" MUST NOT be listed: the editor never wrote it
 
+#### Scenario: The site's description on the home page
+
+- **WHEN** the front page has no description of its own and the identity has a description
+- **THEN** "Add a description" MUST NOT be listed, and the description field MUST say "From the site's description"
+
 #### Scenario: No description on the home page
 
-- **WHEN** the front page has no description
+- **WHEN** the front page has no description, the identity has none, and no text of its own gives one (its resolved description is empty)
 - **THEN** "Add a description" MUST be listed to improve, with "Describe the whole site: what it offers and who it's for. Without one, search engines pick text from the page."
 
 ### Requirement: Search visibility rules
@@ -579,7 +585,9 @@ be good to know and never counted.
 
 For people who can administer SEO site settings, the checks MUST list as good to
 know what search engines do not know about who runs the site: no name, no logo,
-no profile link. It MUST lead to the first gap in Site settings. Others MUST NOT
+no profile link. A name is the identity's, else Drupal's Site name, never the
+website's own site name; profiles that follow a component count by what they
+ship now. It MUST lead to the first gap in Site settings. Others MUST NOT
 see it.
 
 #### Scenario: An incomplete identity
@@ -591,6 +599,16 @@ see it.
 
 - **WHEN** the identity has no name but the site has one
 - **THEN** a missing name MUST NOT be reported
+
+#### Scenario: Only the website's own name
+
+- **WHEN** the identity has no name, Drupal's Site name is empty and the identity's site name is set
+- **THEN** a missing name MUST be reported
+
+#### Scenario: Profiles that follow the footer
+
+- **WHEN** no profile is typed and Profiles follow the footer's two profile links
+- **THEN** a missing profile link MUST NOT be reported, and the Site stage MUST NOT ask to add one
 
 #### Scenario: An editor without site permission
 
@@ -1447,4 +1465,23 @@ differ.
 #### Scenario: Same name in another language
 
 - **WHEN** the identity name equals the default-language site name and the editor works in Finnish
+- **THEN** the row MUST NOT be listed
+
+### Requirement: Typed profiles that differ from the footer are reported
+
+For people who can administer SEO site settings, when the identity's typed
+profiles differ from the profile links of the last component that renders
+with the front page and has some (the footer, mostly), a row to improve MUST
+say so, naming that component by its label, and offer "Use the ‹label›'s
+profiles", which links Profiles to those links. Only links that would be
+ticked as profiles MUST be compared.
+
+#### Scenario: A missing profile
+
+- **WHEN** the typed profiles are one network profile and the footer links two network profiles and a partner agency
+- **THEN** "Match your footer's profiles" MUST be listed, saying "Your footer links ‹host› and ‹host›. Follow the footer so your profiles stay in step." with the two profiles' hosts only, and "Use the footer's profiles"
+
+#### Scenario: Linked profiles
+
+- **WHEN** Profiles is linked to the footer
 - **THEN** the row MUST NOT be listed

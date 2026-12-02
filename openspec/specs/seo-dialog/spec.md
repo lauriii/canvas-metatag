@@ -698,21 +698,43 @@ today's values as an ordinary edit. One change MUST be offered at a time.
 
 ### Requirement: Site settings save explicitly and apply at once
 
-Site changes MUST NOT be saved until "Save", or Ctrl/Cmd+Enter. While unsaved,
-the bar MUST say "Unsaved changes · not live yet" with "Discard" and "Save".
-Discard MUST return to the saved settings, with Undo. Refused Site fields MUST
-show their reasons and stay unsaved. Unsaved Site changes MUST survive the
-editor moving on and the dialog closing.
+Site changes MUST NOT be saved until "Save and apply", or Ctrl/Cmd+Enter.
+While unsaved, the bar MUST say "Live on every page when saved" with
+"Discard" and "Save and apply", whatever the change: every Site setting
+applies to every page. Only a warning of its own replaces that line.
+Discard MUST return to the saved settings, with Undo. Refused Site fields
+MUST stay unsaved. Unsaved Site changes MUST survive the editor moving on
+and the dialog closing.
 
 #### Scenario: Saving
 
-- **WHEN** an administrator presses Save
+- **WHEN** an administrator presses Save and apply
 - **THEN** the status MUST say "Saved · live now" for two seconds, then "Live site settings"
+
+#### Scenario: One wording
+
+- **WHEN** an administrator changes the separator, or the identity's name
+- **THEN** the bar MUST say "Live on every page when saved" with "Save and apply" for both
+
+#### Scenario: A warning of its own
+
+- **WHEN** an unsaved Site change hides the site from search, removes a verification code, or meets structured data changed elsewhere
+- **THEN** the bar MUST say that warning instead, and its button MUST still read "Save and apply"
+
+#### Scenario: Undo after Discard
+
+- **WHEN** an administrator presses Discard after a save refused a field
+- **THEN** Undo MUST be offered until the next edit, or for ten seconds while the focus is not on it, and MUST bring back the edits with the refused field's reason
+
+#### Scenario: A refused field
+
+- **WHEN** a save refuses a Site field
+- **THEN** the field MUST show its reason and stay unsaved, and the button MUST still read "Save and apply"
 
 #### Scenario: A side-menu click closes the dialog
 
 - **WHEN** an administrator changes the site's name and a side-menu click closes the dialog
-- **THEN** reopening MUST show the changed name, still unsaved, with Save
+- **THEN** reopening MUST show the changed name, still unsaved, with Save and apply
 
 #### Scenario: The editor moves on
 
@@ -2510,12 +2532,12 @@ verification tag or code", then an "Other tags" row. A pasted whole tag MUST
 become a code row; every verification tag of a paste MUST become one, up to
 the limit of 10 codes, and the dialog MUST say what was not added. A bare code
 MUST ask which tag it is for, until the input changes. Codes MUST save with
-Site's Save.
+Site's Save and apply.
 
 #### Scenario: Pasting a whole tag
 
 - **WHEN** an administrator pastes a verification meta tag into the input and presses Enter
-- **THEN** a new row MUST show the tag's name and code, the input MUST be empty, and the bar MUST say "Unsaved changes · not live yet"
+- **THEN** a new row MUST show the tag's name and code, the input MUST be empty, and the bar MUST say "Live on every page when saved"
 
 #### Scenario: Pasting a bare code
 
@@ -2540,7 +2562,7 @@ Site's Save.
 #### Scenario: Removing a code
 
 - **WHEN** an administrator removes a saved code
-- **THEN** the bar MUST say "Removing a code can disconnect the site from that service." with "Discard" and "Save"
+- **THEN** the bar MUST say "Removing a code can disconnect the site from that service." with "Discard" and "Save and apply"
 
 #### Scenario: Without the site permission
 
@@ -2877,3 +2899,12 @@ description, read-only, saying why.
 
 - **WHEN** the Finnish translation is edited while Page data holds the English form
 - **THEN** the Description field MUST show the Finnish description, read-only, with no suggestion, and nothing MUST be written into the English form
+
+### Requirement: A place's hours and a workplace can be the publisher's
+
+Once the identity has opening hours, the opening hours sheet of a place MUST offer "Same as ‹Site›", which copies them. Once the identity's address is complete, a job's workplace MUST offer "At ‹Site›'s address". (Handed over by `populate-every-schema-type`, H2.)
+
+#### Scenario: Same hours as the site
+
+- **WHEN** the identity is open Mon–Fri 09:00–17:00 and an editor presses "Same as Humanify Studio" in a place's hours sheet
+- **THEN** the week MUST read Mon–Fri 09:00–17:00

@@ -87,9 +87,9 @@ final class Values {
   /**
    * A sentence's end mark: before a space and a word that is not lower case.
    *
-   * Mirrored in values.ts.
+   * Mirrored in values.ts; the site card's line cuts at it too.
    */
-  private const SENTENCE_END = '/[.!?…。！？][\p{Pe}\p{Pf}"\'»]*(?=\s(?!\s*\p{Ll}))/u';
+  public const SENTENCE_END = '/[.!?…。！？][\p{Pe}\p{Pf}"\'»]*(?=\s(?!\s*\p{Ll}))/u';
 
   /**
    * C0, DEL and C1 controls except tab, LF and CR; bidi overrides and isolates.
@@ -131,6 +131,11 @@ final class Values {
    * At most this many other names of the site.
    */
   private const MAX_ALTERNATE_NAMES = 5;
+
+  /**
+   * The parts of the identity's postal address, in the order they are asked.
+   */
+  public const ADDRESS = ['street', 'postal_code', 'locality', 'region', 'country'];
 
   /**
    * A row's key: a short name of plain characters.
@@ -285,6 +290,15 @@ final class Values {
       'same_as' => [],
       'verification' => [],
       'alternate_names' => [],
+      'site_name' => '',
+      'legal_name' => '',
+      'description' => '',
+      'email' => '',
+      'telephone' => '',
+      'address' => array_fill_keys(self::ADDRESS, ''),
+      'opening_hours' => '',
+      'subtype' => 'Organization',
+      'links' => [],
     ];
 
     $kind = $input['kind'] ?? $clean['kind'];
@@ -434,7 +448,153 @@ final class Values {
         $seen[] = mb_strtolower($one);
       }
     }
+    self::cleanPublisher($input, $clean, $errors);
     return [$clean, $errors];
+  }
+
+  /**
+   * Validates who the publisher is beyond its name.
+   *
+   * Texts, contact details, the address, the hours, the kind of organization
+   * and the linked values.
+   *
+   * Each is the same in every language. A person's contact details, address,
+   * hours and kind stay stored and are never emitted (SchemaGraph).
+   */
+  private static function cleanPublisher(array $input, array &$clean, array &$errors): void {
+    foreach (['site_name' => 255, 'legal_name' => 255, 'description' => 500] as $key => $max) {
+      $text = $input[$key] ?? '';
+      if (!is_string($text)) {
+        $errors["identity.$key"] = self::INVALID;
+      }
+      elseif (!self::blank($text = trim(self::strip($text)))) {
+        if (mb_strlen($text) > $max) {
+          $errors["identity.$key"] = "Use at most $max characters.";
+        }
+        $clean[$key] = mb_substr($text, 0, $max);
+      }
+    }
+
+    $email = $input['email'] ?? '';
+    if (is_string($email) && ($email = trim($email)) !== '') {
+      if (strlen($email) <= 254 && filter_var($email, FILTER_VALIDATE_EMAIL) !== FALSE) {
+        $clean['email'] = $email;
+      }
+      else {
+        $errors['identity.email'] = 'Use an email address, like hello@example.com.';
+      }
+    }
+    elseif (!is_string($email)) {
+      $errors['identity.email'] = self::INVALID;
+    }
+
+    $telephone = $input['telephone'] ?? '';
+    if (is_string($telephone) && ($telephone = trim($telephone)) !== '') {
+      if (preg_match('/^\+?[0-9 ().\/-]{4,30}$/D', $telephone) && preg_match_all('/\d/', $telephone) >= 4) {
+        $clean['telephone'] = $telephone;
+      }
+      else {
+        $errors['identity.telephone'] = 'Use a phone number, like +1 555 0100.';
+      }
+    }
+    elseif (!is_string($telephone)) {
+      $errors['identity.telephone'] = self::INVALID;
+    }
+
+    // An address names its country, and its street or its city.
+    $address = $input['address'] ?? [];
+    if (!is_array($address)) {
+      $errors['identity.address'] = self::INVALID;
+      $address = [];
+    }
+    foreach (self::ADDRESS as $part) {
+      $text = $address[$part] ?? '';
+      if (!is_string($text) || mb_strlen($text = trim(self::strip($text))) > 255) {
+        $errors["identity.address.$part"] = is_string($text) ? 'Use at most 255 characters.' : self::INVALID;
+        continue;
+      }
+      $clean['address'][$part] = self::blank($text) ? '' : $text;
+    }
+    $country = strtoupper($clean['address']['country']);
+    if ($country !== '' && !in_array($country, SchemaGraph::codes('country'), TRUE)) {
+      $errors['identity.address.country'] = 'Choose the country from the list.';
+      $country = '';
+    }
+    $clean['address']['country'] = $country;
+    $parts = array_filter(array_diff_key($clean['address'], ['country' => TRUE]), static fn (string $part): bool => $part !== '');
+    if ($parts !== [] && $country === '' && !isset($errors['identity.address.country'])) {
+      $errors['identity.address.country'] = 'Choose the country.';
+    }
+    elseif ($country !== '' && $clean['address']['street'] === '' && $clean['address']['locality'] === '') {
+      $errors['identity.address.locality'] = 'Add the street address or the city.';
+    }
+
+    $hours = $input['opening_hours'] ?? '';
+    if (is_string($hours) && ($hours = trim($hours)) !== '') {
+      if (SchemaGraph::hours($hours) !== NULL) {
+        $clean['opening_hours'] = $hours;
+      }
+      else {
+        $errors['identity.opening_hours'] = self::LITERAL['hours'];
+      }
+    }
+    elseif (!is_string($hours)) {
+      $errors['identity.opening_hours'] = self::INVALID;
+    }
+
+    $subtype = $input['subtype'] ?? 'Organization';
+    if ($subtype === 'Organization' || (is_string($subtype) && in_array($subtype, self::businessKinds(), TRUE))) {
+      $clean['subtype'] = $subtype;
+    }
+    else {
+      $errors['identity.subtype'] = self::LITERAL['enum'];
+    }
+
+    // Profiles and email may follow a component's link props: on a page
+    // region, or on the front page (Publisher).
+    $links = $input['links'] ?? [];
+    if (!is_array($links)) {
+      $errors['identity.links'] = self::INVALID;
+      $links = [];
+    }
+    foreach (['same_as' => 'props', 'email' => 'prop'] as $key => $member) {
+      $link = $links[$key] ?? NULL;
+      if ($link === NULL) {
+        continue;
+      }
+      $props = is_array($link) ? ($member === 'props' ? $link['props'] ?? NULL : [$link['prop'] ?? NULL]) : NULL;
+      $well = is_array($link)
+        && in_array($link['source'] ?? NULL, ['region', 'front_page'], TRUE)
+        && is_string($link['uuid'] ?? NULL) && Uuid::isValid($link['uuid'])
+        && is_array($props) && array_is_list($props) && count($props) <= 10
+        && array_filter($props, static fn (mixed $prop): bool => !is_string($prop) || !preg_match('/^[A-Za-z0-9_]{1,64}$/D', $prop)) === [];
+      // Profiles: the hosts of links ticked by hand, off the profile list.
+      $hosts = $member === 'props' ? $link['hosts'] ?? [] : [];
+      $well = $well && is_array($hosts) && array_is_list($hosts) && count($hosts) <= 10
+        && array_filter($hosts, static fn (mixed $host): bool => !is_string($host) || !preg_match('/^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$/D', $host)) === [];
+      if (!$well) {
+        $errors["identity.links.$key"] = self::INVALID;
+        continue;
+      }
+      $clean['links'][$key] = [
+        'source' => $link['source'],
+        'uuid' => $link['uuid'],
+        $member => $member === 'props' ? array_values(array_unique($props)) : $props[0],
+      ] + ($hosts !== [] ? ['hosts' => array_values(array_unique($hosts))] : []);
+    }
+  }
+
+  /**
+   * The kinds of local business an identity may be.
+   *
+   * The registry's kinds of place, without the venue, which is no business.
+   *
+   * @return list<string>
+   *   schema.org types.
+   */
+  public static function businessKinds(): array {
+    $options = SchemaGraph::prop('LocalBusiness', 'placeKind')['options'] ?? [];
+    return array_values(array_diff($options, ['EventVenue']));
   }
 
   /**

@@ -324,6 +324,99 @@ canvas_metatag.site:
           sequence:
             type: string
             label: 'Name'
+        # The publisher's details (describe-the-publisher). Absent on a site
+        # from before them: empty, and the output is as before.
+        site_name:
+          type: string
+          label: 'Name of the website (empty: the identity''s name)'
+          requiredKey: false
+        legal_name:
+          type: string
+          label: 'Legal name'
+          requiredKey: false
+        description:
+          type: string
+          label: 'Description of the publisher'
+          requiredKey: false
+        email:
+          type: email
+          label: 'Email address'
+          requiredKey: false
+        telephone:
+          type: string
+          label: 'Telephone'
+          requiredKey: false
+        address:
+          type: mapping
+          label: 'Postal address'
+          requiredKey: false
+          mapping:
+            street:
+              type: string
+              label: 'Street address'
+            postal_code:
+              type: string
+              label: 'Postal code'
+            locality:
+              type: string
+              label: 'City'
+            region:
+              type: string
+              label: 'Region'
+            country:
+              type: string
+              label: 'Country (ISO 3166-1 alpha-2)'
+        opening_hours:
+          type: string
+          label: 'Opening hours ("Mo-Fr 09:00-17:00; Sa 10:00-14:00")'
+          requiredKey: false
+        subtype:
+          type: string
+          label: 'Kind of organization: Organization or a kind of local business'
+          requiredKey: false
+        links:
+          type: mapping
+          label: 'Values that follow a component on a page region or the front page'
+          requiredKey: false
+          mapping:
+            same_as:
+              type: mapping
+              label: 'Profiles'
+              requiredKey: false
+              mapping:
+                source:
+                  type: string
+                  label: 'Where the component is: region or front_page'
+                uuid:
+                  type: string
+                  label: 'Component instance UUID'
+                props:
+                  type: sequence
+                  label: 'The link props ticked as profiles'
+                  sequence:
+                    type: string
+                    label: 'Prop name'
+                hosts:
+                  type: sequence
+                  label: 'Hosts of links ticked by hand, off the profile host list'
+                  requiredKey: false
+                  sequence:
+                    type: string
+                    label: 'Host'
+            email:
+              type: mapping
+              label: 'Email'
+              requiredKey: false
+              mapping:
+                source:
+                  type: string
+                  label: 'Where the component is: region or front_page'
+                uuid:
+                  type: string
+                  label: 'Component instance UUID'
+                prop:
+                  type: string
+                  label: 'The mailto: link prop'
     values:
       type: canvas_metatag.values
       label: 'Site defaults'

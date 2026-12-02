@@ -158,8 +158,9 @@ class ShareRenderer {
    * @param string $theme
    *   The default theme.
    *
-   * @return array{path: string, changed: int}|null
-   *   The logo as the theme names it.
+   * @return array{path: string, changed: int, file: string}|null
+   *   The logo as the theme names it, and its local file. A card's input
+   *   leaves the file out (Resolver::brand()).
    */
   public function themeLogo(string $theme): ?array {
     if (!$this->themeHandler->themeExists($theme)) {
@@ -173,7 +174,7 @@ class ShareRenderer {
     if ($file === NULL || str_starts_with($file, $this->root . '/core/')) {
       return NULL;
     }
-    return ['path' => $logo, 'changed' => (int) filemtime($file)];
+    return ['path' => $logo, 'changed' => (int) filemtime($file), 'file' => $file];
   }
 
   /**

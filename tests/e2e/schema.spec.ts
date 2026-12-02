@@ -158,8 +158,8 @@ test('a product reads back from what ships, and a fact leads to where it is set'
   await page.keyboard.press('Enter');
   // (This editor may not change site settings: the field is in view, read-only.)
   await expect(frame.getByRole('textbox', { name: 'Name', exact: true })).toBeInViewport();
-  await expect(frame.getByRole('button', { name: UI.scope.site })).toBeVisible();
-  await frame.getByRole('button', { name: UI.scope.site }).click();
+  await expect(button(frame, UI.scope.site)).toBeVisible();
+  await button(frame, UI.scope.site).click();
   await frame.getByRole('menuitemradio', { name: UI.scope.page }).click();
 });
 

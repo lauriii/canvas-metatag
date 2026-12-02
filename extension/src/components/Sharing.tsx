@@ -29,6 +29,7 @@ const REVEAL_FROM = ['.seo-share-heading', '.seo-share-switch', '[data-testid="s
 function useSample(sample: Sample, always?: 'card'): ShareSample | null {
   const { api, state, view } = useApp();
   const { name, logo, colour, default_image } = state.edits.site.identity;
+  const siteName = state.edits.site.identity.site_name ?? '';
   // The colour's sheet shows the card whatever pages without an image share.
   const share_fallback = always ?? state.edits.site.identity.share_fallback;
   const share = state.server?.share;
@@ -41,7 +42,7 @@ function useSample(sample: Sample, always?: 'card'): ShareSample | null {
       () =>
         // A name too long to save is said by its field: the sample draws
         // what it can, and never goes stale silently.
-        api.shareSample({ sample, title, name: name.slice(0, 255), logo, colour, share_fallback, default_image }).then(
+        api.shareSample({ sample, title, name: name.slice(0, 255), site_name: siteName.slice(0, 255), logo, colour, share_fallback, default_image }).then(
           (result) => !gone && setShown(result),
           // A colour being typed is not one yet: the last card stays.
           () => {},
@@ -53,7 +54,7 @@ function useSample(sample: Sample, always?: 'card'): ShareSample | null {
       clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api, sample, title, name, logo, colour, share_fallback, default_image, share?.theme_logo, share?.svg]);
+  }, [api, sample, title, name, siteName, logo, colour, share_fallback, default_image, share?.theme_logo, share?.svg]);
   return shown;
 }
 
@@ -282,7 +283,7 @@ export function Sharing() {
             image={logo}
             thumb={themeLogo ?? undefined}
             name={identity.logo ? undefined : themeLogo ? 'From your theme' : 'No logo'}
-            note={logoNote({ own: !!identity.logo, theme: !!themeLogo, svg, size: logo })}
+            note={logoNote({ own: !!identity.logo, theme: !!themeLogo, svg, size: logo, person: identity.kind === 'person' })}
             noun="logo"
             disabled={field.disabled}
             minWidth={112}

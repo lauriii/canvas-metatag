@@ -419,6 +419,134 @@ final class SchemaGraphTest extends UnitTestCase {
   }
 
   /**
+   * The publisher's details on the identity and website nodes.
+   *
+   * Structured-data "The site nodes describe the identity" ("A local
+   * business", "A site name apart from the organization's") and "Drupal's
+   * slogan is the organization's slogan".
+   */
+  public function testPublisherNodes(): void {
+    $nodes = static fn (array $result): array => array_column($result['graph']['@graph'], NULL, '@id');
+    $store = [
+      'kind' => 'organization',
+      'name' => 'Humanify Example Ventures Inc.',
+      'site_name' => 'Humanify Studio',
+      'legal_name' => 'Humanify Example Ventures Inc.',
+      'description' => 'Human expertise that amplifies what your AI agents can do.',
+      'slogan' => 'Human expertise for AI-made work',
+      'email' => 'hello@example.com',
+      'telephone' => '+358 9 123 4567',
+      'address' => [
+        'street' => 'Aleksanterinkatu 1',
+        'postal_code' => '00100',
+        'locality' => 'Helsinki',
+        'region' => '',
+        'country' => 'FI',
+      ],
+      'opening_hours' => 'Mo-Fr 09:00-17:00',
+      'subtype' => 'Store',
+      'same_as' => [],
+    ];
+    $graph = $nodes(self::build([], [], [], ['identity' => $store]));
+    $identity = $graph[self::HOME . '#identity'];
+    self::assertSame('Store', $identity['@type']);
+    self::assertSame('Humanify Example Ventures Inc.', $identity['name']);
+    self::assertSame('Humanify Studio', $graph[self::HOME . '#website']['name']);
+    // Each node's other names leave out the name it carries: the site's
+    // own name is one of the organization's, never of the website.
+    $named = $nodes(self::build([], [], [], ['identity' => ['alternate_names' => ['Humanify Studio', 'HS']] + $store]));
+    self::assertSame(['Humanify Studio', 'HS'], $named[self::HOME . '#identity']['alternateName']);
+    self::assertSame(['HS'], $named[self::HOME . '#website']['alternateName']);
+    self::assertSame([
+      '@type' => 'PostalAddress',
+      'streetAddress' => 'Aleksanterinkatu 1',
+      'postalCode' => '00100',
+      'addressLocality' => 'Helsinki',
+      'addressCountry' => 'FI',
+    ], $identity['address']);
+    $weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+    self::assertSame([
+      [
+        '@type' => 'OpeningHoursSpecification',
+        'dayOfWeek' => array_map(static fn (string $day): string => 'https://schema.org/' . $day, $weekdays),
+        'opens' => '09:00',
+        'closes' => '17:00',
+      ],
+    ], $identity['openingHoursSpecification']);
+    self::assertSame('hello@example.com', $identity['email']);
+    self::assertSame('+358 9 123 4567', $identity['telephone']);
+    self::assertSame('Humanify Example Ventures Inc.', $identity['legalName']);
+    // The slogan is the slogan, never the description.
+    self::assertSame('Human expertise for AI-made work', $identity['slogan']);
+    self::assertSame('Human expertise that amplifies what your AI agents can do.', $identity['description']);
+    // An organization has an address but no hours; a person neither, nor
+    // any contact details or kind.
+    $organization = $nodes(self::build([], [], [], ['identity' => ['subtype' => 'Organization'] + $store]))[self::HOME . '#identity'];
+    self::assertSame('Organization', $organization['@type']);
+    self::assertArrayHasKey('address', $organization);
+    self::assertArrayNotHasKey('openingHoursSpecification', $organization);
+    $person = $nodes(self::build([], [], [], ['identity' => ['kind' => 'person'] + $store]))[self::HOME . '#identity'];
+    self::assertSame('Person', $person['@type']);
+    $none = ['email', 'telephone', 'address', 'openingHoursSpecification', 'legalName', 'slogan'];
+    self::assertSame([], array_intersect_key($person, array_flip($none)));
+    // Without a street or a city, or without a country, there is no address.
+    $nowhere = ['address' => ['country' => 'FI'] + array_fill_keys(['street', 'postal_code', 'locality', 'region'], '')] + $store;
+    self::assertArrayNotHasKey('address', $nodes(self::build([], [], [], ['identity' => $nowhere]))[self::HOME . '#identity']);
+    // The new keys empty: the nodes are as before.
+    $empty = ['kind' => 'organization', 'name' => 'Example', 'same_as' => []];
+    $blank = $empty + [
+      'site_name' => '',
+      'legal_name' => '',
+      'description' => '',
+      'slogan' => '',
+      'email' => '',
+      'telephone' => '',
+      'address' => array_fill_keys(['street', 'postal_code', 'locality', 'region', 'country'], ''),
+      'opening_hours' => '',
+      'subtype' => 'Organization',
+    ];
+    self::assertSame(self::build([], [], [], ['identity' => $empty])['graph'], self::build([], [], [], ['identity' => $blank])['graph']);
+    // A logo, the theme's as the resolver gives it, is the identity's.
+    $logo = ['url' => 'https://www.example.com/themes/custom/lake/logo.png', 'width' => 400, 'height' => 400];
+    $with_logo = $nodes(self::build([], [], [], ['logo' => $logo]));
+    self::assertSame(['@id' => self::HOME . '#logo'], $with_logo[self::HOME . '#identity']['logo']);
+    self::assertSame($logo['url'], $with_logo[self::HOME . '#logo']['url']);
+  }
+
+  /**
+   * A job at the publisher's address: an inline place, never the identity.
+   *
+   * Structured-data "A workplace at the publisher's address is a place".
+   */
+  public function testJobAtPublishersAddressEmitsInlinePlace(): void {
+    $job = static fn (array $address): array => self::main(self::linked([
+      'type' => 'JobPosting',
+      'props' => [
+        'description' => self::typed('<p>Build things.</p>'),
+        'hiringOrganization' => ['fact' => 'identity'],
+        'work' => self::typed('onsite'),
+        'jobLocation' => ['fact' => 'identity'],
+      ],
+    ], [], [
+      'scope' => 'template',
+      'identity' => ['kind' => 'organization', 'name' => 'Example', 'same_as' => [], 'address' => $address],
+    ]));
+    $mill = ['street' => 'Mill Road 4', 'locality' => 'Tampere'];
+    $located = $job($mill + ['postal_code' => '', 'region' => '', 'country' => 'FI']);
+    self::assertSame([
+      '@type' => 'Place',
+      'address' => [
+        '@type' => 'PostalAddress',
+        'streetAddress' => 'Mill Road 4',
+        'addressLocality' => 'Tampere',
+        'addressCountry' => 'FI',
+      ],
+    ], $located['jobLocation']);
+    // An address with no country: no workplace at all.
+    self::assertArrayNotHasKey('jobLocation', $job(['street' => 'Mill Road 4', 'locality' => 'Tampere', 'country' => '']));
+  }
+
+  /**
    * The front page's page node is about the site; no other page node is.
    */
   public function testFrontPageAbout(): void {

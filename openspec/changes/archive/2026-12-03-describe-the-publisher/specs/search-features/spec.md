@@ -15,3 +15,8 @@ NOT apply to an organization or a person.
 
 - **WHEN** the identity is an organization with an address
 - **THEN** no business details verdict MUST be given
+
+#### Scenario: A page about a place
+
+- **WHEN** a page's main thing is a restaurant in Tampere
+- **THEN** it MUST be judged by "Local business" alone, with no "Business details" line, not even "Not shown here"

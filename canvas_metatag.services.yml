@@ -17,6 +17,10 @@ services:
       - { name: needs_destruction }
   Drupal\canvas_metatag\PageContent: {}
   Drupal\canvas_metatag\PageText: {}
+  # Also refreshes linked identity values when the chrome switches.
+  Drupal\canvas_metatag\Publisher:
+    tags:
+      - { name: event_subscriber }
   Drupal\canvas_metatag\ShareConfigSubscriber:
     tags:
       - { name: event_subscriber }

@@ -653,7 +653,9 @@ final class SchemaGraph {
    * @param array $ctx
    *   The keys home, url, langcode, title, description, published, modified,
    *   timezone, currency (the site's, or ''), identity{kind, name, same_as[],
-   *   alternate_names[]}, front (the page is the front page in its language),
+   *   alternate_names[], and as set: site_name, legal_name, description,
+   *   slogan, email, telephone, address{Values::ADDRESS}, opening_hours,
+   *   subtype}, front (the page is the front page in its language),
    *   logo?{url, width, height}, image?{url, width, height, alt, source},
    *   breadcrumb? (the trail a breadcrumb on the page shows: {name, url},
    *   the last one's url possibly ''; none when no breadcrumb renders),
@@ -716,6 +718,9 @@ final class SchemaGraph {
       'breadcrumb' => $ctx['url'] . '#breadcrumb',
     ];
     $ref = static fn (string $name): array => ['@id' => $ids[$name]];
+    // A workplace at the publisher's address is a place there: a job
+    // location never points at the identity node itself.
+    $at_publisher = ($ctx['identity']['kind'] ?? '') === 'person' ? NULL : self::addressNode($ctx['identity']['address'] ?? []);
     $logo = $ctx['logo'] ?? NULL;
     // The page's own image: never the site's image, never a made one.
     $page_image = ($ctx['image']['source'] ?? '') === 'site' ? NULL : $ctx['image'] ?? NULL;
@@ -888,7 +893,7 @@ final class SchemaGraph {
       if ($group !== NULL) {
         if (!isset($placed[$group])) {
           $placed[$group] = TRUE;
-          $node = self::group($group, $groups, $nested, $props, $found, $ids, $report, $partial);
+          $node = self::group($group, $groups, $nested, $props, $found, $ids, $report, $partial, $at_publisher);
           // A required group nothing was set for withholds the main node;
           // one that has values is left out and reported incomplete, and
           // the node kept (decision 8: an event with only a street keeps
@@ -910,7 +915,7 @@ final class SchemaGraph {
       }
       $emitted = $found[$key];
       if ($prop['kind'] === 'ref') {
-        $emitted = self::refs($prop, $emitted, $ids, $report);
+        $emitted = self::refs($prop, $emitted, $ids, $report, $at_publisher);
         if (($prop['item'] ?? NULL) === 'ListItem') {
           // A list page's pages, as the page node's main entity.
           $page_main = $emitted ? ['@type' => 'ItemList', 'itemListElement' => $emitted] : NULL;
@@ -991,30 +996,42 @@ final class SchemaGraph {
     }
 
     $person = ($ctx['identity']['kind'] ?? '') === 'person';
-    // The other names, without the name emitted: an identity named by the
-    // Site name may list that name among them.
-    $name = (string) ($ctx['identity']['name'] ?? '');
-    $alternate_names = array_values(array_filter(
-      $ctx['identity']['alternate_names'] ?? [],
+    // A local business is the kind chosen; a person carries no contact
+    // details, address, hours or kind (describe-the-publisher).
+    $who = $ctx['identity'];
+    // The other names, each node's without the name it emits: an identity
+    // named by the Site name may list that name among them, and a website
+    // with a name of its own may be one of the identity's other names.
+    $site_name = ($who['site_name'] ?? '') !== '' ? $who['site_name'] : $who['name'] ?? '';
+    $others = static fn (string $name): array => array_values(array_filter(
+      $who['alternate_names'] ?? [],
       static fn (string $one): bool => mb_strtolower($one) !== mb_strtolower($name),
     ));
+    $business = !$person && in_array($who['subtype'] ?? '', Values::businessKinds(), TRUE);
     $graph = [
       'site' => self::node([
-        '@type' => $person ? 'Person' : 'Organization',
+        '@type' => $person ? 'Person' : ($business ? $who['subtype'] : 'Organization'),
         '@id' => $ids['identity'],
-        'name' => $ctx['identity']['name'] ?? '',
+        'name' => $who['name'] ?? '',
+        'legalName' => $person ? '' : $who['legal_name'] ?? '',
         'url' => $ctx['home'],
-        'alternateName' => $alternate_names,
+        'alternateName' => $others((string) ($who['name'] ?? '')),
+        'description' => $who['description'] ?? '',
+        'slogan' => $person ? '' : $who['slogan'] ?? '',
         ($person ? 'image' : 'logo') => $logo ? $ref('logo') : NULL,
-        'sameAs' => array_values($ctx['identity']['same_as'] ?? []),
+        'email' => $person ? '' : $who['email'] ?? '',
+        'telephone' => $person ? '' : $who['telephone'] ?? '',
+        'address' => $person ? NULL : self::addressNode($who['address'] ?? []),
+        'openingHoursSpecification' => $business && ($week = self::hours($who['opening_hours'] ?? '')) !== NULL ? self::hoursNodes($week, $ctx['today'] ?? '') : [],
+        'sameAs' => array_values($who['same_as'] ?? []),
       ]),
       'site:logo' => $logo ? self::imageNode($ids['logo'], $logo) : NULL,
       'site:website' => self::node([
         '@type' => 'WebSite',
         '@id' => $ids['website'],
         'url' => $ctx['home'],
-        'name' => $ctx['identity']['name'] ?? '',
-        'alternateName' => $alternate_names,
+        'name' => $site_name,
+        'alternateName' => $others((string) $site_name),
         'inLanguage' => $ctx['langcode'] ?? '',
         'publisher' => $ref('identity'),
       ]),
@@ -1218,14 +1235,14 @@ final class SchemaGraph {
    * in its node, with each nested group that is complete; a group that has
    * values but misses what it requires is reported.
    */
-  private static function group(string $key, array $groups, array $nested, array $props, array $found, array $ids, array &$report, array &$partial): ?array {
+  private static function group(string $key, array $groups, array $nested, array $props, array $found, array $ids, array &$report, array &$partial, ?array $atPublisher = NULL): ?array {
     $group = $groups[$key];
     $by_key = array_column($props, NULL, 'key');
     if (!isset($group['parent']) && isset($found[$key], $by_key[$key])) {
-      $targets = self::refs($by_key[$key], $found[$key], $ids, $report);
+      $targets = self::refs($by_key[$key], $found[$key], $ids, $report, $atPublisher);
       // One target, also of a list group (a workplace): named only, it is
       // the group's name beside the group's own parts.
-      if (isset($targets[0]) && (empty($group['list']) || count($targets) === 1) && !isset($targets[0]['@id']) && isset($by_key["{$key}_name"])) {
+      if (isset($targets[0]['name']) && (empty($group['list']) || count($targets) === 1) && !isset($targets[0]['@id']) && isset($by_key["{$key}_name"])) {
         $found["{$key}_name"] ??= $targets[0]['name'];
         $targets = [];
       }
@@ -1246,7 +1263,7 @@ final class SchemaGraph {
     foreach ($group['parts'] as $part) {
       $name = substr($part, strlen($key) + 1);
       if (isset($groups[$part])) {
-        $inner = self::group($part, $groups, $nested, $props, $found, $ids, $report, $partial);
+        $inner = self::group($part, $groups, $nested, $props, $found, $ids, $report, $partial, $atPublisher);
         if ($inner !== NULL) {
           $node[$name] = $inner;
           $done[$part] = TRUE;
@@ -1317,14 +1334,27 @@ final class SchemaGraph {
   /**
    * The emitted form of a reference's targets.
    *
-   * The publisher is the identity's @id; a public page described as an
-   * accepted kind is its main node's @id with its type, name, URL and any
+   * The publisher, or a profile about the publisher, is the identity's @id
+   * (a place at the publisher's is its address); a public page described as
+   * an accepted kind is its main node's @id with its type, name, URL and any
    * inline address; anything else is named only.
+   *
+   * @param array $prop
+   *   The registry property.
+   * @param array $targets
+   *   What the value gave (build()).
+   * @param array<string, string> $ids
+   *   The module's ids.
+   * @param array $report
+   *   The report.
+   * @param array|null $atPublisher
+   *   The publisher's PostalAddress node, for a place reference that is the
+   *   publisher; NULL while its address is incomplete.
    *
    * @return list<array>
    *   One node per target.
    */
-  private static function refs(array $prop, array $targets, array $ids, array &$report): array {
+  private static function refs(array $prop, array $targets, array $ids, array &$report, ?array $atPublisher = NULL): array {
     $out = [];
     $position = 0;
     foreach ($targets as $target) {
@@ -1336,6 +1366,17 @@ final class SchemaGraph {
         continue;
       }
       if (!empty($target['identity'])) {
+        if (isset($prop['inline'])) {
+          if ($atPublisher !== NULL) {
+            $out[] = ['@type' => 'Place', 'address' => $atPublisher];
+          }
+          continue;
+        }
+        $out[] = ['@id' => $ids['identity']];
+        continue;
+      }
+      // A profile about the publisher is the publisher, where a person may be.
+      if (!empty($target['publisher']) && in_array('Person', $prop['accept'] ?? [], TRUE)) {
         $out[] = ['@id' => $ids['identity']];
         continue;
       }
@@ -1454,14 +1495,25 @@ final class SchemaGraph {
             'page' => $id === $ctx['url'] . '#webpage',
             default => TRUE,
           };
-          if (!$only || !array_intersect($types, $feature['on'])) {
+          // The site's own node is judged as any kind of what it is: a store
+          // publisher's logo as an organization's.
+          $on = array_intersect($types, $feature['on']) || (isset($feature['node']) && $id === ($ours[$feature['node']] ?? NULL) && self::isA($types, $feature['on']));
+          if (!$only || !$on) {
+            continue;
+          }
+          // The publisher is judged by its own features (business details),
+          // never as a place a page is about.
+          if (!isset($feature['node']) && $id === $ours['identity']) {
             continue;
           }
           $verdict = ['feature' => $name, 'node' => $id ?? ($top['@id'] ?? NULL)];
           if (isset($feature['node'])) {
             // Judged on the site's own node, on the home page.
             if ($id !== $ours[$feature['node']]) {
-              if (!$nested && !in_array($id, $ours, TRUE)) {
+              // A place a page is about is judged by the page's own feature
+              // (local business), never as the publisher's not shown here.
+              $twin = array_filter($rules['features'], static fn (array $other): bool => !isset($other['node']) && array_intersect($types, $other['on']) !== []);
+              if (!$nested && !in_array($id, $ours, TRUE) && $twin === []) {
                 $verdicts[] = $verdict + ['verdict' => 'not_here'];
               }
               continue;
@@ -2247,6 +2299,28 @@ final class SchemaGraph {
         }
       }
     }
+  }
+
+  /**
+   * The identity's postal address node.
+   *
+   * NULL while it names no country, or neither a street nor a city.
+   *
+   * @param array<string, string> $address
+   *   The identity's address parts (Values::ADDRESS).
+   */
+  public static function addressNode(array $address): ?array {
+    if (($address['country'] ?? '') === '' || (($address['street'] ?? '') === '' && ($address['locality'] ?? '') === '')) {
+      return NULL;
+    }
+    return self::node([
+      '@type' => 'PostalAddress',
+      'streetAddress' => $address['street'] ?? '',
+      'postalCode' => $address['postal_code'] ?? '',
+      'addressLocality' => $address['locality'] ?? '',
+      'addressRegion' => $address['region'] ?? '',
+      'addressCountry' => $address['country'],
+    ]);
   }
 
   /**

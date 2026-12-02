@@ -1,7 +1,7 @@
 // The controls of structured data details, by value shape. Pure: no DOM.
 // A control is chosen from a shape and its attributes, never from a registry
 // key, so that hand-added details can use the same controls.
-import type { SchemaGroup, SchemaProp } from './types';
+import type { Identity, SchemaGroup, SchemaProp } from './types';
 
 /** What a detail is edited with. */
 export type Control =
@@ -214,6 +214,13 @@ export function formatHours(week: Week): string {
 
 const DAY_NAMES: Record<Day, string> = { Mo: 'Mon', Tu: 'Tue', We: 'Wed', Th: 'Thu', Fr: 'Fri', Sa: 'Sat', Su: 'Sun' };
 export const DAY_WORDS: Record<Day, string> = { Mo: 'Monday', Tu: 'Tuesday', We: 'Wednesday', Th: 'Thursday', Fr: 'Friday', Sa: 'Saturday', Su: 'Sunday' };
+
+/**
+ * What a place's opening hours sheet offers to copy: the publisher's hours,
+ * "Same as ‹Site›", once an organization has some (describe-the-publisher).
+ */
+export const siteHours = (identity: Pick<Identity, 'kind' | 'opening_hours'>, name: string): { name: string; value: string } | undefined =>
+  identity.kind === 'organization' && identity.opening_hours && parseHours(identity.opening_hours) ? { name, value: identity.opening_hours } : undefined;
 
 /** "Mon–Fri 09:00–17:00, Sat 10:00–14:00 · 2 special days". */
 export function hoursLine(week: Week): string {

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../App';
 import { AI_SENDS, typeOf } from '../model';
 import type { Issue, Jump } from '../types';
-import { fixedText } from './Field';
+import { applySiteFix, fixedText } from './Field';
 import { Btn, NewTab, SparkleIcon } from './ui';
 
 const GROUPS = [
@@ -171,11 +171,7 @@ export function ChecksSheet() {
             variant="soft"
             aria-describedby={titleId}
             onClick={() => {
-              if (fix.site.also) {
-                dispatch({ type: 'edit', scope: 'site', path: fix.site.also.path, value: fix.site.also.value });
-              }
-              dispatch({ type: 'edit', scope: 'site', path: fix.site.path, value: fix.site.value });
-              // Saved there, with the rest of Site.
+              applySiteFix(dispatch, fix.site);
               if (jump) {
                 goTo(jump);
               }

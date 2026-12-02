@@ -17,6 +17,7 @@ import {
   partNoun,
   plainText,
   rangesError,
+  siteHours,
   toggleSaid,
 } from './controls';
 import { REGISTRY } from './data.test-helper';
@@ -95,6 +96,15 @@ describe('opening hours', () => {
     expect(rangesError([['09:00', '']])).toBe('Enter both times.');
     expect(formatHours({ weekly: {}, dated: {} })).toBe('');
     expect(hoursLine({ weekly: {}, dated: {} })).toBe('Closed every day');
+  });
+
+  it('offers "Same as ‹Site›" once the publisher has hours (describe-the-publisher)', () => {
+    expect(siteHours({ kind: 'organization', opening_hours: 'Mo-Fr 09:00-17:00' }, 'Humanify Studio')).toEqual({ name: 'Humanify Studio', value: 'Mo-Fr 09:00-17:00' });
+    expect(siteHours({ kind: 'organization', opening_hours: '' }, 'Humanify Studio')).toBeUndefined();
+    expect(siteHours({ kind: 'organization' }, 'Humanify Studio')).toBeUndefined();
+    // A person has no hours; nor do hours that don't read as a week.
+    expect(siteHours({ kind: 'person', opening_hours: 'Mo-Fr 09:00-17:00' }, 'Ada')).toBeUndefined();
+    expect(siteHours({ kind: 'organization', opening_hours: 'Mo 17:00-09:00' }, 'Humanify Studio')).toBeUndefined();
   });
 
   it('offers "Use for Tue–Fri" once Monday has both times and the rest are closed', () => {

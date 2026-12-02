@@ -1,0 +1,6 @@
+name: 'Canvas Metatag footer test'
+type: module
+description: 'A footer component with links and a copyright line, for the publisher tests.'
+package: Testing
+core_version_requirement: ^11
+hidden: true

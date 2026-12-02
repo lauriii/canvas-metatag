@@ -1,0 +1,4 @@
+<footer>
+  {% for href in [first, second, third, fourth, email] %}{% if href %}<a href="{{ href }}">{{ href }}</a>{% endif %}{% endfor %}
+  <p>{{ copyright }}</p>
+</footer>

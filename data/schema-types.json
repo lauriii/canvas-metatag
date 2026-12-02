@@ -278,7 +278,7 @@
       { "group": "hiringOrganization", "use": "who", "label": "Employer", "type": "Organization", "level": "required", "ref": { "label": "Employer", "accept": ["Organization"], "site": true } },
       { "key": "work", "label": "Where the work is", "kind": "enum", "options": ["onsite", "remote", "both"], "option_labels": { "onsite": "on site", "remote": "fully remote", "both": "on site or remote" }, "emit": false, "ai": false },
       { "key": "applicantLocationRequirements", "label": "Open to people in", "kind": "enum", "list": true, "max": 50, "codes": "country", "item": "Country", "emit": "code", "under": "work", "when": { "work": ["remote", "both"] }, "ai": false },
-      { "group": "jobLocation", "use": "venue", "label": "Workplace", "list": true, "when": { "work": ["onsite", "both"] }, "ref": { "label": "Workplace page", "accept": ["Place"], "inline": "address", "per_item": true } },
+      { "group": "jobLocation", "use": "venue", "label": "Workplace", "list": true, "when": { "work": ["onsite", "both"] }, "ref": { "label": "Workplace page", "accept": ["Place"], "inline": "address", "per_item": true, "site": true } },
       { "group": "baseSalary", "use": "pay", "label": "Pay" }
     ],
     "slots": {

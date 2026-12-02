@@ -409,6 +409,29 @@ final class ShareCardTest extends UnitTestCase {
   }
 
   /**
+   * The site card's line falls back to the site's description.
+   *
+   * The slogan, else the site's description up to its first clause, else
+   * none.
+   *
+   * Share-images "The site card shows the identity" ("A site card with a
+   * description").
+   */
+  public function testSiteLine(): void {
+    $description = 'Human expertise that amplifies what your AI agents can do: creative direction, editorial judgment and strategy.';
+    self::assertSame('Human expertise that amplifies what your AI agents can do', ShareCard::siteLine('', $description));
+    self::assertSame('Human expertise for AI-made work', ShareCard::siteLine('Human expertise for AI-made work', $description));
+    self::assertSame('', ShareCard::siteLine('', ''));
+    self::assertSame('We bake rye bread', ShareCard::siteLine('', 'We bake rye bread. Every morning since 1952.'));
+    self::assertSame('Design studio', ShareCard::siteLine('', 'Design studio – Helsinki and Tampere'));
+    // A clause boundary inside a word or a number is none.
+    self::assertSame('Version 2.5 of everything', ShareCard::siteLine('', 'Version 2.5 of everything'));
+    // An abbreviation before a word in lower case ends no sentence.
+    self::assertSame('Acme Inc. builds tools for teams', ShareCard::siteLine('', 'Acme Inc. builds tools for teams. Since 1999.'));
+    self::assertSame('Tools for teams, e.g. studios', ShareCard::siteLine('', 'Tools for teams, e.g. studios'));
+  }
+
+  /**
    * Icons are made at their sizes; the touch icon is opaque.
    */
   public function testIcons(): void {

@@ -214,6 +214,25 @@ final class ShareCard {
   }
 
   /**
+   * The site card's line.
+   *
+   * Drupal's slogan, else the site's description up to its first clause, or
+   * ''.
+   */
+  public static function siteLine(string $slogan, string $description): string {
+    $slogan = ShareText::clean($slogan);
+    if ($slogan !== '' || ($description = ShareText::clean($description)) === '') {
+      return $slogan;
+    }
+    // Up to the first colon, semicolon, dash between words or sentence end;
+    // an abbreviation before a word in lower case ("Inc. builds", "e.g.
+    // studios") ends nothing, as for Values::sentences().
+    $first = preg_split('/\s*(?:[:;]|\s[–—]\s)/u', $description, 2)[0];
+    $first = preg_split(Values::SENTENCE_END, $first, 2)[0];
+    return trim((string) preg_replace('/[.!?…。！？]+$/u', '', $first)) ?: $description;
+  }
+
+  /**
    * A site icon from the logo.
    *
    * 32 and 192 keep a transparent logo transparent, trimmed and padded 6%;

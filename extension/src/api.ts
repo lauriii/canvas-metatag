@@ -213,6 +213,7 @@ export function createApi(base: string, fetchFn: typeof fetch = fetch) {
       sample: 'home' | 'page';
       title: string;
       name: string;
+      site_name: string;
       logo: string;
       colour: string;
       share_fallback: 'card' | 'image' | 'none';

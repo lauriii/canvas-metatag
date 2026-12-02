@@ -103,7 +103,8 @@ export type SheetState =
   | { kind: 'image'; request: ImageRequest }
   /** A group of details: the venue, the pay. */
   | { kind: 'group'; type: string; group: string; focus?: string }
-  | { kind: 'hours'; path: string; label: string }
+  /** `scope: 'site'`: the publisher's hours (identity.opening_hours). */
+  | { kind: 'hours'; path: string; label: string; scope?: 'site' }
   | { kind: 'colour' }
   /** Other tags of a scope: the page's or type's, or the site's. */
   | { kind: 'tags'; scope: Scope }
@@ -927,6 +928,7 @@ export default function App() {
       measurer,
       robotsSettled,
       share: server.share,
+      publisher: server.publisher,
       metatagImage: server.metatag_image ?? null,
       source: server.target.source ? { language: server.languages[server.target.source.langcode] ?? server.target.source.langcode, count: server.target.source.count } : null,
       refused: server.target.refused?.message ?? null,
@@ -1423,6 +1425,19 @@ function Ready(props: {
     document.addEventListener('focusin', note);
     return () => document.removeEventListener('focusin', note);
   }, []);
+  // "Discarded" offers Undo until the next edit, or for ten seconds while
+  // the focus is not on it: the bar does not stay over a short frame.
+  useEffect(() => {
+    if (state.undo?.text !== 'Discarded') {
+      return;
+    }
+    const timer = setTimeout(() => {
+      if (!barRef.current?.contains(document.activeElement)) {
+        dispatch({ type: 'forgetUndo', text: 'Discarded' });
+      }
+    }, 10000);
+    return () => clearTimeout(timer);
+  }, [state.undo, dispatch]);
   const actions = shown.actions.filter((action) => BAR.includes(action));
 
   return (
@@ -1620,7 +1635,7 @@ function SheetHost(props: { sheet: SheetState; onClose(): void }) {
     return <GroupSheet type={sheet.type} group={sheet.group} focus={sheet.focus} onClose={onClose} />;
   }
   if (sheet.kind === 'hours') {
-    return <HoursSheet path={sheet.path} label={sheet.label} onClose={onClose} />;
+    return <HoursSheet path={sheet.path} label={sheet.label} site={sheet.scope === 'site'} onClose={onClose} />;
   }
   if (sheet.kind === 'kinds') {
     return (

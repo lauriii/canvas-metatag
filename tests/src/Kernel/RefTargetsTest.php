@@ -458,6 +458,43 @@ final class RefTargetsTest extends CanvasKernelTestBase {
   }
 
   /**
+   * A profile about the publisher is the publisher.
+   *
+   * Structured-data "A profile about the publisher is the publisher" ("The
+   * founder's own site").
+   */
+  public function testPublishersProfile(): void {
+    FieldStorageConfig::create([
+      'field_name' => 'field_chef',
+      'entity_type' => 'node',
+      'type' => 'entity_reference',
+      'settings' => ['target_type' => 'node'],
+    ])->save();
+    FieldConfig::create([
+      'field_name' => 'field_chef',
+      'entity_type' => 'node',
+      'bundle' => 'recipe',
+      'label' => 'Chef',
+      'settings' => ['handler' => 'default:node', 'handler_settings' => ['target_bundles' => ['person' => 'person']]],
+    ])->save();
+    $bread = $this->node('recipe_bread');
+    $bread->set('field_chef', $this->complex['node']['person_mira'])->save();
+    self::describe('recipe', [
+      'type' => 'Recipe',
+      'props' => ['author' => self::link('recipe', 'field_chef␞␟entity␜␜entity:node␝title␞␟value')],
+    ]);
+    $author = fn (): mixed => $this->read($this->container->get('entity_type.manager')->getStorage('node')->loadUnchanged($bread->id()))[0]['primary']['author'];
+    // An organization publishes: Mira's profile is Mira's.
+    self::assertSame($this->url('person_mira') . '#primary', $author()['@id']);
+    // Mira is the publisher: Mira's profile is the publisher.
+    $this->config('canvas_metatag.site')->set('identity.kind', 'person')->set('identity.name', 'Mira Kallio')->save();
+    self::assertSame(['@id' => 'http://localhost/#identity'], $author());
+    // Another person publishes: Mira's profile is Mira's again.
+    $this->config('canvas_metatag.site')->set('identity.name', 'Omar')->save();
+    self::assertSame($this->url('person_mira') . '#primary', $author()['@id']);
+  }
+
+  /**
    * A list page of courses counts the complete ones it links.
    */
   public function testCourseList(): void {

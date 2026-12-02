@@ -460,6 +460,9 @@ final class ApiTest extends CanvasKernelTestBase {
     $state = self::decodeResponse($response);
     // Dates in the dialog follow the locale of the server's words.
     self::assertMatchesRegularExpression('/^en(-[A-Z]{2})?$/', $state['date_locale']);
+    // The front page's links and its copyright line are for administrators
+    // only (IdentityLinkTest::testFooterLinks lists them for one).
+    self::assertSame([], $state['publisher']);
     self::assertSame([
       'ui',
       'date_locale',
@@ -472,6 +475,7 @@ final class ApiTest extends CanvasKernelTestBase {
       'capabilities',
       'site',
       'share',
+      'publisher',
       'tag_policy',
       'metatag_image',
       'registry',
@@ -514,6 +518,15 @@ final class ApiTest extends CanvasKernelTestBase {
           'same_as' => [],
           'verification' => [],
           'alternate_names' => [],
+          'site_name' => '',
+          'legal_name' => '',
+          'description' => '',
+          'email' => '',
+          'telephone' => '',
+          'address' => ['street' => '', 'postal_code' => '', 'locality' => '', 'region' => '', 'country' => ''],
+          'opening_hours' => '',
+          'subtype' => 'Organization',
+          'links' => [],
         ],
         'values' => ['robots' => ['max_image_preview' => 'large']],
         'currency' => '',
@@ -590,6 +603,7 @@ final class ApiTest extends CanvasKernelTestBase {
       'share' => [
         'missing' => NULL,
         'theme_logo' => NULL,
+        'theme_logo_size' => NULL,
         'svg' => FALSE,
         'site_alt' => '',
         'home' => FALSE,
@@ -798,6 +812,7 @@ final class ApiTest extends CanvasKernelTestBase {
       'capabilities',
       'site',
       'share',
+      'publisher',
       'tag_policy',
       'metatag_image',
       'registry',
@@ -1091,6 +1106,7 @@ final class ApiTest extends CanvasKernelTestBase {
       'capabilities',
       'site',
       'share',
+      'publisher',
       'tag_policy',
       'metatag_image',
       'registry',
@@ -1182,6 +1198,8 @@ final class ApiTest extends CanvasKernelTestBase {
         // There is no site image to use.
         'share_fallback' => 'image',
         'same_as' => ['https://social.example.com/example', 'example'],
+        // An address names its country.
+        'address' => ['street' => 'Mill Road 4'],
       ],
       'values' => [
         'title' => ['text' => 'Every page'],
@@ -1208,9 +1226,11 @@ final class ApiTest extends CanvasKernelTestBase {
         'identity.colour',
         'identity.share_fallback',
         'identity.same_as.1',
+        'identity.address.country',
       ],
       array_keys($error['fields']),
     );
+    self::assertSame('Choose the country.', $error['fields']['identity.address.country']);
     self::assertSame('Line 2 is not a full address. Start with https://.', $error['fields']['identity.same_as.1']);
     self::assertSame('This setting is not available here.', $error['fields']['title_end']);
     self::assertSame('', $this->config('canvas_metatag.site')->getRawData()['identity']['name']);
@@ -1231,6 +1251,29 @@ final class ApiTest extends CanvasKernelTestBase {
       'verification' => [['name' => self::verificationName(1), 'code' => '0123456789ABCDEF']],
       // Stored and exported in their order, checked against the schema.
       'alternate_names' => ['Example', 'ES'],
+      // The publisher's details (site-seo "The identity holds contact
+      // details, an address and hours"), the same in every language.
+      'site_name' => 'Ada Writes',
+      'legal_name' => '',
+      'description' => 'Essays on writing, every week.',
+      'email' => 'ada@example.com',
+      'telephone' => '+1 555 0100',
+      'address' => [
+        'street' => 'Mill Road 4',
+        'postal_code' => '33100',
+        'locality' => 'Tampere',
+        'region' => '',
+        'country' => 'FI',
+      ],
+      'opening_hours' => 'Mo-Fr 09:00-17:00',
+      'subtype' => 'Store',
+      'links' => [
+        'same_as' => [
+          'source' => 'front_page',
+          'uuid' => '22222222-2222-4222-8222-222222222222',
+          'props' => ['footerProfile'],
+        ],
+      ],
     ];
     $values = ['robots' => ['nofollow' => TRUE], 'title_end' => ['text' => 'Example Co']];
     // Sent in another order, with empties: the answer is canonical.
