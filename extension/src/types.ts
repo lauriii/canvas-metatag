@@ -126,6 +126,8 @@ export interface Identity {
   same_as: string[];
   /** Verification codes: a service's tag name and its code. */
   verification?: { name: string; code: string }[];
+  /** Other names of the site, in order of preference (at most five). */
+  alternate_names?: string[];
 }
 
 export interface SiteSettings {
@@ -611,6 +613,52 @@ export interface Target {
   refused?: { text: string; message: string; item: number; path: string } | null;
   /** A page translation: its default translation's hand-added JSON-LD, to copy. */
   source?: { langcode: string; custom: string; count: number } | null;
+  /**
+   * The page, or a template's previewed node, is the home page (`current`),
+   * becomes it when Canvas publishes (`staged`), or stops being it then
+   * (`leaving`).
+   */
+  front?: 'current' | 'staged' | 'leaving' | null;
+  /** A template: the node of its type that is the home page. */
+  governs_front?: { nid: string; label: string } | null;
+}
+
+/** The site's home page, as Site and the checks see it (ApiController::home()). */
+export interface HomeInfo {
+  /** The front page by langcode; a language whose home page is no entity's is absent. */
+  pages: Record<string, {
+    entity_type: string;
+    id: string;
+    label: string;
+    /** This module makes its head. */
+    owned: boolean;
+    /** A node's Full template id. */
+    template: string | null;
+    /** A node's type name. */
+    type: string | null;
+  }>;
+  /** The front page setting when it holds an alias ("/home"). */
+  alias: string | null;
+  /** The system path the setting leads to ("/page/5"). */
+  permanent: string | null;
+  /** The public base is a host root, not a subdirectory. */
+  at_root: boolean;
+  /** Language roots that open nothing while the home page has a published version there. */
+  missing: { langcode: string; path: string }[];
+  /** The default language's URL prefix, where languages are negotiated by prefix; else null. */
+  prefix: string | null;
+  /** The Site name in the default language, without overrides. */
+  site_name: string;
+  /** A translation of the Site name differs from it. */
+  names_differ: boolean;
+  /** Drupal's slogan in the previewed item's language. */
+  slogan: string;
+  /** Names that say nothing in that language (data/vague-words.json). */
+  words: string[];
+  /** A Canvas page's stored alias in its language, the one its Page data opens with; else null. */
+  page_alias?: string | null;
+  /** The name of the page Canvas makes the home page when it publishes; null while none is staged. */
+  staged?: string | null;
 }
 
 /** Why AI suggestions are off, from `capabilities.ai.reason`. */
@@ -629,7 +677,10 @@ export interface StatePayload {
   origin: { url: string; source: 'settings' | 'frontend' | 'request' };
   /** A headless frontend is configured: it decides what to show where the head has nothing. */
   headless: boolean;
-  can: { target: boolean; site: boolean };
+  /** `site_config`: may change the front page setting (site configuration). */
+  can: { target: boolean; site: boolean; site_config?: boolean };
+  /** The site's home page. */
+  home?: HomeInfo;
   capabilities: {
     ai: {
       available: boolean;
@@ -812,7 +863,8 @@ export interface State {
   errors: Record<Scope, Record<string, string>>;
   /** Where in a hand-added text a refusal is, by the same dotted path (target and site paths never meet). */
   places?: Record<string, { item: number; path: string }>;
-  live: { title?: string; description?: string; alias?: string };
+  /** `langcode`: the language of the translation Canvas's Page data form holds, as the form names it ('und' for a language-neutral alias). */
+  live: { title?: string; description?: string; alias?: string; langcode?: string };
   facts: PageFacts | null;
   /** `empty`: a template whose type has no content to preview. */
   readonly: 'no' | 'store' | 'conflict' | 'access' | 'empty';
@@ -894,7 +946,9 @@ export interface Issue {
     /** Opens the Output sheet. */
     | { label: string; output: true }
     /** Changes a Site setting (and another with it), to save there. */
-    | { label: string; site: { path: string; value: unknown; also?: { path: string; value: unknown } } };
+    | { label: string; site: { path: string; value: unknown; also?: { path: string; value: unknown } } }
+    /** Opens a Drupal page (a path under the base, without its slash) in a new tab. */
+    | { label: string; href: string };
   /** The page may show it after all: reads the preview again. */
   recheck?: string;
 }
@@ -909,6 +963,10 @@ export interface Texts {
   /** The parts the title is made of, as cut. */
   title_main: string;
   title_end: string;
+  /** A home page with a vague name: titled by the site (Values::texts()). */
+  home?: true;
+  /** The social title, when nothing is set for it, is the site's title. */
+  shared_by_site?: true;
 }
 
 /** Text width in px for a CSS font, or null when text cannot be measured. */

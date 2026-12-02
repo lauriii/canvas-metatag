@@ -125,6 +125,27 @@ final class ShareRouteTest extends CanvasKernelTestBase {
   }
 
   /**
+   * A front page named for nothing shares the site card, served as any card.
+   *
+   * Head-output "A vaguely named front page shares the site card".
+   */
+  public function testSiteCard(): void {
+    $this->config('system.site')->set('name', 'Humanify Studio')->set('slogan', 'Human expertise for AI-made work')->save();
+    $home = $this->createPage(['title' => 'Home', 'description' => '']);
+    $this->config('system.site')->set('page.front', '/page/' . $home->id())->save();
+    $url = $this->shareUrl($home);
+    self::assertMatchesRegularExpression('#^http://localhost/canvas-metatag/share/en/canvas_page/\d+/[0-9a-f]{16}\.png$#', $url);
+    $response = $this->fetch($url);
+    self::assertSame(200, $response->getStatusCode());
+    self::assertSame('image/png', $response->headers->get('Content-Type'));
+    self::assertSame('noindex', $response->headers->get('X-Robots-Tag'));
+    self::assertSame([1200, 630], array_slice(getimagesizefromstring(self::bytes($response)), 0, 2));
+    // Drawn as the site card, with the slogan as its line.
+    self::assertSame('site', ShareRendererSpy::$drawn[0][1]['layout'] ?? NULL);
+    self::assertSame('Human expertise for AI-made work', ShareRendererSpy::$drawn[0][1]['line'] ?? NULL);
+  }
+
+  /**
    * An outdated address is sent to the current one, never cached.
    *
    * Core's page cache would keep a redirect for good (ShareRouteFunctionalTest

@@ -1,0 +1,19 @@
+{
+  "$comment": "Names that say nothing about a site, by language code (its primary subtag). A front page named one of them, in its own language only, is titled by the site and asked to say what the site offers. Compared lower case with punctuation as spaces. Extend on report; a missing language lists nothing.",
+  "en": ["home", "homepage", "home page", "start", "start page", "welcome", "main", "main page", "front page", "frontpage", "index", "landing", "landing page", "untitled", "page", "new page", "hello", "hello world", "intro", "overview"],
+  "fi": ["etusivu", "koti", "kotisivu", "aloitussivu", "tervetuloa", "pääsivu", "alku", "sivu", "uusi sivu", "nimetön"],
+  "sv": ["hem", "startsida", "hemsida", "välkommen", "huvudsida", "sida", "ny sida", "namnlös"],
+  "de": ["startseite", "home", "willkommen", "hauptseite", "übersicht", "seite", "neue seite", "unbenannt"],
+  "fr": ["accueil", "page d'accueil", "page d accueil", "bienvenue", "page principale", "page", "nouvelle page", "sans titre"],
+  "es": ["inicio", "página de inicio", "portada", "bienvenido", "bienvenidos", "página principal", "página", "nueva página", "sin título"],
+  "it": ["home", "pagina iniziale", "benvenuto", "benvenuti", "pagina principale", "pagina", "nuova pagina", "senza titolo"],
+  "pt": ["início", "inicio", "página inicial", "bem vindo", "bem vindos", "página principal", "página", "nova página", "sem título"],
+  "nl": ["home", "startpagina", "welkom", "hoofdpagina", "pagina", "nieuwe pagina", "naamloos"],
+  "da": ["forside", "hjem", "velkommen", "startside", "side", "ny side", "unavngivet"],
+  "nb": ["hjem", "forside", "startside", "velkommen", "side", "ny side", "uten navn"],
+  "pl": ["strona główna", "start", "witamy", "strona", "nowa strona", "bez tytułu"],
+  "cs": ["úvod", "domů", "úvodní stránka", "vítejte", "stránka", "nová stránka", "bez názvu"],
+  "et": ["avaleht", "kodu", "tere tulemast", "leht", "uus leht"],
+  "ja": ["ホーム", "トップ", "トップページ", "ようこそ", "無題"],
+  "zh": ["首页", "主页", "欢迎", "無標題", "无标题"]
+}

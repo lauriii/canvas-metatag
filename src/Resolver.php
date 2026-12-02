@@ -73,6 +73,11 @@ final class Resolver {
   private const BREADCRUMB = 'block.system_breadcrumb_block';
 
   /**
+   * The highest zero-based page a paged listing's canonical keeps.
+   */
+  private const MAX_PAGE = 9999;
+
+  /**
    * What the dialog calls the facts.
    */
   private const LABELS = [
@@ -147,6 +152,7 @@ final class Resolver {
     private readonly PageContent $content,
     private readonly PageText $pageText,
     private readonly RendererInterface $rendering,
+    private readonly FrontPage $frontPage,
     // The Metatag module's manager (MetatagManagerInterface), when that
     // module is installed (canvas_metatag.services.yml).
     private readonly ?object $metatag = NULL,
@@ -271,7 +277,8 @@ final class Resolver {
       return $facts;
     }
 
-    $langcode ??= $entity?->language()->getId();
+    // A language-neutral entity is read in the default language.
+    $langcode ??= $entity?->language()->isLocked() ? $this->languageManager->getDefaultLanguage()->getId() : $entity?->language()->getId();
     if ($entity !== NULL) {
       $cacheability->addCacheableDependency($this->configFactory->get('system.date'));
       $facts['title']['value'] = (string) $entity->label();
@@ -832,13 +839,12 @@ final class Resolver {
    * the canonical, og:url, every hreflang target and every @id.
    */
   public function url(ContentEntityInterface $entity, CacheableMetadata $cacheability): string {
-    $cacheability->addCacheTags(['config:system.site']);
-    $url = $entity->toUrl('canonical');
-    // The front page setting holds a system path or its alias.
-    $front = (string) $this->configFactory->get('system.site')->get('page.front');
-    if ($front !== '' && '/' . $url->getInternalPath() === $this->aliasManager->getPathByAlias($front, $entity->language()->getId())) {
-      $url = Url::fromRoute('<front>', [], ['language' => $entity->language()]);
-    }
+    // Only in a language where it is the front page: elsewhere the language's
+    // root does not open it (FrontPage).
+    $this->frontPage->addCacheableDependency($cacheability);
+    $url = $this->frontPage->isFront($entity)
+      ? Url::fromRoute('<front>', [], ['language' => $entity->language()])
+      : $entity->toUrl('canonical');
     return $this->publicUrl($url, $cacheability);
   }
 
@@ -890,11 +896,25 @@ final class Resolver {
     $value = function (array $value, string $kind, bool $list = FALSE, int $max = PHP_INT_MAX) use ($entity, &$facts, $cacheability, &$memo): mixed {
       return $this->read($value, $entity, $facts, $kind, $cacheability, $memo, $list, $max);
     };
+    // The front page in the entity's own language (FrontPage): a vague name
+    // there is titled by the site.
+    $front = $this->frontPage->isFront($entity);
+    $site_name = Values::plain($facts['site']['value'], 255);
+    // A language-neutral front page is judged in the default language.
+    $served = $entity->language()->isLocked() ? $this->languageManager->getDefaultLanguage()->getId() : $entity->language()->getId();
+    // Drupal's slogan titles and draws only a front page.
+    $slogan = $front ? $this->inLanguage($served, fn (): string => (string) $this->configFactory->get('system.site')->get('slogan')) : '';
     $texts = Values::texts($effective, static function (array $v, string $form) use ($value): string|array {
       $found = $value($v, $form);
       return is_array($found) ? $found : (is_string($found) ? $found : '');
-    }, $identity['separator'], $layers['site']['title_end'] ?? NULL);
-    $site_name = Values::plain($facts['site']['value'], 255);
+    }, $identity['separator'], $layers['site']['title_end'] ?? NULL, $front ? [
+      'site' => $site_name,
+      // Drupal's own site name, without overrides, names the site too.
+      'site_name' => (string) $this->configFactory->get('system.site')->getOriginal('name', FALSE),
+      'slogan' => $slogan,
+      'names' => $identity['alternate_names'],
+      'langcode' => $served,
+    ] : NULL);
 
     // The canonical may point elsewhere. The entity's own URL stays the
     // identity of its structured data.
@@ -977,9 +997,7 @@ final class Resolver {
     if (preg_match('/\b\d{4}-\d{2}-\d{2} /', json_encode($effective['schema']['props']['openingHoursSpecification'] ?? []))) {
       $cacheability->mergeCacheMaxAge(max(60, $today->modify('tomorrow')->getTimestamp() - $today->getTimestamp()));
     }
-    // The front page in the entity's language, with its prefix.
-    $front = $own === $this->publicUrl(Url::fromRoute('<front>', [], ['language' => $entity->language()]), $cacheability);
-    [$trail, $skipped, $drafts] = $this->trail($entity, $draft, $front, $cacheability);
+    [$trail, $skipped, $drafts, $paged] = $this->trail($entity, $draft, $front, $cacheability);
     $report = SchemaGraph::build([
       'scope' => $entity->getEntityTypeId() === 'canvas_page' ? 'page' : 'template',
       'today' => $today->format('Y-m-d'),
@@ -992,7 +1010,13 @@ final class Resolver {
       'modified' => $facts['modified']['value'],
       'timezone' => $this->timezone(),
       'currency' => $this->site($cacheability)['currency'],
-      'identity' => ['kind' => $identity['kind'], 'name' => $site_name, 'same_as' => $identity['same_as']],
+      'identity' => [
+        'kind' => $identity['kind'],
+        'name' => $site_name,
+        'same_as' => $identity['same_as'],
+        'alternate_names' => $identity['alternate_names'],
+      ],
+      'front' => $front,
       'logo' => $identity['logo'] === '' ? NULL : $this->image($identity['logo'], $cacheability),
       'image' => $first ?? $image,
       'breadcrumb' => $trail,
@@ -1009,6 +1033,12 @@ final class Resolver {
       $own['description']['value'] = $texts['description'];
       return implode('', (array) $this->read($v, $entity, $own, $kind, $cacheability, $memo));
     });
+    // A paged listing's page keeps its page (design D6).
+    if ($paged && $addressed && $canonical === $own) {
+      $cacheability->addCacheContexts(['url.query_args:page']);
+      $page = self::page($request?->query->all()['page'] ?? NULL);
+      $canonical .= $page === '' ? '' : (str_contains($canonical, '?') ? '&' : '?') . 'page=' . $page;
+    }
     $og_type = SchemaGraph::types()[$effective['schema']['type'] ?? 'WebPage']['og_type'] ?? 'website';
     // Where the front page's identity and website nodes are judged, and the
     // addresses report() judges them with.
@@ -1026,21 +1056,19 @@ final class Resolver {
       'social_title' => $texts['social_title'],
       'site' => $site_name,
       'title' => $facts['title']['value'],
+      // A front page titled by the site shares the site card.
+      'home' => !empty($texts['home']),
+      'slogan' => Values::plain($slogan, 255),
+      'description' => $texts['social_description'],
     ], $report, $cacheability);
 
     // Each published translation the hreflang links name, and their locales.
-    $alternates = [];
-    foreach ($addressed ? array_keys($entity->getTranslationLanguages()) : [] as $langcode) {
-      $translation = $entity->getTranslation($langcode);
-      if (!$translation instanceof EntityPublishedInterface || $translation->isPublished()) {
-        $alternates[$langcode] = $this->url($translation, $cacheability);
-      }
-    }
+    $alternates = $addressed ? $this->alternates($entity, $front, $cacheability) : [];
     $country = (string) $this->configFactory->get('system.date')->get('country.default');
     $locale = $entity->language()->isLocked() ? '' : OgLocale::of($entity->language()->getId(), $country);
     // Each other locale once: two langcodes can share one ("en" and
     // "en-x-simple"), and the page's own is no alternate.
-    $others = count($alternates) > 1 ? array_diff(array_keys($alternates), [$entity->language()->getId()]) : [];
+    $others = count($alternates) > 1 ? array_diff(array_keys($alternates), [$entity->language()->getId(), 'x-default']) : [];
     $other_locales = array_map(static fn ($langcode): string => OgLocale::of((string) $langcode, $country), $others);
     $locales = array_map(
       static fn (string $other): array => ['property' => 'og:locale:alternate', 'content' => $other],
@@ -1090,8 +1118,7 @@ final class Resolver {
 
     $link = [['rel' => 'canonical', 'href' => $canonical]];
     if (count($alternates) > 1) {
-      $default = $entity->getUntranslated()->language()->getId();
-      foreach ($alternates + (isset($alternates[$default]) ? ['x-default' => $alternates[$default]] : []) as $hreflang => $href) {
+      foreach ($alternates as $hreflang => $href) {
         $link[] = ['rel' => 'alternate', 'hreflang' => (string) $hreflang, 'href' => $href];
       }
     }
@@ -1175,10 +1202,66 @@ final class Resolver {
     ];
     // The card it would share, for a sample of a choice not saved yet
     // (cardInput()). Given the entity, so the map's value holds no key.
+    // A front page titled by the site shares the site card, as sent() draws.
     $card = fn (ContentEntityInterface $entity, CacheableMetadata $cacheability): array => $share['card']
-      ?? $this->card($entity, $texts['social_title'], $report['type'], $report['graph'], $report['url'], $cacheability);
+      ?? (!empty($texts['home'])
+        ? $this->siteCard($entity, Values::plain($slogan, 255), $texts['social_description'], $cacheability)
+        : $this->card($entity, $texts['social_title'], $report['type'], $report['graph'], $report['url'], $cacheability));
     $this->resolved[$entity] = ['request' => $request, 'draft' => $draft, 'result' => $result, 'card' => $card];
     return $result;
+  }
+
+  /**
+   * The address of each published version the hreflang links name.
+   *
+   * The entity's published translations; for a front page that is another
+   * entity in another language, the published front page of each language
+   * instead (design D4), each with its own cache tags. With more than one,
+   * `x-default` names the site's default language, else the original; in a
+   * cluster of front pages there is no single original, so only the default
+   * language's: every member carries the same set.
+   *
+   * @return array<string, string>
+   *   By langcode, then `x-default`.
+   */
+  private function alternates(ContentEntityInterface $entity, bool $front, CacheableMetadata $cacheability): array {
+    $map = $this->frontPage->entities();
+    $members = [];
+    $cluster = count(array_unique(array_map(static fn (array $one): string => $one['entity_type'] . ':' . $one['id'], $map))) > 1;
+    // A translation of a cluster member that is not a front page lists its
+    // entity's translations that are not front pages either: a front page
+    // lists the other front pages, never it, and a pair that is not
+    // reciprocal is ignored (design D4).
+    $skip = $cluster && !$front
+      ? array_keys(array_filter($map, static fn (array $one): bool => $one['entity_type'] === $entity->getEntityTypeId() && $one['id'] === (string) $entity->id()))
+      : [];
+    $cluster = $cluster && $front;
+    if ($cluster) {
+      foreach ($map as $langcode => $one) {
+        $other = $this->entityTypeManager->getStorage($one['entity_type'])->load($one['id']);
+        if ($other instanceof ContentEntityInterface && $other->hasTranslation((string) $langcode)) {
+          $cacheability->addCacheableDependency($other);
+          $members[$langcode] = $other->getTranslation((string) $langcode);
+        }
+      }
+    }
+    else {
+      foreach (array_diff(array_keys($entity->getTranslationLanguages()), $skip) as $langcode) {
+        $members[$langcode] = $entity->getTranslation($langcode);
+      }
+    }
+    $alternates = [];
+    foreach ($members as $langcode => $translation) {
+      if (!$translation instanceof EntityPublishedInterface || $translation->isPublished()) {
+        $alternates[$langcode] = $this->url($translation, $cacheability);
+      }
+    }
+    if (count($alternates) < 2) {
+      return $alternates;
+    }
+    $default = $this->languageManager->getDefaultLanguage()->getId();
+    $default = isset($alternates[$default]) || $cluster ? $default : $entity->getUntranslated()->language()->getId();
+    return $alternates + (isset($alternates[$default]) ? ['x-default' => $alternates[$default]] : []);
   }
 
   /**
@@ -1348,10 +1431,12 @@ final class Resolver {
    * head is built without them. A trail that cannot be built costs the
    * trail only, reported as its breadcrumb's error.
    *
-   * @return array{0: list<array{name: string, url: string, home: bool}>|null, 1: list<array>, 2: list<string>}
+   * @return array{0: list<array{name: string, url: string, home: bool}>|null, 1: list<array>, 2: list<string>, 3: bool}
    *   The trail when a breadcrumb renders on the page, else NULL; what was
-   *   skipped (Sources::instances()); and the labels of the parts of the
-   *   page's chrome read from their drafts (Sources::tree()).
+   *   skipped (Sources::instances()); the labels of the parts of the
+   *   page's chrome read from their drafts (Sources::tree()); and whether
+   *   the page's or its template's tree holds a listing with a pager
+   *   (paged()).
    */
   private function trail(ContentEntityInterface $entity, bool $draft, bool $front, CacheableMetadata $cacheability): array {
     $log = fn (string $what, \Throwable $e) => $this->loggers->get('canvas_metatag')->warning('@what of @type @id could not be read: @message', [
@@ -1366,22 +1451,92 @@ final class Resolver {
     }
     catch (\Throwable $e) {
       $log('The components', $e);
-      return [NULL, [['uuid' => '', 'component' => '', 'label' => '', 'reason' => 'error']], []];
+      return [NULL, [['uuid' => '', 'component' => '', 'label' => '', 'reason' => 'error']], [], FALSE];
     }
     $drafts = array_values(array_filter(array_map(static fn (array $part): string => $part['owner'] === 'region' ? $part['draft'] : '', $tree)));
+    try {
+      $paged = $this->paged($instances, $cacheability);
+    }
+    catch (\Throwable $e) {
+      // The page folds its page parameter away, as without a listing.
+      $log('The listings', $e);
+      $paged = FALSE;
+    }
     // The front page shows no trail.
     $shown = $front ? [] : array_filter($instances, static fn (array $instance): bool => $instance['component'] === self::BREADCRUMB);
     if ($shown === []) {
-      return [NULL, $skipped, $drafts];
+      return [NULL, $skipped, $drafts, $paged];
     }
     try {
-      return [$this->breadcrumb($entity, $cacheability), $skipped, $drafts];
+      return [$this->breadcrumb($entity, $cacheability), $skipped, $drafts, $paged];
     }
     catch (\Throwable $e) {
       $log('The breadcrumb trail', $e);
       $part = array_intersect_key(reset($shown), array_flip(['uuid', 'component', 'label', 'owner']));
-      return [NULL, [...$skipped, $part + ['reason' => 'error']], $drafts];
+      return [NULL, [...$skipped, $part + ['reason' => 'error']], $drafts, $paged];
     }
+  }
+
+  /**
+   * Whether the page's own tree, or its template's, holds a paged listing.
+   *
+   * A Views block (Canvas's `block.views_block.{view}-{display}` component)
+   * whose display has a pager that pages: full or mini. Not the page's
+   * chrome, which every page shares. UPSTREAM(canvas): the component id
+   * format and the Views pager option (ARCHITECTURE §11,
+   * CoupledHeadTest::testPagedListing).
+   *
+   * @param list<array{component: string, owner: string}> $instances
+   *   What Sources::instances() gave.
+   * @param \Drupal\Core\Cache\CacheableMetadata $cacheability
+   *   Gets the views read.
+   */
+  private function paged(array $instances, CacheableMetadata $cacheability): bool {
+    foreach ($instances as $instance) {
+      if ($instance['owner'] === 'region' || !preg_match('/^block\.views_block\.([a-z0-9_]+)-([a-z0-9_]+)$/', $instance['component'], $match)) {
+        continue;
+      }
+      $view = $this->entityTypeManager->getStorage('view')->load($match[1]);
+      if ($view === NULL) {
+        continue;
+      }
+      $cacheability->addCacheableDependency($view);
+      // Read, not getDisplay(): that returns by reference and would add a
+      // display a component names but the view no longer has.
+      $displays = (array) $view->get('display');
+      if (!isset($displays[$match[2]])) {
+        continue;
+      }
+      // A display's own pager, else the default display's.
+      $pager = $displays[$match[2]]['display_options']['pager'] ?? $displays['default']['display_options']['pager'] ?? [];
+      if (in_array($pager['type'] ?? '', ['full', 'mini'], TRUE)) {
+        return TRUE;
+      }
+    }
+    return FALSE;
+  }
+
+  /**
+   * A pager's `page` parameter as a canonical keeps it, or ''.
+   *
+   * Digits and commas only (one zero-based page per pager); trailing first
+   * pages dropped, and all-first is no parameter. A page past
+   * self::MAX_PAGE is no parameter either: an out-of-range number must not
+   * make a new address for the listing's last page (a crawl trap).
+   */
+  public static function page(mixed $page): string {
+    if (!is_string($page) || !preg_match('/^\d+(,\d+)*$/D', $page)) {
+      return '';
+    }
+    $pages = array_map(static fn (string $one): string => ltrim($one, '0'), explode(',', $page));
+    if (max(array_map('strlen', $pages)) > strlen((string) self::MAX_PAGE) || max(array_map('intval', $pages)) > self::MAX_PAGE) {
+      return '';
+    }
+    $pages = array_map('intval', $pages);
+    while ($pages !== [] && end($pages) === 0) {
+      array_pop($pages);
+    }
+    return implode(',', $pages);
   }
 
   /**
@@ -1405,7 +1560,7 @@ final class Resolver {
     $name = $url->getRouteName();
     $match = new RouteMatch($name, $this->routeProvider->getRouteByName($name), [$entity->getEntityTypeId() => $entity], array_map('strval', $url->getRouteParameters()));
     $request = $this->requestStack->getCurrentRequest();
-    $base = (string) $request?->getBasePath();
+    $base = (string) $request?->getBaseUrl();
     $path = $this->requestContext->getPathInfo();
     // Another language than the request's: its aliases, its titles and its
     // "Home", negotiated from a request for the entity's own address.
@@ -1572,6 +1727,22 @@ final class Resolver {
   }
 
   /**
+   * The site card a front page titled by the site shares (design D10).
+   *
+   * The brand in the page's language, with Drupal's slogan as its line,
+   * left out when it is the description shared beside the card.
+   */
+  private function siteCard(ContentEntityInterface $entity, string $slogan, string $description, CacheableMetadata $cacheability): array {
+    $line = ShareText::clean($slogan) === ShareText::clean($description) ? '' : $slogan;
+    return [
+      'layout' => 'site',
+      'line' => $line,
+      'dir' => $entity->language()->getDirection() === LanguageInterface::DIRECTION_RTL ? 'R' : 'L',
+      'langcode' => $entity->language()->getId(),
+    ] + $this->brand($entity->language()->getId(), $cacheability);
+  }
+
+  /**
    * What Site › Sharing draws its samples with.
    *
    * The brand in the default language, with the name, logo and colour being
@@ -1661,8 +1832,10 @@ final class Resolver {
    *   The chain's image, with its source.
    * @param array $identity
    *   The identity.
-   * @param array{social_title: string, site: string, title: string} $words
-   *   The og:title, the Site name and the Title fact.
+   * @param array{social_title: string, site: string, title: string, home: bool, slogan: string, description: string} $words
+   *   The og:title, the Site name and the Title fact; whether the page is a
+   *   front page titled by the site (Values::texts()), whose card is the site
+   *   card with Drupal's slogan as its line; the shared description.
    * @param array $report
    *   What SchemaGraph::build() reported, with the graph.
    * @param \Drupal\Core\Cache\CacheableMetadata $cacheability
@@ -1677,9 +1850,16 @@ final class Resolver {
     $fallback = $identity['share_fallback'];
     $share = $image === NULL ? NULL : $this->made($image, $made);
     if ($image === NULL && $made && $fallback === 'card') {
-      $card = $this->card($entity, $words['social_title'], $report['type'], $report['graph'], $report['url'], $cacheability);
-      $text = ShareText::clean($card['title']);
-      $share = $text !== '' && ShareText::tokens($text, 'title') !== NULL ? ['card' => $card] : NULL;
+      if ($words['home']) {
+        $card = $this->siteCard($entity, $words['slogan'], $words['description'], $cacheability);
+        $text = ShareText::clean($card['site_name']);
+        $share = ($text !== '' && ShareText::tokens($text, 'title') !== NULL) || $card['logo'] !== NULL ? ['card' => $card] : NULL;
+      }
+      else {
+        $card = $this->card($entity, $words['social_title'], $report['type'], $report['graph'], $report['url'], $cacheability);
+        $text = ShareText::clean($card['title']);
+        $share = $text !== '' && ShareText::tokens($text, 'title') !== NULL ? ['card' => $card] : NULL;
+      }
     }
     // No card can be made: the site's image.
     if ($image === NULL && $share === NULL && $fallback === 'card') {
@@ -1713,7 +1893,9 @@ final class Resolver {
     $made = ['width' => ShareCard::W, 'height' => ShareCard::H];
     $rows = match (TRUE) {
       isset($share['card']) => ['url' => $url(), 'type' => 'image/png'] + $made + [
-        'alt' => implode(', ', array_filter([$words['social_title'], $words['site']], 'strlen')),
+        'alt' => ($share['card']['layout'] ?? 'page') === 'site'
+          ? implode(': ', array_filter([$words['site'], $share['card']['line']], 'strlen'))
+          : implode(', ', array_filter([$words['social_title'], $words['site']], 'strlen')),
       ],
       isset($share['file']) => ['url' => $url(), 'type' => 'image/jpeg'] + $made,
       default => ['url' => $image['url'], 'type' => $image['mime']] + array_intersect_key($image, $made),
@@ -1933,11 +2115,18 @@ final class Resolver {
    * An absolute address of a made image, on Drupal's own host.
    *
    * Without a language prefix or an alias: the address is the same in
-   * every interface language.
+   * every interface language. Without the script name of a request through
+   * index.php, as publicUrl().
    */
   private function madeUrl(string $route, array $parameters, CacheableMetadata $cacheability, array $query = []): string {
     $cacheability->addCacheContexts(['url.site']);
-    return Url::fromRoute($route, $parameters, ['absolute' => TRUE, 'path_processing' => FALSE, 'query' => $query])->toString(TRUE)->getGeneratedUrl();
+    $url = Url::fromRoute($route, $parameters, ['path_processing' => FALSE, 'query' => $query]);
+    $request = $this->requestStack->getCurrentRequest();
+    $path = $url->toString(TRUE)->getGeneratedUrl();
+    if ($request === NULL || !str_starts_with($path, $request->getBaseUrl() . '/')) {
+      return $url->setAbsolute()->toString(TRUE)->getGeneratedUrl();
+    }
+    return $request->getSchemeAndHttpHost() . $request->getBasePath() . substr($path, strlen($request->getBaseUrl()));
   }
 
   /**
@@ -2036,7 +2225,9 @@ final class Resolver {
       // on the Drupal domain; nothing maps a language to a frontend host.
       return $path;
     }
-    $base = (string) $this->requestStack->getCurrentRequest()?->getBasePath();
+    // The base URL holds the script name of a request through index.php:
+    // no address carries it.
+    $base = (string) $this->requestStack->getCurrentRequest()?->getBaseUrl();
     return $this->origin($cacheability)['url'] . substr($path, strlen($base));
   }
 
@@ -2268,7 +2459,7 @@ final class Resolver {
       // Only tags that could pass are generated: the others' tokens would
       // cost work, and a visitor's token in one would drop the whole layer.
       $definitions = $this->metatag->sortedTags();
-      $tags = array_filter($this->metatag->tagsFromEntityWithDefaults($entity), static fn (int|string $id): bool => !isset($definitions[$id]['name']) || self::metatagMayPass((string) $definitions[$id]['name']), ARRAY_FILTER_USE_KEY);
+      $tags = array_filter($this->metatagDefaults($entity), static fn (int|string $id): bool => !isset($definitions[$id]['name']) || self::metatagMayPass((string) $definitions[$id]['name']), ARRAY_FILTER_USE_KEY);
       // Token replacement bubbles into the render context it runs in.
       $elements = $this->rendering->executeInRenderContext($context, fn (): array => $this->metatag->generateRawElements($tags, $entity, $bubbled));
       if (!$context->isEmpty()) {
@@ -2315,6 +2506,27 @@ final class Resolver {
       }
     }
     return Values::readTags($rows, 'metatag');
+  }
+
+  /**
+   * The Metatag module's tags of an entity, with its defaults.
+   *
+   * On the front page in the entity's language (FrontPage), as the module
+   * merges them on its own front page: the entity's own tags, then the
+   * enabled front page defaults, then the global defaults; the entity
+   * type's and the bundle's are not used there. Elsewhere, or without
+   * enabled front page defaults, as the module merges them for an entity.
+   */
+  private function metatagDefaults(ContentEntityInterface $entity): array {
+    $storage = $this->entityTypeManager->getStorage('metatag_defaults');
+    $front = $this->frontPage->isFront($entity) ? $storage->load('front') : NULL;
+    if ($front === NULL || !$front->status()) {
+      return $this->metatag->tagsFromEntityWithDefaults($entity);
+    }
+    $global = $storage->load('global');
+    $own = $this->metatag->tagsFromEntity($entity);
+    // Without global defaults the module gives an entity's own tags only.
+    return $global === NULL || !$global->status() ? $own : $own + (array) $front->get('tags') + (array) $global->get('tags');
   }
 
   /**

@@ -376,6 +376,9 @@ final class PageDraftTest extends CanvasKernelTestBase {
       // Nothing stored was refused, and the source has no items to copy.
       'refused' => NULL,
       'source' => NULL,
+      // Not the home page, and a page governs no other.
+      'front' => NULL,
+      'governs_front' => NULL,
     ], array_diff_key($state['target'], array_flip(['scope', 'entity_type', 'id', 'translatable'])));
     self::assertSame('Precios', $state['preview']['label']);
 

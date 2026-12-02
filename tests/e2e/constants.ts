@@ -138,6 +138,8 @@ export const USERS = {
   admin: user('e2e_admin'),
   /** Holds "edit canvas metatag" but cannot edit any Canvas page. */
   viewer: user('e2e_viewer'),
+  /** An admin who may also administer site configuration ("Set as homepage" in Canvas). */
+  siteAdmin: user('e2e_site_admin'),
 } as const;
 
 /** The dialog's four test ids. */
