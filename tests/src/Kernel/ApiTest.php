@@ -1924,6 +1924,18 @@ final class ApiTest extends CanvasKernelTestBase {
     ], ['langcode' => 'en']);
     self::assertSame(422, $response->getStatusCode());
     self::assertSame(['tags.0.key' => 'og:title is set in Social › Title.'], self::decodeResponse($response)['error']['fields']);
+    // A stored value at its longest, sent back one character longer: the
+    // new text is refused, never cut back to the stored value and saved.
+    $long = static fn (int $length): array => [
+      'tags' => [
+        ['element' => 'meta', 'attr' => 'name', 'key' => 'rating', 'value' => ['text' => str_repeat('a', $length)]],
+      ],
+    ];
+    $response = $this->putDraft($path, $page, $long(1000), ['langcode' => 'en']);
+    self::assertSame(200, $response->getStatusCode(), (string) $response->getContent());
+    $response = $this->putDraft($path, $page, $long(1001), ['langcode' => 'en']);
+    self::assertSame(422, $response->getStatusCode());
+    self::assertSame(['tags.0.value' => 'Use at most 1000 characters.'], self::decodeResponse($response)['error']['fields']);
 
     // A type's stop date links to a date field, never to text.
     $this->setUpCurrentUser(permissions: [...self::VISITOR, ContentTemplate::ADMIN_PERMISSION, 'edit canvas metatag']);

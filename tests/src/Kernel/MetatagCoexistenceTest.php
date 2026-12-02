@@ -299,6 +299,14 @@ final class MetatagCoexistenceTest extends CanvasKernelTestBase {
     // An address that is no file of a media item.
     $this->setGlobalDefaults(['og_image' => 'https://cdn.example.com/og.png']);
     self::assertSame(['url' => 'https://cdn.example.com/og.png', 'media' => NULL], $state());
+    // The same path on another host is not this site's file.
+    $elsewhere = preg_replace('#^(https?://)[^/]+#', '$1other.example.com', $url);
+    $this->setGlobalDefaults(['og_image' => $elsewhere]);
+    self::assertSame(['url' => $elsewhere, 'media' => NULL], $state());
+    // The path alone is this site's file.
+    $path = (string) parse_url($url, PHP_URL_PATH);
+    $this->setGlobalDefaults(['og_image' => $path]);
+    self::assertSame(['url' => $path, 'media' => $media->uuid()], $state());
     // An unpublished media item is not offered.
     $media->setUnpublished()->save();
     $this->forgetAccess();

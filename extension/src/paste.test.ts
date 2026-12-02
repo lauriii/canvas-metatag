@@ -93,6 +93,14 @@ describe('Paste a snippet', () => {
     expect(reviewElements([el('meta', { name: 'y', content: 'y' }), el('meta', { name: 'z', content: 'z' })], 'page', policy, [...rows, off]).verdicts?.[1].row).toBeUndefined();
   });
 
+  it('does not count a key turned off towards the ten of that key', () => {
+    const off: TagRow = { element: 'meta', attr: 'name', key: 'note', off: true };
+    const pasted = Array.from({ length: 11 }, (_, n) => el('meta', { name: 'note', content: `n${n}` }));
+    const verdicts = reviewElements(pasted, 'page', policy, [off]).verdicts ?? [];
+    expect(verdicts.filter((one) => one.row)).toHaveLength(10);
+    expect(verdicts[10].verdict).toBe(policy.messages.per_key.replace('%key', 'note').replace(/\.$/, ''));
+  });
+
   it('says when there is nothing to read, or too much', () => {
     expect(reviewElements([], 'page', policy, [])).toEqual({ error: 'No meta or link tag found. Paste the whole tag, starting with <meta or <link.' });
     expect(reviewElements([el('script', {})], 'page', policy, [])).toEqual({ error: 'No meta or link tag found. Paste the whole tag, starting with <meta or <link.' });

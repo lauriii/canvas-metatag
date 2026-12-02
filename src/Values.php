@@ -1724,8 +1724,16 @@ final class Values {
 
   /**
    * Other tags cleaned in read mode, for a scope or for 'metatag'.
+   *
+   * @param array $rows
+   *   The rows.
+   * @param string $scope
+   *   One of 'page', 'template', 'site', 'metatag'.
+   * @param array|null $errors
+   *   Set to what cleaning refused or changed (a value cut back to its
+   *   longest), by dotted path.
    */
-  public static function readTags(array $rows, string $scope): array {
+  public static function readTags(array $rows, string $scope, ?array &$errors = NULL): array {
     $errors = [];
     return self::tags(array_values($rows), $scope, NULL, $errors);
   }

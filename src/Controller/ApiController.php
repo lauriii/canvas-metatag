@@ -499,7 +499,12 @@ final class ApiController implements ContainerInjectionInterface {
     $public = $this->fileUrlGenerator->generateAbsoluteString('public://');
     $path = parse_url($url, PHP_URL_PATH);
     $base = (string) parse_url($public, PHP_URL_PATH);
-    $uri = is_string($path) && str_starts_with($path, $base) ? 'public://' . rawurldecode(substr($path, strlen($base))) : NULL;
+    // A file of this site only: an address on another host is no local file,
+    // whatever its path.
+    $host = parse_url($url, PHP_URL_HOST);
+    $here = $host === NULL
+      || (strtolower($host) === strtolower((string) parse_url($public, PHP_URL_HOST)) && parse_url($url, PHP_URL_PORT) === parse_url($public, PHP_URL_PORT));
+    $uri = $here && is_string($path) && str_starts_with($path, $base) ? 'public://' . rawurldecode(substr($path, strlen($base))) : NULL;
     $files = $uri === NULL ? [] : $this->entityTypeManager->getStorage('file')->loadByProperties(['uri' => $uri]);
     $file = reset($files);
     $media = NULL;
@@ -949,11 +954,14 @@ final class ApiController implements ContainerInjectionInterface {
       $kept = [];
       foreach ($sent['tags'] as $index => $row) {
         $paths = array_flip(preg_grep('/^tags\.' . preg_quote((string) $index, '/') . '(\.|$)/', $rows) ?: []);
-        $read = is_array($row) ? Values::readTags([$row], $scope) : [];
+        $altered = [];
+        $read = is_array($row) ? Values::readTags([$row], $scope, $altered) : [];
         if (!$paths) {
           $kept[] = $row;
         }
-        elseif ($read && $in($read[0], $current['tags'] ?? [])) {
+        // Not a row cleaning changed: a value cut back to the stored one is
+        // new text lost, not the stored row sent back.
+        elseif ($read && !$altered && $in($read[0], $current['tags'] ?? [])) {
           $kept[] = $row;
           $carriedRows[] = [$read[0], array_intersect_key($errors, $paths)];
           $errors = array_diff_key($errors, $paths);
