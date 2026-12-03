@@ -141,7 +141,7 @@ final class PageDraftTest extends CanvasKernelTestBase {
     // Sent in another order, to prove the response order is canonical.
     $response = $this->put($page, ['title' => ['text' => 'Plans'], 'robots' => ['noindex' => TRUE]], self::EDITOR, $layout['autoSaves']);
     self::assertSame(Response::HTTP_OK, $response->getStatusCode());
-    self::assertSame('{"values":' . self::ENCODED . '}', $response->getContent());
+    self::assertSame(self::ENCODED, self::echoed($response));
 
     $entry = $this->autoSave()->getAutoSaveEntity($page, TRUE);
     self::assertSame(self::EDITOR, $entry->clientId);
@@ -233,7 +233,7 @@ final class PageDraftTest extends CanvasKernelTestBase {
     self::assertSame(Response::HTTP_OK, $this->put($page, self::VALUES, self::EDITOR)->getStatusCode());
     self::assertNotNull($this->draft($page));
     $response = $this->put($page, [], self::EDITOR);
-    self::assertSame('{"values":{}}', $response->getContent());
+    self::assertSame('{}', self::echoed($response));
     self::assertNull($this->draft($page));
 
     $page = $this->createPage(['canvas_metatag' => self::ENCODED]);
@@ -420,10 +420,12 @@ final class PageDraftTest extends CanvasKernelTestBase {
     $english = function (array $values) use ($page): void {
       self::assertSame(Response::HTTP_OK, $this->put($this->stored($page), $values, self::EDITOR)->getStatusCode());
     };
-    $french = function (string $title) use ($page): void {
+    $french = function (string $title) use ($page, $query): void {
       $response = $this->put($this->stored($page)->getTranslation('fr'), ['title' => ['text' => $title]], self::EDITOR, langcode: 'fr');
-      // The echo is what the dialog shows.
-      self::assertSame('{"values":{"title":{"text":' . json_encode($title) . '}}}', $response->getContent());
+      // The echo is what the dialog shows, and the head beside it the one
+      // its read-back gives.
+      self::assertSame('{"title":{"text":' . json_encode($title) . '}}', self::echoed($response));
+      self::assertSame(self::decodeResponse($this->request(Request::create($query)))['resolved'], self::decodeResponse($response)['resolved']);
     };
     $stored = fn (): array => Values::decode($this->stored($page)->getTranslation('fr')->get('canvas_metatag')->value);
 
@@ -488,7 +490,7 @@ final class PageDraftTest extends CanvasKernelTestBase {
       $response = $this->put($this->stored($page)->getTranslation($langcode), $values, self::EDITOR, langcode: $langcode);
       self::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
       // The echo is what is stored (key order aside).
-      self::assertEquals(['values' => $values], self::decodeResponse($response));
+      self::assertEquals($values, self::decodeResponse($response)['values']);
     };
     self::assertSame(Response::HTTP_OK, $this->put($this->stored($page), ['schema' => ['type' => 'Article']], self::EDITOR)->getStatusCode());
 
@@ -689,6 +691,13 @@ final class PageDraftTest extends CanvasKernelTestBase {
   private function product(Page $page): ?array {
     $graph = $this->container->get(Resolver::class)->resolve($page)['head']['script'][0]['textContent']['@graph'];
     return array_values(array_filter($graph, static fn (array $node): bool => $node['@type'] === 'Product'))[0] ?? NULL;
+  }
+
+  /**
+   * The values a draft write echoes, as JSON.
+   */
+  private static function echoed(Response $response): string {
+    return (string) json_encode(json_decode((string) $response->getContent())->values);
   }
 
   /**

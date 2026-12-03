@@ -390,6 +390,50 @@ final class SearchFeaturesTest extends UnitTestCase {
   }
 
   /**
+   * Business details: a local business identity, judged on the home page.
+   *
+   * Search-features "Business details are a search feature".
+   */
+  public function testBusinessDetails(): void {
+    $logo = ['url' => 'https://example.com/files/logo.png', 'width' => 512, 'height' => 512];
+    $address = ['street' => 'Mill Road 4', 'postal_code' => '33100', 'locality' => 'Tampere'];
+    $address += ['region' => '', 'country' => 'FI'];
+    $store = static fn (array $more): array => [
+      'url' => self::HOME,
+      'logo' => $logo,
+      'identity' => $more + [
+        'kind' => 'organization',
+        'name' => 'Humanify Studio',
+        'same_as' => [],
+        'subtype' => 'Store',
+        'address' => $address,
+      ],
+    ];
+    // A store with an address but no hours: it can show, and the hours help.
+    $plain = self::verdicts([], $store([]));
+    self::assertSame('ready', $plain['business-details']['verdict']);
+    self::assertSame([
+      ['path' => 'telephone', 'site' => 'identity.telephone'],
+      ['path' => 'openingHoursSpecification', 'site' => 'identity.opening_hours'],
+    ], $plain['business-details']['helps']);
+    // The publisher is no place a page is about; it is an organization, and
+    // its logo is judged as one.
+    self::assertArrayNotHasKey('local-business', $plain);
+    self::assertSame(['verdict' => 'ready'], $plain['organization-logo']);
+    // With hours and a telephone, nothing more helps.
+    $full = self::verdicts([], $store(['opening_hours' => 'Mo-Fr 09:00-17:00', 'telephone' => '+1 555 0100']));
+    self::assertSame(['verdict' => 'ready'], $full['business-details']);
+    // Without an address it needs one.
+    $nowhere = self::verdicts([], $store(['address' => []]));
+    self::assertSame([['path' => 'address', 'site' => 'identity.address']], $nowhere['business-details']['missing']);
+    // An organization with an address is not evaluated, nor is a person.
+    self::assertArrayNotHasKey('business-details', self::verdicts([], $store(['subtype' => 'Organization'])));
+    self::assertArrayNotHasKey('business-details', self::verdicts([], $store(['kind' => 'person'])));
+    // Any other page: not judged there.
+    self::assertArrayNotHasKey('business-details', self::verdicts([], ['url' => self::URL] + $store([])));
+  }
+
+  /**
    * A breadcrumb trail can show from two items.
    */
   public function testBreadcrumb(): void {
@@ -552,6 +596,9 @@ final class SearchFeaturesTest extends UnitTestCase {
       ],
     ]);
     self::assertSame('ready', $place('Restaurant')['local-business']['verdict']);
+    // A place is never the publisher: no "Business details · Not shown
+    // here" beside its own line.
+    self::assertArrayNotHasKey('business-details', $place('Restaurant'));
     // An address without its country is no address: the verdict names it.
     $incomplete = self::verdicts(['type' => 'LocalBusiness', 'props' => ['address_addressLocality' => 'Tampere']]);
     self::assertSame('needs', $incomplete['local-business']['verdict']);

@@ -153,6 +153,7 @@ final class Resolver {
     private readonly PageText $pageText,
     private readonly RendererInterface $rendering,
     private readonly FrontPage $frontPage,
+    private readonly Publisher $publisherLinks,
     // The Metatag module's manager (MetatagManagerInterface), when that
     // module is installed (canvas_metatag.services.yml).
     private readonly ?object $metatag = NULL,
@@ -270,9 +271,10 @@ final class Resolver {
     $identity = $this->site($cacheability)['identity'];
     // With their overrides: a translated site name varies by language.
     $cacheability->addCacheableDependency($this->configFactory->get('system.site'));
-    $facts['site']['value'] = $identity['name'] !== '' ? $identity['name'] : (string) $this->configFactory->get('system.site')->get('name');
     // The publisher: a reference to the site's own identity, by its name.
-    $facts['identity']['value'] = $facts['site']['value'];
+    $facts['identity']['value'] = $identity['name'] !== '' ? $identity['name'] : (string) $this->configFactory->get('system.site')->get('name');
+    // The website's own name when it has one apart from the publisher's.
+    $facts['site']['value'] = $identity['site_name'] !== '' ? $identity['site_name'] : $facts['identity']['value'];
     if ($entity === NULL && $bundle === NULL) {
       return $facts;
     }
@@ -300,7 +302,7 @@ final class Resolver {
         $facts['title']['value'] = $this->content->read($entity, $cacheability)['heading'] ?: $facts['title']['value'];
       }
       $facts['description']['value'] = (string) $entity->get('description')->value;
-      if (trim($facts['description']['value']) === '') {
+      if (trim($facts['description']['value']) === '' && !$this->siteDescription($facts, $entity, $identity, $own)) {
         $facts['description']['value'] = Values::sentences($this->pageText->description($entity, $cacheability), 160, $own);
         // The dialog says so ("From the page's text").
         $facts['description']['derived'] = $facts['description']['value'] !== '';
@@ -373,6 +375,11 @@ final class Resolver {
         return $facts;
       }
     }
+    // The owned front page's text cut to sentences is not a description of
+    // its own: the site's description comes first (design D7).
+    if ($entity !== NULL && $this->siteDescription($facts, $entity, $identity, $langcode)) {
+      return $facts;
+    }
     // Else the first formatted or long text with text, cut to its sentences.
     foreach ($entity === NULL ? [] : $longs as $name => $label) {
       $items = $entity->get($name);
@@ -388,6 +395,36 @@ final class Resolver {
       $facts['description']['via'] = $via;
     }
     return $facts;
+  }
+
+  /**
+   * Describes the owned front page by the site's description.
+   *
+   * Only while it has no description of its own, cut as any derived one;
+   * never by the slogan, and no other page is. The site's description is
+   * written in the default language: a translation is not described by it.
+   *
+   * @return bool
+   *   Whether it was.
+   */
+  private function siteDescription(array &$facts, ContentEntityInterface $entity, array $identity, string $langcode): bool {
+    if ($identity['description'] === '' || !$this->inDefaultLanguage($entity, $langcode) || !$this->frontPage->isFront($entity)) {
+      return FALSE;
+    }
+    $facts['description']['value'] = Values::sentences($identity['description'], 160, $langcode);
+    // The dialog says so ("From the site's description").
+    $facts['description']['derived'] = TRUE;
+    $facts['description']['site'] = TRUE;
+    return TRUE;
+  }
+
+  /**
+   * Whether a page is served in the default language, or has none.
+   *
+   * What the site's description says is in the default language.
+   */
+  private function inDefaultLanguage(ContentEntityInterface $entity, string $langcode): bool {
+    return $entity->language()->isLocked() || $langcode === $this->languageManager->getDefaultLanguage()->getId();
   }
 
   /**
@@ -653,10 +690,10 @@ final class Resolver {
    * in the host's language, is NULL: a published page whose translation is
    * not is never named by that translation.
    *
-   * @return array{name: string, url: string, type?: string, id?: string, address?: array, complete?: bool}|null
+   * @return array{name: string, url: string, type?: string, id?: string, address?: array, complete?: bool, publisher?: true}|null
    *   `type`: the schema.org type of its main thing; `id`: that node's @id;
    *   `address`: its PostalAddress, when complete; `complete`: a course with
-   *   a summary.
+   *   a summary; `publisher`: a profile about the publisher, a person.
    */
   public function target(mixed $entity, string $langcode, CacheableMetadata $cacheability): ?array {
     if (!$entity instanceof ContentEntityInterface) {
@@ -717,6 +754,14 @@ final class Resolver {
       ? (SchemaGraph::validLiteral('LocalBusiness', 'placeKind', $kind) ? $kind : 'LocalBusiness')
       : $type['primary_type'];
     $target['id'] = $url . '#primary';
+    // A profile about the publisher, a person, is the publisher.
+    if ($type_id === 'ProfilePage') {
+      $identity = $this->site($cacheability)['identity'];
+      $publisher = $this->facts(NULL, $cacheability)['identity']['value'];
+      if ($identity['kind'] === 'person' && mb_strtolower($text('name')) === mb_strtolower(Values::plain($publisher, 255))) {
+        $target['publisher'] = TRUE;
+      }
+    }
     if (isset($type['groups']['address'])) {
       $parts = [];
       foreach ($type['groups']['address']['parts'] as $key) {
@@ -902,8 +947,10 @@ final class Resolver {
     $site_name = Values::plain($facts['site']['value'], 255);
     // A language-neutral front page is judged in the default language.
     $served = $entity->language()->isLocked() ? $this->languageManager->getDefaultLanguage()->getId() : $entity->language()->getId();
-    // Drupal's slogan titles and draws only a front page.
-    $slogan = $front ? $this->inLanguage($served, fn (): string => (string) $this->configFactory->get('system.site')->get('slogan')) : '';
+    // Drupal's slogan is the publisher's on every page; it titles and draws
+    // only a front page.
+    $drupal_slogan = $this->inLanguage($served, fn (): string => (string) $this->configFactory->get('system.site')->get('slogan'));
+    $slogan = $front ? $drupal_slogan : '';
     $texts = Values::texts($effective, static function (array $v, string $form) use ($value): string|array {
       $found = $value($v, $form);
       return is_array($found) ? $found : (is_string($found) ? $found : '');
@@ -1011,13 +1058,11 @@ final class Resolver {
       'timezone' => $this->timezone(),
       'currency' => $this->site($cacheability)['currency'],
       'identity' => [
-        'kind' => $identity['kind'],
-        'name' => $site_name,
-        'same_as' => $identity['same_as'],
-        'alternate_names' => $identity['alternate_names'],
-      ],
+        'name' => Values::plain($facts['identity']['value'], 255),
+        'slogan' => Values::plain($drupal_slogan, 255),
+      ] + $this->publisher($identity, $served, $cacheability),
       'front' => $front,
-      'logo' => $identity['logo'] === '' ? NULL : $this->image($identity['logo'], $cacheability),
+      'logo' => $this->logo($identity, $cacheability),
       'image' => $first ?? $image,
       'breadcrumb' => $trail,
       'facts' => ['sep' => $identity['separator'], 'image' => $facts['image']['image']['url'] ?? '']
@@ -1730,10 +1775,15 @@ final class Resolver {
    * The site card a front page titled by the site shares (design D10).
    *
    * The brand in the page's language, with Drupal's slogan as its line,
-   * left out when it is the description shared beside the card.
+   * else, in the default language, the site's description up to its first
+   * clause; left out when it is the description shared beside the card.
    */
   private function siteCard(ContentEntityInterface $entity, string $slogan, string $description, CacheableMetadata $cacheability): array {
-    $line = ShareText::clean($slogan) === ShareText::clean($description) ? '' : $slogan;
+    $about = $this->inDefaultLanguage($entity, $entity->language()->getId()) ? $this->site($cacheability)['identity']['description'] : '';
+    $line = ShareCard::siteLine($slogan, $about);
+    // Compared without the sentence's end: the line never keeps it.
+    $bare = static fn (string $text): string => rtrim(ShareText::clean($text), '.!?…');
+    $line = $bare($line) === $bare($description) ? '' : $line;
     return [
       'layout' => 'site',
       'line' => $line,
@@ -1748,9 +1798,9 @@ final class Resolver {
    * The brand in the default language, with the name, logo and colour being
    * edited. Never stored, never given an address.
    *
-   * @param array{name: string, logo: string, colour: string} $editing
-   *   Cleaned identity members (Values::cleanIdentity()); an empty name is
-   *   the Site name.
+   * @param array{name: string, site_name?: string, logo: string, colour: string} $editing
+   *   Cleaned identity members (Values::cleanIdentity()); the site name,
+   *   else the name, else the Site name names the card.
    * @param \Drupal\Core\Cache\CacheableMetadata $cacheability
    *   Collects what the brand depends on.
    */
@@ -2082,7 +2132,7 @@ final class Resolver {
    *   The language configuration is read in.
    * @param \Drupal\Core\Cache\CacheableMetadata $cacheability
    *   Collects what the brand depends on.
-   * @param array{name?: string, logo?: string, colour?: string} $editing
+   * @param array{name?: string, site_name?: string, logo?: string, colour?: string} $editing
    *   Identity members being edited in Site, drawn instead of the stored
    *   ones (sample()).
    *
@@ -2101,14 +2151,29 @@ final class Resolver {
         ->addCacheableDependency($this->configFactory->get('system.theme.global'))
         ->addCacheableDependency($this->configFactory->get("$theme.settings"));
       return [
-        'site_name' => Values::plain(($editing['name'] ?? '') ?: $this->facts(NULL, $cacheability)['site']['value'], 255),
+        'site_name' => Values::plain($this->brandName($editing, $cacheability), 255),
         'logo' => $file !== NULL
           ? ['uri' => (string) $file->getFileUri(), 'changed' => (int) $file->getChangedTime()]
-          : $this->renderer->themeLogo($theme),
+          : (array_diff_key($this->renderer->themeLogo($theme) ?? [], ['file' => TRUE]) ?: NULL),
         'colour' => $identity['colour'],
         'version' => ShareRenderer::VERSION,
       ];
     });
+  }
+
+  /**
+   * The name a made image draws: the website's own name, else the name.
+   *
+   * Being edited (sample()), the edited site name, else the edited name,
+   * else Drupal's Site name: never a stored name the administrator cleared.
+   */
+  private function brandName(array $editing, CacheableMetadata $cacheability): string {
+    $facts = $this->facts(NULL, $cacheability);
+    if ($editing === []) {
+      return $facts['site']['value'];
+    }
+    $drupal = (string) $this->configFactory->get('system.site')->get('name');
+    return ($editing['site_name'] ?? '') ?: (array_key_exists('name', $editing) ? ($editing['name'] ?: $drupal) : $facts['identity']['value']);
   }
 
   /**
@@ -2127,6 +2192,54 @@ final class Resolver {
       return $url->setAbsolute()->toString(TRUE)->getGeneratedUrl();
     }
     return $request->getSchemeAndHttpHost() . $request->getBasePath() . substr($path, strlen($request->getBaseUrl()));
+  }
+
+  /**
+   * The identity's logo as an image array, or NULL.
+   *
+   * Its media image; without one, the default theme's own logo, never
+   * core's, from the public files or the theme's folder only: the logo the
+   * share images are signed with (brand()). A person's image is never the
+   * theme's logo.
+   */
+  private function logo(array $identity, CacheableMetadata $cacheability): ?array {
+    if ($identity['logo'] !== '') {
+      return $this->image($identity['logo'], $cacheability);
+    }
+    if ($identity['kind'] === 'person') {
+      return NULL;
+    }
+    $themes = $this->configFactory->get('system.theme');
+    $theme = (string) $themes->get('default');
+    $cacheability->addCacheableDependency($themes)
+      ->addCacheableDependency($this->configFactory->get('system.theme.global'))
+      ->addCacheableDependency($this->configFactory->get("$theme.settings"));
+    $logo = $this->renderer->themeLogo($theme);
+    if ($logo === NULL) {
+      return NULL;
+    }
+    $url = $this->fileUrlGenerator->generateAbsoluteString($logo['path']);
+    if (!Values::isHttpUrl($url)) {
+      return NULL;
+    }
+    // An SVG has no pixel size of its own.
+    $size = @getimagesize($logo['file']);
+    return ['url' => $url, 'width' => (int) ($size[0] ?? 0), 'height' => (int) ($size[1] ?? 0)];
+  }
+
+  /**
+   * The publisher's details the graph carries.
+   *
+   * @return array{kind: string, site_name: string, legal_name: string, description: string, email: string, telephone: string, address: array<string, string>, opening_hours: string, subtype: string, same_as: list<string>, alternate_names: list<string>}
+   *   Plain text; the consumer escapes it.
+   */
+  private function publisher(array $identity, string $langcode, CacheableMetadata $cacheability): array {
+    // Profiles and email may follow the site's own components.
+    $identity = $this->publisherLinks->linked($identity['links'], $langcode, $cacheability) + $identity;
+    return array_intersect_key($identity, array_flip([
+      'kind', 'site_name', 'legal_name', 'description', 'email', 'telephone',
+      'address', 'opening_hours', 'subtype', 'same_as', 'alternate_names',
+    ]));
   }
 
   /**

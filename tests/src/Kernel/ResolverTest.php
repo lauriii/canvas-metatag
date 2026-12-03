@@ -1126,6 +1126,146 @@ final class ResolverTest extends CanvasKernelTestBase {
   }
 
   /**
+   * The publisher in the head.
+   *
+   * The home page's description, the card's line, the slogan and the theme's
+   * logo.
+   *
+   * Head-output "The front page falls back to the site's description";
+   * structured-data "The identity's logo falls back to the theme's logo" and
+   * "Drupal's slogan is the organization's slogan".
+   */
+  public function testPublisher(): void {
+    $resolver = $this->resolver();
+    $this->config('system.site')->set('name', 'Humanify Studio')->set('slogan', '')->save();
+    $home = $this->createPage(['title' => 'Home', 'description' => '', 'path' => ['alias' => '/home']]);
+    $about = $this->createPage(['title' => 'About', 'description' => '', 'path' => ['alias' => '/about']]);
+    $this->config('system.site')->set('page.front', '/page/' . $home->id())->save();
+    $resolve = function (Page $page) use ($resolver): array {
+      $this->nextRequest();
+      return $resolver->resolve(Page::load($page->id()));
+    };
+
+    // Only a slogan: no description anywhere, and the slogan is the
+    // publisher's on every page.
+    $this->config('system.site')->set('slogan', 'Human expertise for AI-made work')->save();
+    foreach ([$home, $about] as $page) {
+      $head = $resolve($page)['head'];
+      self::assertArrayNotHasKey('description', self::meta($head), (string) $page->label());
+      self::assertSame('Human expertise for AI-made work', self::graph($head)['identity']['slogan']);
+      self::assertArrayNotHasKey('description', self::graph($head)['identity']);
+    }
+
+    // The site's description: the home page's, cut as a derived one; the
+    // About page's never.
+    $description = 'Human expertise that amplifies what your AI agents can do: creative direction, editorial judgment and strategy.';
+    $this->config('canvas_metatag.site')->set('identity.description', $description)->save();
+    $this->config('system.site')->set('slogan', '')->save();
+    $resolved = $resolve($home);
+    $meta = self::meta($resolved['head']);
+    self::assertSame([$description, $description], [$meta['description'], $meta['og:description']]);
+    self::assertSame($description, self::graph($resolved['head'])['identity']['description']);
+    self::assertArrayNotHasKey('description', self::meta($resolve($about)['head']));
+    $facts = $resolver->facts(Page::load($home->id()), new CacheableMetadata());
+    self::assertTrue($facts['description']['site']);
+    // The home page named "Home" shares the site card, its line the
+    // description's first clause.
+    self::assertSame('Human expertise that amplifies what your AI agents can do', $resolved['share']['card']['line']);
+    self::assertSame('Humanify Studio: Human expertise that amplifies what your AI agents can do', $meta['og:image:alt']);
+    // A description of one sentence: the line would repeat the description
+    // shared beside the card, so the card has none.
+    $this->config('canvas_metatag.site')->set('identity.description', 'Human expertise that amplifies what your AI agents can do.')->save();
+    self::assertSame('', $resolve($home)['share']['card']['line']);
+    // A long description is cut like any derived one: its whole sentences
+    // up to 160 characters.
+    $first = 'Human expertise that amplifies what your AI agents can do, from creative direction and editorial judgment to strategy for every team.';
+    $this->config('canvas_metatag.site')->set('identity.description', "$first We work with studios, publishers and product teams across Europe.")->save();
+    self::assertSame($first, self::meta($resolve($home)['head'])['description']);
+    $this->config('canvas_metatag.site')->set('identity.description', $description)->save();
+    // The site's description is written in the default language: the
+    // French front page is not described by it, nor is its card line.
+    $home->addTranslation('fr', ['title' => 'Accueil', 'description' => '', 'status' => TRUE])->save();
+    $this->nextRequest();
+    $french = $resolver->resolve(Page::load($home->id())->getTranslation('fr'));
+    self::assertArrayNotHasKey('description', self::meta($french['head']));
+    self::assertSame('', $french['share']['card']['line']);
+    self::assertArrayNotHasKey('site', $resolver->facts(Page::load($home->id())->getTranslation('fr'), new CacheableMetadata())['description']);
+    // Drupal's slogan is read in the page's language.
+    $this->config('system.site')->set('slogan', 'Human expertise for AI-made work')->save();
+    $this->container->get('language_manager')->getLanguageConfigOverride('fr', 'system.site')->set('slogan', "L'expertise humaine pour le travail fait par l'IA")->save();
+    // As the next request reads it.
+    $this->container->get('config.factory')->clearStaticCache();
+    $this->nextRequest();
+    self::assertSame("L'expertise humaine pour le travail fait par l'IA", self::graph($resolver->resolve(Page::load($home->id())->getTranslation('fr'))['head'])['identity']['slogan']);
+    self::assertSame('Human expertise for AI-made work', self::graph($resolve($home)['head'])['identity']['slogan']);
+    $this->config('system.site')->set('slogan', '')->save();
+    $this->container->get('language_manager')->getLanguageConfigOverride('fr', 'system.site')->delete();
+
+    // A node front page: its text cut to sentences is no description of its
+    // own, its summary is; another node keeps its text (design D7).
+    $this->createField('field_body', 'text_with_summary', 'Body');
+    $body = ['value' => '<p>The long story of the studio.</p>', 'summary' => ''];
+    $front = Node::create(['type' => 'article', 'title' => 'Welcome', 'status' => 1, 'field_body' => $body]);
+    $front->save();
+    $news = Node::create(['type' => 'article', 'title' => 'News', 'status' => 1, 'field_body' => $body]);
+    $news->save();
+    $this->config('system.site')->set('page.front', '/node/' . $front->id())->save();
+    $described = function (Node $node) use ($resolver): array {
+      $this->nextRequest();
+      $facts = $resolver->facts(Node::load($node->id()), new CacheableMetadata());
+      return [$facts['description']['value'], $facts['description']['site'] ?? FALSE];
+    };
+    self::assertSame([$description, TRUE], $described($front));
+    self::assertSame(['The long story of the studio.', FALSE], $described($news));
+    $front->set('field_body', ['summary' => 'In short.'] + $body)->save();
+    self::assertSame(['In short.', FALSE], $described($front));
+    $this->config('system.site')->set('page.front', '/page/' . $home->id())->save();
+
+    // A description of its own wins.
+    Page::load($home->id())->set('description', 'Our studio.')->save();
+    self::assertSame('Our studio.', self::meta($resolve($home)['head'])['description']);
+
+    // The logo: the theme's own, never core's.
+    $public = sys_get_temp_dir() . '/canvas-metatag-public-' . bin2hex(random_bytes(4));
+    mkdir($public);
+    $this->setSetting('file_public_path', $public);
+    $this->container->get('theme_installer')->install(['stark']);
+    $this->config('system.theme')->set('default', 'stark')->save();
+    $this->config('stark.settings')->set('logo.use_default', TRUE)->save();
+    $graph = self::graph($resolve($about)['head']);
+    self::assertArrayNotHasKey('logo', $graph);
+    self::assertArrayNotHasKey('logo', $graph['identity']);
+    imagepng(imagecreatetruecolor(240, 120), 'public://theme-logo.png');
+    $this->config('stark.settings')->set('logo.use_default', FALSE)->set('logo.path', 'public://theme-logo.png')->save();
+    $resolved = $resolve($about);
+    $graph = self::graph($resolved['head']);
+    self::assertSame(['@id' => 'http://localhost/#logo'], $graph['identity']['logo']);
+    self::assertStringEndsWith('/theme-logo.png', $graph['logo']['url']);
+    self::assertSame([240, 120], [$graph['logo']['width'], $graph['logo']['height']]);
+    self::assertContains('config:stark.settings', $resolved['cacheability']->getCacheTags());
+    // A person's image is never the theme's logo.
+    $this->config('canvas_metatag.site')->set('identity.kind', 'person')->save();
+    $graph = self::graph($resolve($about)['head']);
+    self::assertArrayNotHasKey('logo', $graph);
+    self::assertArrayNotHasKey('image', $graph['identity']);
+    $this->config('canvas_metatag.site')->set('identity.kind', 'organization')->save();
+    // Core's logo, and a path outside the theme and the public files (an
+    // image in a module's folder), are refused.
+    $this->config('stark.settings')->set('logo.path', 'core/misc/druplicon.png')->save();
+    self::assertArrayNotHasKey('logo', self::graph($resolve($about)['head']));
+    $elsewhere = $this->container->get('extension.list.module')->getPath('canvas_metatag') . '/tests/fixtures/share-cards/logo.png';
+    self::assertFileExists($elsewhere);
+    $this->config('stark.settings')->set('logo.path', $elsewhere)->save();
+    self::assertArrayNotHasKey('logo', self::graph($resolve($about)['head']));
+    // The identity's own logo comes first.
+    $this->config('stark.settings')->set('logo.path', 'public://theme-logo.png')->save();
+    $logo = $this->createImage('Logo');
+    $this->config('canvas_metatag.site')->set('identity.logo', $logo->uuid())->save();
+    self::assertStringNotContainsString('theme-logo', self::graph($resolve($about)['head'])['logo']['url']);
+    $this->container->get('file_system')->deleteRecursive($public);
+  }
+
+  /**
    * Starts a new request: the front page is decided once per request.
    */
   private function nextRequest(): void {

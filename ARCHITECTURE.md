@@ -213,6 +213,19 @@ not change when nothing changed.
 - `identity.verification`: up to ten `{name, code}`; the name one of the
   policy's verification names, the code 1 to 128 of `[A-Za-z0-9_.=-]`. A name
   may repeat; a name and code pair is kept once.
+- The publisher (`Values::cleanPublisher()`): `site_name` and `legal_name`
+  at most 255 characters, `description` at most 500, plain text; `email` an
+  address of at most 254; `telephone` 4 to 30 of digits, spaces, `+().-/`
+  with at least four digits; `address` `{street, postal_code, locality,
+  region, country}`, each at most 255, the country an ISO 3166-1 code, and
+  any part needs the country and a country needs a street or a city;
+  `opening_hours` in the grammar `SchemaGraph::hours()` reads ("Mo-Fr
+  09:00-17:00; Sa 10:00-14:00", ranges in order, never overlapping);
+  `subtype` `Organization` or one of `Values::businessKinds()`; `links`
+  `{same_as: {source: region|front_page, uuid, props ≤ 10, hosts? ≤ 10},
+  email: {source, uuid, prop}}`, props of `[A-Za-z0-9_]` and hosts as
+  lower-case host names. All are the same in every language (typed
+  `string`, never translatable).
 - `schema.type` is a key of `data/schema-types.json` (read mode keeps a type
   the registry no longer has, so the dialog can say so; output is a web
   page); `schema.props` are that type's property keys; `schema.custom` is
@@ -505,8 +518,8 @@ does not move when its canonical does.
 
 | Node | `@id` | When |
 |---|---|---|
-| Organization or Person | `{home}#identity` | always |
-| ImageObject (logo) | `{home}#logo` | logo set and resolvable |
+| Organization, a kind of local business, or Person | `{home}#identity` | always |
+| ImageObject (logo) | `{home}#logo` | the identity's logo resolves, else the default theme's own logo (never core's) |
 | WebSite | `{home}#website` | always |
 | WebPage (or the type's `page_type`) | `{url}#webpage` | always |
 | ImageObject (page image) | `{url}#primaryimage` | an image resolved |
@@ -514,8 +527,34 @@ does not move when its canonical does.
 | BreadcrumbList | `{url}#breadcrumb` | a breadcrumb renders on the page (below) |
 
 The identity and the website carry the identity's other names as
-`alternateName`, in their order, on every owned page. The front page's page
+`alternateName`, in their order, on every owned page, each without the name
+it carries itself (the website's own name may be one of the organization's
+other names). The front page's page
 node (section 2, "The front page") is `about` the identity; no other is.
+
+The publisher (describe-the-publisher): the identity's `subtype` makes it an
+`Organization` or one of `Values::businessKinds()` (the registry's kinds of
+place without the venue); a local business alone carries
+`openingHoursSpecification` (`SchemaGraph::hours()` grammar). The identity
+carries its `description` when set, a person's too; an organization also
+carries `legalName`, `email`, `telephone`, `slogan` (Drupal's, in the page's
+language) and `address` (`SchemaGraph::addressNode()`: a street or a city,
+and a country), a person none of these. The website's `name` is
+`identity.site_name`, else the identity's name, and the Site name fact
+follows it. Profiles and email may follow a component's links (`Publisher`,
+section 13). Only the owned front page falls back to the identity
+description (`Resolver::siteDescription()`, cut as a derived one), and the
+site card's line falls back to its first clause (`ShareCard::siteLine()`),
+both only in the default language: the description is written in it. Page
+features (a page's `local-business`) never judge the identity; its own
+features (`node` in the rules) judge it as any kind of what it is, so a store
+publisher earns **Logo** as an organization and **Business details**, and
+never judge a place a page is about (no "not shown here" beside its
+**Local business**). A job
+workplace at the publisher's address (`{fact: identity}` on a `ref` with
+`inline`) is an inline `Place` with that address, never the identity's `@id`;
+a profile page about a person publisher is the identity (`Resolver::target()`
+`publisher`).
 
 These ids never change after release: other pages and search engines refer to
 them. The page node points at the primary node through `mainEntity` only when
@@ -999,7 +1038,12 @@ node loads (phase `refreshing`), instead of the loading placeholder.
                                                clone the stored entity
                                              set field / 3rd-party setting
                                              saveEntity(target, client id)
-               <-------------------------    {values} (canonical echo)
+               <-------------------------    {values} (canonical echo); a
+                                               page's answer adds `resolved`,
+                                               the draft's head as /state
+                                               gives it
+ drawn: the previews show `resolved` (the
+   values stay unconfirmed)
  quiet(250): no layout request for 250 ms
  GET /state  ------------------------------>  pageContext / templateContext
  canon(state.target.values) == echo?
@@ -1009,6 +1053,12 @@ node loads (phase `refreshing`), instead of the loading placeholder.
 
 Details that matter:
 
+- The link preview must follow a typed title within a second of the last
+  keystroke (share-images). The 400 ms timer and the 250 ms quiet wait leave
+  no room for the read-back as well, so a page's write answers with the
+  draft's head and the previews show it at once; only the read-back confirms
+  the values. A template's write does not: the node it is previewed with is
+  the dialog's, not the write's.
 - `validateAutoSaves()` is Canvas's own `AutoSaveValidateTrait` (`@internal`).
   With the same client id only the starting point must match; with another
   client id the hash must match too. The trait reads `$this->autoSaveManager`,
@@ -1153,6 +1203,7 @@ loudly.
 | `ComponentTreeItem::getComponentVersion()`, `getInputs()`, `getParentUuid()`; `Component::getSettings($version)` and its `prop_field_definitions` (`field_type`, `expression`, `field_storage_settings`, `field_instance_settings`, `cardinality`) | `Sources::instances()`, `props()` | instances are `error`, or props are read against the wrong version | `SourcesTreeTest::testVersions`, `testErrors`, `ResolverTest::testUnreadableComponents` |
 | `PropSource::parse()` of a whole stored input (static or entity-field), `evaluate($host, FALSE)` and its `EvaluationResult` cacheability | `Sources::props()` | values read nothing (`broken`) | `SourcesTreeTest::testValues`, `testGuards` |
 | The image prop's expression on a media reference, ending in `{src↠src_with_alternate_widths,alt↠alt,width↠width,height↠height}` | `Sources::props()` (rewritten to the file's URI, as a linked image is) | images give nothing | `SourcesTreeTest::testValues` |
+| `hook_ENTITY_TYPE_update()` (through `hook_entity_insert/update/delete`) for the front page entity, `page_region`, `page_variant` and `content_template`, and `ConfigEvents::SAVE` for `system.theme` and `canvas.settings` (which chrome renders): a Canvas publish saves the entity; a link prop is a `link` field type whose `url` property gives the address (`mailto:` included) | `PublisherHooks::save()`, `Publisher::onConfigSave()` → `Publisher::refresh()`; `Publisher::components()` | linked profiles and email go stale until the next save, or read nothing | `IdentityLinkTest::testInvalidation` (a hero edit keeps `/pricing` cached; a footer link edit invalidates it), `IdentityLinkTest::testRegionLinks` (a page variant and a page region save, and a default theme switch alone: the tag moves only when a followed link does), `IdentityLinkTest::testTemplateLinks` (a node front page's content template save), `IdentityLinkTest::testFooterLinks` |
 | `ComponentSourceWithSwitchCasesInterface::isCase()` and a case's input `segments` holding `default`, the case `Personalization::isNegotiatedCase()` renders for a visitor in no segment (highly experimental) | `Sources::instances()` | without the input every case is left out (fails closed) | `SourcesTreeTest::testGuards` |
 | `PageVariantResolver::resolve($entity, $template)`, `resolvePreviewVariant()`, `PageVariant::getComponentTree()`, `canvas.settings:default_page_variant`, legacy `PageRegion::loadForTheme()`; the auto-saves of the template, the variant and a region in previews (`AutoSaveManager::getAutoSaveEntity()`) | `Sources::tree()` | the chrome's components (its breadcrumb) are not seen, or a preview misses a draft | `SourcesTreeTest::testTree`, `testChrome`, `ApiTest::testChromeDraft`, `ResolverTest::testBreadcrumb` |
 | The block component `block.system_breadcrumb_block` | `Resolver::trail()` | no breadcrumb list | `ResolverTest::testBreadcrumb`, `testBrokenTrail`, `CoupledHeadTest::testComponents`, `HeadlessHeadTest::testBreadcrumb` |
@@ -1331,6 +1382,8 @@ account; both page caches stay effective.
 | a component's values | what was read, by the account rule; on a page anonymous visitors may view, an instance that would add a `user` or `session` context or a max-age is left out instead | `Sources::props()` |
 | the breadcrumb trail | its tags and max-age only: built as an anonymous visitor for the entity's own path, so not its `url.path.*` and `user.*` contexts | `Resolver::breadcrumb()` |
 | share images: the default theme and its settings (logo, favicon), the logo media and file, the bundle (its name is the small line), a page's own text | `config:system.theme`, `config:<theme>.settings`, their tags, the bundle's config, the `PageText` tag of each candidate | `brand()`, `card()`, `icons()`, `PageText::description()` |
+| the identity's logo while it has none: the default theme's own | `config:system.theme`, `config:system.theme.global`, `config:<theme>.settings` | `Resolver::logo()` |
+| profiles and email that follow a component on the front page or a page region | `canvas_metatag:identity` only, never the front page's or a region's tags: the values are kept per language in `cache.default` under that tag, recomputed on a save of the front page, a page region, a page variant or the content template a node front page renders with, and on a switch of the default theme or the default page variant, and the tag is invalidated only when they changed | `Publisher::linked()`, `refresh()` |
 
 The `settings.php` public base carries no tag: changing it needs a cache
 rebuild (README). Install invalidates `rendered`, because core's canonical and
@@ -1572,6 +1625,8 @@ each row names the test that fails when it changes.
 | Playwright `host-contract` | every Canvas internal of section 11 in the real editor | runs first |
 | Playwright `coupled` (`page`, `template`, `site`, `access`, `schema`) |
  the dialog in the real editor end to end: inheritance, draft saves surviving editor saves, closing mid-edit, publish to head, Output catching up, templates linked to fields, title endings, site settings, read-only and conflict states, keyboard, axe scan, 200 % zoom, windows 350 and 420 px tall | |
+| `IdentityLinkTest`, `PublisherTest`, `extension/src/publisher.test.ts` | the publisher (describe-the-publisher): a footer's links read as visitors see the front page (two ticked, a partner unticked, a page of the site and `mailto:` never profiles, the email from `mailto:`, the legal name from the copyright line), linked values on every head under one tag, a hero edit keeping `/pricing` cached and a footer link edit invalidating it, the footer in a page variant or region, or in a node front page's content template, a ticked link moved to a partner dropped (`tests/modules/canvas_metatag_footer_test`); which links are offered and ticked, a network's own home page and an address by number never (`PublisherTest`); the sentence, the verdict lines, the follow menu's ticks and the drift | PHPUnit (kernel, unit), `npm run verify` |
+| Playwright `publisher` | Site's sentence and lines, ticks and "Follow 2 links", the email link, "Use it" for the legal name, "Save and apply" to every page's head, a store's address and hours, a place's "Same as ‹Site›", the drift row's fix; its seed puts a footer on the home page (`CANVAS_METATAG_E2E_PUBLISHER`) | |
 | Playwright `headless`, `ai` | content API heads and preview tokens; suggestions with a test provider, an edited prompt, and a site guardrail that blocks | |
 | Playwright `complex` | template scope on the complex fixture: type fields and their values, levels and hidden references, link menus in windows 350 and 420 px tall, by keyboard and to assistive technology, previews that follow the editor (at the view's top, without a message or a status change), Checks against a long title, an unpublished preview node and its information button (click, hover then click, click elsewhere), a square small card for a square logo, a header whose Checks text gives way to a long type name, a type without content, text direction | |
 

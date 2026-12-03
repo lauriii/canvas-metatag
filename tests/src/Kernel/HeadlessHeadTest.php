@@ -444,6 +444,18 @@ final class HeadlessHeadTest extends CanvasKernelTestBase {
     // The listing's page, normalised, and nothing else of the query.
     self::assertSame(self::FRONTEND . '/?page=2', $head('/?page=2&utm_source=x')['link'][0]['href']);
     self::assertSame(self::FRONTEND . '/', $head('/?page=0')['link'][0]['href']);
+
+    // Without a description of its own, the site's describes the front
+    // page, and no other (head-output "The front page falls back to the
+    // site's description").
+    $this->createPage(['title' => 'About', 'description' => '', 'path' => ['alias' => '/about']]);
+    Page::load($home->id())->set('description', '')->save();
+    $described = static fn (array $head): array => array_column(array_filter($head['meta'], static fn (array $row): bool => isset($row['name'])), 'content', 'name');
+    $this->config('system.site')->set('slogan', 'Human expertise for AI-made work')->save();
+    self::assertArrayNotHasKey('description', $described($head('/')));
+    $this->config('canvas_metatag.site')->set('identity.description', 'Human expertise that amplifies what your AI agents can do.')->save();
+    self::assertSame('Human expertise that amplifies what your AI agents can do.', $described($head('/'))['description'] ?? NULL);
+    self::assertArrayNotHasKey('description', $described($head('/about')));
   }
 
   /**

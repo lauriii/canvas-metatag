@@ -136,8 +136,11 @@ function misfit(entry: string | string[], object: Item, index: Map<string, Item>
  * @param graph Every node of the graph: references are followed in it.
  * @param rules The rules file.
  * @param hand Whether it is a hand-added item (features only such items get).
+ * @param siteNode The site's own node it is ("identity", "website"): judged by
+ *   that node's features only, as any kind of what it is (a store publisher's
+ *   logo as an organization's), as on the home page.
  */
-export function itemVerdicts(item: Item, graph: Item[], rules: SearchFeatures, hand = true): Verdict[] {
+export function itemVerdicts(item: Item, graph: Item[], rules: SearchFeatures, hand = true, siteNode?: string): Verdict[] {
   const index = new Map<string, Item>();
   for (const node of graph) {
     if (typeof node['@id'] === 'string' && !index.has(node['@id'])) index.set(node['@id'], node);
@@ -145,7 +148,9 @@ export function itemVerdicts(item: Item, graph: Item[], rules: SearchFeatures, h
   const id = typeof item['@id'] === 'string' ? item['@id'] : null;
   const verdicts: Verdict[] = [];
   for (const [name, feature] of Object.entries(rules.features)) {
-    if (!types(item).some((type) => feature.on.includes(type)) || feature.node || feature.list) continue;
+    if (siteNode !== undefined ? feature.node !== siteNode || !isA(types(item), feature.on, rules) : !types(item).some((type) => feature.on.includes(type)) || feature.node || feature.list) continue;
+    // The publisher is judged by its own features, never as a place a page is about.
+    if (siteNode === undefined && !hand && id !== null && /(^|\/)#identity$/.test(id)) continue;
     if (feature.only === 'hand' && !hand) continue;
     if (feature.only === 'page' && hand) continue;
     const verdict = { feature: name, node: id };

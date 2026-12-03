@@ -44,7 +44,8 @@ import {
 } from '../model';
 import { at as valuesAt } from '../features';
 import { type ReadFact, dateWords, judged, readback, valueAt } from '../readback';
-import { choicesOf, controlFor, durationText, groupLine, hoursLine, missingParts, parseHours, partNoun, plainText } from '../controls';
+import { choicesOf, controlFor, durationText, groupLine, hoursLine, missingParts, parseHours, partNoun, plainText, siteHours } from '../controls';
+import { addressComplete, addressLine } from '../publisher';
 import type { Registry, SchemaProp, SchemaType, Value, Verdict } from '../types';
 import { detailFrom, detailLookup, factsFor, propKind, resolve, sameValue, tagOf } from '../values';
 import { CheckRows, DurationInput, Picker, WeekEditor } from './Controls';
@@ -255,6 +256,13 @@ function Detail(props: { prop: SchemaProp; type: string; revealed?: boolean; who
   const siteName = view.lookup.facts.site?.value || server.site.identity.name;
   const groupSet = !!prop.group && Object.keys(state.edits.target.schema?.props ?? {}).some((key) => key === prop.group || key.startsWith(`${prop.group}_`));
   const bySite = !!prop.page_default && !template && !groupSet && siteName !== '';
+  // A place that can be the publisher's (a workplace): "At ‹Site›'s address",
+  // only while the publisher's address is complete.
+  const place = prop.kind === 'ref' && !!prop.inline;
+  const atSite = place && server.site.identity.kind === 'organization' && addressComplete(server.site.identity.address);
+  const placeLookup = atSite
+    ? { ...lookup, facts: { ...lookup.facts, identity: { ...lookup.facts.identity!, label: `At ${server.site.identity.name || view.lookup.facts.identity?.value || 'the site'}'s address`, value: addressLine(server.site.identity.address, server.ui) } } }
+    : lookup;
 
   return (
     <ValueField
@@ -264,7 +272,7 @@ function Detail(props: { prop: SchemaProp; type: string; revealed?: boolean; who
       // Who is chosen, or linked to a reference field on a template; the
       // site is a choice of its own, never a row of the link menu.
       linkable={who ? template : linkable}
-      lookup={lookup}
+      lookup={placeLookup}
       // A jump to a part not shown lands on the choice.
       also={who && who.choice !== 'other' ? who.parts.map((key) => `schema.props.${key}`) : undefined}
       typing={(prop.kind === 'text' || prop.kind === 'ref') && !prop.pattern && control !== 'link' && !who}
@@ -273,7 +281,7 @@ function Detail(props: { prop: SchemaProp; type: string; revealed?: boolean; who
       choices={prop.kind === 'enum' ? (prop.codes ? server.codes?.[prop.codes] : prop.options) : undefined}
       // The site is the first row of a reference's menu, as it is a choice
       // of who; chosen, it reads as the choice, never as a link.
-      noSite={prop.kind === 'ref' && !prop.site}
+      noSite={prop.kind === 'ref' && (!prop.site || (place && !atSite))}
       who={!!who}
       shortLabel={props.shortLabel}
       // In a sheet, what the group misses is said once, under "Reads as".
@@ -1024,11 +1032,22 @@ function HoursBox(props: InputProps & { label: string; path: string }) {
   );
 }
 
-/** The opening hours sheet. */
-export function HoursSheet(props: { path: string; label: string; onClose(): void }) {
-  const { state, dispatch, locked } = useApp();
+/**
+ * The opening hours sheet: a place's, or the publisher's (`site`). A place
+ * can copy the publisher's hours once it has some ("Same as ‹Site›").
+ */
+export function HoursSheet(props: { path: string; label: string; site?: boolean; onClose(): void }) {
+  const { state, dispatch, view, ...app } = useApp();
+  const server = state.server!;
+  const scope = props.site ? 'site' : 'target';
   const value = (state.edits.target.schema?.props?.[props.path.slice('schema.props.'.length)] ?? undefined) as Value | undefined;
-  const text = value && 'text' in value ? value.text : '';
+  const text = props.site ? (state.edits.site.identity.opening_hours ?? '') : value && 'text' in value ? value.text : '';
+  const locked = { target: app.locked[scope] };
+  const siteName = server.site.identity.name || view?.lookup.facts.identity?.value || '';
+  const store = (next: string | undefined) =>
+    props.site
+      ? dispatch({ type: 'edit', scope: 'site', path: props.path, value: next ?? '' })
+      : dispatch({ type: 'edit', scope: 'target', path: props.path, value: next === undefined ? undefined : { text: next } });
   return (
     <Sheet
       title={props.label}
@@ -1042,7 +1061,11 @@ export function HoursSheet(props: { path: string; label: string; onClose(): void
             onClick={() => {
               // The button goes with the week: the title keeps focus.
               document.querySelector<HTMLElement>('.seo-sheet-header h2')?.focus();
-              dispatch({ type: 'apply', scope: 'target', values: setPath(state.edits.target, props.path, undefined), undo: `Cleared ${props.label}` });
+              if (props.site) {
+                store(undefined);
+              } else {
+                dispatch({ type: 'apply', scope: 'target', values: setPath(state.edits.target, props.path, undefined), undo: `Cleared ${props.label}` });
+              }
             }}
           >
             Clear
@@ -1054,7 +1077,8 @@ export function HoursSheet(props: { path: string; label: string; onClose(): void
         label={props.label}
         value={text}
         disabled={locked.target}
-        set={(next) => dispatch({ type: 'edit', scope: 'target', path: props.path, value: next === undefined ? undefined : { text: next } })}
+        set={store}
+        same={props.site ? undefined : siteHours(server.site.identity, siteName)}
       />
     </Sheet>
   );
@@ -1097,7 +1121,7 @@ function Stage(props: { onReveal(key: string): void }) {
   const type = server.registry[report?.type ?? id] ?? server.registry.WebPage;
   const sources = report && !Array.isArray(report.sources) ? report.sources : {};
   const read = report && server.preview
-    ? readback({ graph, url: server.preview.url, registry: server.registry, rules, type: report.type, nodes: report.nodes, locale: server.ui })
+    ? readback({ graph, url: server.preview.url, registry: server.registry, rules, type: report.type, nodes: report.nodes, locale: server.ui, front: report.front })
     : null;
   const [shownActive, setActive] = useState(0);
   const facts = read ? (read.sentence ? read.sentence.filter((part): part is ReadFact => typeof part !== 'string') : read.facts) : [];

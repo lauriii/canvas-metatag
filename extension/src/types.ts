@@ -128,6 +128,44 @@ export interface Identity {
   verification?: { name: string; code: string }[];
   /** Other names of the site, in order of preference (at most five). */
   alternate_names?: string[];
+  /** The website's own name; '' = the identity's name. */
+  site_name?: string;
+  legal_name?: string;
+  description?: string;
+  email?: string;
+  telephone?: string;
+  address?: Address;
+  /** The hours grammar: "Mo-Fr 09:00-17:00". */
+  opening_hours?: string;
+  /** "Organization", or a kind of local business ("Store"). */
+  subtype?: string;
+  /** Profiles and email that follow a component's links. */
+  links?: IdentityLinks;
+}
+
+export interface Address {
+  street: string;
+  postal_code: string;
+  locality: string;
+  region: string;
+  /** ISO 3166-1 alpha-2; '' = none. */
+  country: string;
+}
+
+export interface IdentityLinks {
+  /** `hosts`: of the links ticked by hand, off the profile list. */
+  same_as?: { source: 'region' | 'front_page'; uuid: string; props: string[]; hosts?: string[] };
+  email?: { source: 'region' | 'front_page'; uuid: string; prop: string };
+}
+
+/** A component that renders with the front page, and its links (administrators). */
+export interface PublisherComponent {
+  source: 'region' | 'front_page';
+  uuid: string;
+  label: string;
+  links: { prop: string; url: string; profile: boolean; offered: boolean; email: string | null }[];
+  /** The legal name its copyright line names. */
+  legal: string | null;
 }
 
 export interface SiteSettings {
@@ -423,6 +461,8 @@ export interface FactInfo {
   placeholder?: string;
   /** A Canvas page's Description fact is its own text: none was typed. */
   derived?: boolean;
+  /** The front page's Description fact is the site's description: none was typed. */
+  site?: boolean;
   /** A date fact in words, as a place that composes reads it: the server's. */
   text?: string;
 }
@@ -690,6 +730,8 @@ export interface StatePayload {
   site: SiteSettings;
   /** How this site makes share images (ApiController::sharing()). */
   share?: ShareInfo;
+  /** Administrators: what renders with the front page, with its links (Publisher). */
+  publisher?: PublisherComponent[];
   /** The rules of other tags. */
   tag_policy?: TagPolicy;
   /** Administrators: the image of the Metatag module's global defaults, and its media item. */
@@ -729,6 +771,8 @@ export interface ShareInfo {
   missing: 'fonts' | 'files' | null;
   /** The default theme's own logo, used while the identity has none. */
   theme_logo: string | null;
+  /** Its size; null for an SVG, which has none of its own. */
+  theme_logo_size?: [number, number] | null;
   /** The logo cards are drawn with is an SVG: they show its initial. */
   svg: boolean;
   /** The site's image's alt text. */
@@ -871,7 +915,8 @@ export interface State {
   /** A pending change of the current scope's storage key that may not be applied by itself. */
   offer: { scope: Scope; pending: Pending } | null;
   /** Snapshot before a reset, discard or restore. */
-  undo: { text: string; edits: Edits; path?: string } | null;
+  /** `errors`: the Site fields' refusals, back with the values they refused (Discard's Undo). */
+  undo: { text: string; edits: Edits; path?: string; errors?: Record<string, string> } | null;
   /** Footer text for 4 s. */
   flash: string | null;
 }
@@ -890,6 +935,8 @@ export type Action =
   | { type: 'refreshed'; payload: StatePayload; readonly: State['readonly'] }
   /** Our own write was confirmed. Never touches the inputs. */
   | { type: 'confirmed'; payload: StatePayload; sent: string }
+  /** The head of the draft just written, before its read-back confirms it. */
+  | { type: 'drawn'; resolved: Resolved }
   | { type: 'edit'; scope: Scope; path: string; value: unknown }
   | { type: 'reset'; scope: Scope; path: string }
   /** Replaces a working copy, as typing would. With `undo` the copy from before is kept. */
