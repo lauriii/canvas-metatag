@@ -879,6 +879,15 @@ final class ValuesTest extends UnitTestCase {
         'same_as' => ['https://social.example.com/ada', 'https://example.org/ada'],
         'verification' => [],
         'alternate_names' => [],
+        'site_name' => '',
+        'legal_name' => '',
+        'description' => '',
+        'email' => '',
+        'telephone' => '',
+        'address' => ['street' => '', 'postal_code' => '', 'locality' => '', 'region' => '', 'country' => ''],
+        'opening_hours' => '',
+        'subtype' => 'Organization',
+        'links' => [],
       ],
       [],
     ], Values::cleanIdentity($identity));
@@ -913,6 +922,15 @@ final class ValuesTest extends UnitTestCase {
       'same_as' => ['https://example.org/a'],
       'verification' => [],
       'alternate_names' => [],
+      'site_name' => '',
+      'legal_name' => '',
+      'description' => '',
+      'email' => '',
+      'telephone' => '',
+      'address' => ['street' => '', 'postal_code' => '', 'locality' => '', 'region' => '', 'country' => ''],
+      'opening_hours' => '',
+      'subtype' => 'Organization',
+      'links' => [],
     ], $clean);
 
     // Nothing given: the defaults, and nothing to report.
@@ -928,6 +946,15 @@ final class ValuesTest extends UnitTestCase {
         'same_as' => [],
         'verification' => [],
         'alternate_names' => [],
+        'site_name' => '',
+        'legal_name' => '',
+        'description' => '',
+        'email' => '',
+        'telephone' => '',
+        'address' => ['street' => '', 'postal_code' => '', 'locality' => '', 'region' => '', 'country' => ''],
+        'opening_hours' => '',
+        'subtype' => 'Organization',
+        'links' => [],
       ],
       [],
     ], Values::cleanIdentity([]));
@@ -963,6 +990,77 @@ final class ValuesTest extends UnitTestCase {
     [$clean, $errors] = Values::cleanIdentity(['same_as' => ['a' => 'https://example.org/a']]);
     self::assertSame([['identity.same_as'], []], [array_keys($errors), $clean['same_as']]);
     self::assertSame(['identity.same_as.0'], array_keys(Values::cleanIdentity(['same_as' => ['https://example.org/' . str_repeat('a', 2030)]])[1]));
+  }
+
+  /**
+   * The publisher's details: texts, contact details, address, hours, kind.
+   *
+   * Site-seo "The identity holds contact details, an address and hours".
+   */
+  public function testPublisherDetails(): void {
+    [$clean, $errors] = Values::cleanIdentity([
+      'site_name' => ' Humanify Studio ',
+      'legal_name' => 'Humanify Example Ventures Inc.',
+      'description' => 'Human expertise that amplifies what your AI agents can do.',
+      'email' => 'hello@example.com',
+      'telephone' => '+1 555 0100',
+      'address' => [
+        'street' => 'Mill Road 4',
+        'postal_code' => '33100',
+        'locality' => 'Tampere',
+        'region' => '',
+        'country' => 'fi',
+      ],
+      'opening_hours' => 'Mo-Fr 09:00-17:00; Sa 10:00-14:00',
+      'subtype' => 'Store',
+      'links' => [
+        'same_as' => ['source' => 'front_page', 'uuid' => self::UUID, 'props' => ['one', 'two', 'two']],
+        'email' => ['source' => 'region', 'uuid' => self::UUID, 'prop' => 'emailUrl'],
+      ],
+    ]);
+    self::assertSame([], $errors);
+    self::assertSame('Humanify Studio', $clean['site_name']);
+    self::assertSame('FI', $clean['address']['country']);
+    self::assertSame(['Mill Road 4', '33100'], [$clean['address']['street'], $clean['address']['postal_code']]);
+    self::assertSame(['Tampere', ''], [$clean['address']['locality'], $clean['address']['region']]);
+    self::assertSame('Store', $clean['subtype']);
+    self::assertSame(['one', 'two'], $clean['links']['same_as']['props']);
+    self::assertSame('emailUrl', $clean['links']['email']['prop']);
+
+    // An address without a country is refused, naming the country.
+    $errors = Values::cleanIdentity(['address' => ['street' => 'Mill Road 4']])[1];
+    self::assertSame(['identity.address.country' => 'Choose the country.'], $errors);
+    $named = ['locality' => 'Tampere', 'country' => 'Finland'];
+    self::assertSame(['identity.address.country'], array_keys(Values::cleanIdentity(['address' => $named])[1]));
+    // A country alone says nothing of where.
+    self::assertSame(['identity.address.locality'], array_keys(Values::cleanIdentity(['address' => ['country' => 'FI']])[1]));
+    // Hours in order, never overlapping.
+    self::assertSame(['identity.opening_hours'], array_keys(Values::cleanIdentity(['opening_hours' => 'Mo 17:00-09:00'])[1]));
+    self::assertSame(['identity.opening_hours'], array_keys(Values::cleanIdentity(['opening_hours' => 'Mo 09:00-12:00,11:00-17:00'])[1]));
+    // Kinds: an organization, or one of the local business kinds; never
+    // the venue, which is no business.
+    foreach (['Person', 'EventVenue', 'Corporation', 7] as $subtype) {
+      self::assertSame(['identity.subtype'], array_keys(Values::cleanIdentity(['subtype' => $subtype])[1]), var_export($subtype, TRUE));
+    }
+    self::assertContains('LocalBusiness', Values::businessKinds());
+    self::assertNotContains('EventVenue', Values::businessKinds());
+    // Contact details that are not.
+    $contact = ['email' => 'hello at example', 'telephone' => 'call us'];
+    self::assertSame(['identity.email', 'identity.telephone'], array_keys(Values::cleanIdentity($contact)[1]));
+    self::assertSame(['identity.description'], array_keys(Values::cleanIdentity(['description' => str_repeat('a', 501)])[1]));
+    // A linked value names where, which instance and which props.
+    foreach ([
+      ['source' => 'footer', 'uuid' => self::UUID, 'props' => ['x']],
+      ['source' => 'region', 'uuid' => 'nope', 'props' => ['x']],
+      ['source' => 'region', 'uuid' => self::UUID, 'props' => ['x y']],
+      ['source' => 'region', 'uuid' => self::UUID],
+      ['source' => 'region', 'uuid' => self::UUID, 'props' => ['x'], 'hosts' => ['https://social.example.org/']],
+    ] as $link) {
+      self::assertSame(['identity.links.same_as'], array_keys(Values::cleanIdentity(['links' => ['same_as' => $link]])[1]));
+    }
+    // The hosts of links ticked by hand, off the profile list.
+    $hosts = ['source' => 'region', 'uuid' => self::UUID, 'props' => ['x'], 'hosts' => ['social.example.org']];
+    self::assertSame($hosts, Values::cleanIdentity(['links' => ['same_as' => $hosts]])[0]['links']['same_as']);
   }
 
   /**

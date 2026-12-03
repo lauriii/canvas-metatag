@@ -1,8 +1,11 @@
 aeiou
+aleksanterinkatu
 alesund
 arvio
 automators
+behance
 boutique
+bsky
 caretline
 cband
 cbar
@@ -18,11 +21,13 @@ cleartype
 clist
 cmain
 cnested
+codeberg
 colour
 cpanel
 cpaste
 cref
 creview
+crunchbase
 csearch
 ctabs
 cverdict
@@ -36,6 +41,7 @@ deadbeefdeadbeef
 devanagari
 disallowextended
 dollari
+dribbble
 echoai
 ethiopic
 faqpage
@@ -56,6 +62,7 @@ instock
 itok
 jsonbox
 jsonview
+jsxs
 kala
 kallio
 katakana
@@ -96,6 +103,7 @@ precos
 presale
 prezoj
 primaryimage
+punycode
 pöytä
 radiogroup
 Rantakatu
@@ -112,6 +120,7 @@ schemaorg
 serp
 shakshuka
 sitelinks
+soundcloud
 subtag
 subtags
 tabpanel

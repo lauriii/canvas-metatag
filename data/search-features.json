@@ -15,7 +15,10 @@
     "url": "home",
     "logo": "identity.logo",
     "logo.width": "identity.logo",
-    "logo.height": "identity.logo"
+    "logo.height": "identity.logo",
+    "address": "identity.address",
+    "telephone": "identity.telephone",
+    "openingHoursSpecification": "identity.opening_hours"
   },
   "facts": {
     "name": {
@@ -882,6 +885,52 @@
         "logo",
         "width",
         "height"
+      ]
+    },
+    "business-details": {
+      "label": "Business details",
+      "for": "your business in local results",
+      "where": "Your business's address, phone number and hours in local results.",
+      "status": "shown",
+      "doc": "https://developers.google.com/search/docs/appearance/structured-data/local-business",
+      "on": [
+        "LocalBusiness",
+        "Store",
+        "Restaurant",
+        "CafeOrCoffeeShop",
+        "BarOrPub",
+        "Bakery",
+        "Hotel",
+        "Dentist",
+        "MedicalClinic",
+        "HealthAndBeautyBusiness",
+        "LegalService",
+        "FinancialService",
+        "RealEstateAgent",
+        "HomeAndConstructionBusiness",
+        "AutomotiveBusiness",
+        "SportsActivityLocation",
+        "Library",
+        "ChildCare",
+        "TravelAgency"
+      ],
+      "node": "identity",
+      "required": [
+        "name",
+        "address"
+      ],
+      "recommended": [
+        "telephone",
+        "openingHoursSpecification"
+      ],
+      "confirm": [
+        "Customers visit this address."
+      ],
+      "names": [
+        "name",
+        "address",
+        "telephone",
+        "openingHoursSpecification"
       ]
     },
     "site-name": {

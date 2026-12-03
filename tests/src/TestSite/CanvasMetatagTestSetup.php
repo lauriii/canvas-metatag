@@ -75,6 +75,11 @@ class CanvasMetatagTestSetup implements TestSetupInterface {
 
   // Canvas pages 1 to 5, in this order.
   public const string HOME_TITLE = 'Home';
+
+  /**
+   * The footer instance on the home page (publisher.spec.ts).
+   */
+  public const string FOOTER = 'f0f0f0f0-0000-4000-8000-00000000f007';
   public const string PRICING_TITLE = 'Pricing';
   public const string PRICING_DESCRIPTION = 'Simple plans for teams of every size. Start free, upgrade when you grow.';
   public const string PRICING_HEADING = 'Plans and prices';
@@ -207,6 +212,71 @@ class CanvasMetatagTestSetup implements TestSetupInterface {
     if ($ai) {
       $this->configureAi();
     }
+    if (\getenv('CANVAS_METATAG_E2E_PUBLISHER') === '1') {
+      $this->placeFooter();
+    }
+  }
+
+  /**
+   * A footer on the home page, as a site builds it (publisher.spec.ts).
+   *
+   * Two links on hosts of the profile list (the test names none itself), a
+   * partner's site, a page of this site, an email link and a copyright line.
+   */
+  private function placeFooter(): void {
+    $source = <<<JS
+      import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+      export default function Footer({ first, second, partner, privacy, email, copyright }) {
+        return _jsxs("footer", { children: [
+          ...[first, second, partner, privacy, email].filter(Boolean).map((href) => _jsx("a", { href, children: href }, href)),
+          _jsx("p", { children: copyright }, "copyright"),
+        ] });
+      }
+      JS;
+    $link = static fn (string $title): array => [
+      'type' => 'string',
+      'title' => $title,
+      'format' => 'uri-reference',
+      'examples' => ['https://example.com/'],
+    ];
+    JavaScriptComponent::create([
+      'machineName' => 'metatag_e2e_footer',
+      'name' => 'Footer',
+      'status' => TRUE,
+      'props' => [
+        'first' => $link('First link'),
+        'second' => $link('Second link'),
+        'partner' => $link('Partner link'),
+        'privacy' => $link('Privacy link'),
+        'email' => $link('Email link'),
+        'copyright' => ['type' => 'string', 'title' => 'Copyright', 'examples' => ['© Example']],
+      ],
+      'js' => ['original' => $source, 'compiled' => $source],
+      'css' => ['original' => '', 'compiled' => ''],
+      'slots' => [],
+      'dataDependencies' => [],
+    ])->save();
+    $component = Component::load('js.metatag_e2e_footer');
+    \assert($component instanceof Component);
+    $hosts = \json_decode((string) \file_get_contents(\dirname(__DIR__, 3) . '/data/profile-hosts.json'), TRUE)['hosts'];
+    $uri = static fn (string $uri): array => ['uri' => $uri, 'options' => []];
+    $home = \current(\Drupal::entityTypeManager()->getStorage(Page::ENTITY_TYPE_ID)->loadByProperties(['title' => self::HOME_TITLE]));
+    \assert($home instanceof Page);
+    $home->set('components', [
+      [
+        'uuid' => self::FOOTER,
+        'component_id' => $component->id(),
+        'component_version' => $component->getActiveVersion(),
+        'inputs' => [
+          'first' => $uri("https://{$hosts[0]}/example"),
+          'second' => $uri("https://www.{$hosts[1]}/example"),
+          'partner' => $uri('https://partner-agency.example.net/'),
+          'privacy' => $uri('internal:/privacy'),
+          'email' => $uri('mailto:hello@example.com'),
+          'copyright' => '© 2025–2026 Example Ventures Inc.',
+        ],
+      ],
+    ])->save();
   }
 
   /**

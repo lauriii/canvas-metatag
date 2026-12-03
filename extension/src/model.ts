@@ -23,6 +23,7 @@ import type {
   Action,
   AiOffReason,
   Edits,
+  FactInfo,
   Identity,
   Measurer,
   Pending,
@@ -131,6 +132,14 @@ export function offered(registry: Registry, type: string, key: string | null, sc
 /** "Merchant listing", or the feature id when the rules have none. */
 export const featureLabel = (rules: SearchFeatures, feature: string | null) =>
   feature === null ? '' : (rules.features[feature]?.label ?? feature);
+
+/**
+ * Where a description nobody typed comes from, in words: the site's
+ * description on the home page, else the page's own text; undefined for a
+ * typed one (seo-checks "The site's description on the home page").
+ */
+export const descriptionSource = (fact: Pick<FactInfo, 'derived' | 'site'> | undefined): string | undefined =>
+  fact?.derived ? (fact.site ? "From the site's description" : "From the page's text") : undefined;
 
 /**
  * The stage's feature lines: the server's verdicts in their order, then,
@@ -1224,6 +1233,10 @@ export function reducer(state: State, action: Action): State {
     case 'confirmed':
       return { ...state, server: action.payload, sent: action.sent };
 
+    // Only the head: the values stay unconfirmed until the read-back.
+    case 'drawn':
+      return state.server ? { ...state, server: { ...state.server, resolved: action.resolved } } : state;
+
     case 'edit': {
       if (!state.server) {
         return state;
@@ -1268,7 +1281,8 @@ export function reducer(state: State, action: Action): State {
         return state;
       }
       const { target, site } = state.undo.edits;
-      return commit(commit(state, 'target', target, null), 'site', site, null);
+      const undone = commit(commit(state, 'target', target, null), 'site', site, null);
+      return state.undo.errors ? { ...undone, errors: { ...undone.errors, site: state.undo.errors } } : undone;
     }
 
     case 'discard':
@@ -1280,7 +1294,7 @@ export function reducer(state: State, action: Action): State {
             effect: null,
             errors: { ...state.errors, site: {} },
             save: { ...state.save, site: { phase: 'idle' } },
-            undo: { text: 'Discarded', edits: state.edits },
+            undo: { text: 'Discarded', edits: state.edits, errors: state.errors.site },
           }
         : state;
 
@@ -1584,8 +1598,10 @@ export interface DraftIO {
   whenIdle(): Promise<void>;
   /** Null: the editor cannot vouch for a write. */
   token(): EditorToken | null;
-  /** Throws ApiError. */
-  put(values: SeoValues, token: EditorToken): Promise<{ values: SeoValues }>;
+  /** Throws ApiError. A page's answer carries the stored draft's head. */
+  put(values: SeoValues, token: EditorToken): Promise<{ values: SeoValues; resolved?: Resolved }>;
+  /** The head of the draft just written: the previews follow it at once. */
+  drawn(resolved: Resolved): void;
   /** No editor request ran for `ms`. */
   quiet(ms: number): Promise<void>;
   /** Throws ApiError. */
@@ -1665,7 +1681,7 @@ export async function saveDraft(io: DraftIO): Promise<DraftResult> {
     if (!token) {
       return 'readonly';
     }
-    let stored: { values: SeoValues };
+    let stored: { values: SeoValues; resolved?: Resolved };
     try {
       stored = await io.put(payload, token);
     } catch (error) {
@@ -1683,6 +1699,11 @@ export async function saveDraft(io: DraftIO): Promise<DraftResult> {
         continue;
       }
       return asApiError(error);
+    }
+    // The previews need not wait for the read-back: within a second of the
+    // last keystroke (share-images).
+    if (stored.resolved) {
+      io.drawn(stored.resolved);
     }
     await io.quiet(250);
     let state: StatePayload;
@@ -1809,7 +1830,7 @@ export function openPending(
 /** The tab that holds a field, by its dotted path within the scope. */
 export function tabOf(scope: Scope, path: string): Tab {
   if (scope === 'site') {
-    return /^identity\.(kind|name|logo|same_as)/.test(path)
+    return /^identity\.(kind|name|logo|same_as|site_name|legal_name|description|email|telephone|address|opening_hours|subtype|links)/.test(path)
       ? 'identity'
       : 'defaults';
   }
@@ -1840,6 +1861,16 @@ const LABELS: [RegExp, string][] = [
   [/^identity\.colour$/, 'Colour'],
   [/^identity\.share_fallback$/, 'When a page has no image'],
   [/^identity\.same_as/, 'Profiles elsewhere'],
+  [/^identity\.site_name$/, 'Site name'],
+  [/^identity\.legal_name$/, 'Legal name'],
+  [/^identity\.description$/, 'About'],
+  [/^identity\.email$/, 'Email'],
+  [/^identity\.telephone$/, 'Phone'],
+  [/^identity\.address/, 'Address'],
+  [/^identity\.opening_hours$/, 'Opening hours'],
+  [/^identity\.subtype$/, 'Kind'],
+  [/^identity\.links\.email$/, 'Email'],
+  [/^identity\.links/, 'Profiles elsewhere'],
 ];
 
 /** The field names of a set of paths, for "An earlier change wasn't saved: Title, Image". */
@@ -2204,6 +2235,7 @@ export function footer(state: State): Footer {
         dot: 'error',
         text: attention(refused),
         actions: ['goto', ...dirty],
+        ...(state.siteDirty && { labels: { save: 'Save and apply' } }),
       };
     }
     if (save.phase === 'error') {
@@ -2231,13 +2263,16 @@ export function footer(state: State): Footer {
     // A saved code that goes may end the site's link with that service.
     const kept = new Set((state.edits.site.identity.verification ?? []).map((row) => `${row.name}\n${row.code}`));
     if (state.siteDirty && (server.site.identity.verification ?? []).some((row) => !kept.has(`${row.name}\n${row.code}`))) {
-      return { dot: 'warn', text: 'Removing a code can disconnect the site from that service.', actions: dirty };
+      return { dot: 'warn', text: 'Removing a code can disconnect the site from that service.', actions: dirty, labels: { save: 'Save and apply' } };
     }
+    // Every Site setting applies to every page: where the save goes live is
+    // said, and the button says it applies.
     if (state.siteDirty) {
       return {
         dot: 'blue',
-        text: 'Unsaved changes · not live yet',
+        text: 'Live on every page when saved',
         actions: dirty,
+        labels: { save: 'Save and apply' },
       };
     }
     if (undo) {
@@ -2923,9 +2958,13 @@ export const LOGO_MAX = 4096;
  * What the Logo row says under it: add one, or why shared images show the
  * initial instead (an SVG first: a smaller SVG would not help).
  */
-export function logoNote(logo: { own: boolean; theme: boolean; svg: boolean; size: { width: number; height: number } | null }): string | undefined {
+export function logoNote(logo: { own: boolean; theme: boolean; svg: boolean; size: { width: number; height: number } | null; person?: boolean }): string | undefined {
   if (!logo.own && !logo.theme) {
     return 'Add your logo. It goes on shared images and your site icon.';
+  }
+  // A person's image is never the theme's logo (structured-data).
+  if (!logo.own && logo.person) {
+    return "Your theme's logo signs shared images only. Choose an image to show you in structured data.";
   }
   if (logo.svg) {
     return 'Shared images show your initial because your logo is an SVG. Choose a PNG version.';

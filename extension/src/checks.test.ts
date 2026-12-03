@@ -18,6 +18,7 @@ import type {
   SeoValues,
   ShareInfo,
   Part,
+  PublisherComponent,
   SkippedPart,
   SourceRow,
   StatePayload,
@@ -105,6 +106,8 @@ interface Setup {
   input?: Partial<ChecksInput>;
   /** The target is the home page: titled as the server titles it there. */
   home?: { slogan?: string; info?: Partial<HomeInfo> };
+  /** What the server says of a fact besides its value: derived, from the site. */
+  flags?: Partial<Record<Fact, { derived?: boolean; site?: boolean }>>;
 }
 
 const HOME_INFO: HomeInfo = {
@@ -134,6 +137,7 @@ function input(setup: Setup = {}): ChecksInput {
           kind: FACT_KINDS[name],
           value: facts[name],
           ...(name === 'image' ? { image: IMAGE } : {}),
+          ...setup.flags?.[name],
           ...((via) => (via ? { via } : {}))(name === 'description' || name === 'image' ? ({ description: 'Body', image: 'Hero image', ...setup.via }[name]) : null),
         },
       ]),
@@ -760,6 +764,11 @@ describe('fixes', () => {
       label: 'Suggest',
       suggest: 'description',
     });
+    // Page data holds another translation: nothing is written into it, so
+    // nothing is suggested for it; the issue stays.
+    for (const [facts, id] of [[missing.facts, 'description-missing'], [{ description: text('Description', long(25)) }, 'description-long']] as const) {
+      expect(find({ facts, input: { ai: true, foreign: true } }, id)!.fix).toBeUndefined();
+    }
   });
 });
 
@@ -2006,14 +2015,21 @@ describe('identity-incomplete', () => {
     ).toBe(1);
   });
 
-  it('a site name stands in for an identity name', () => {
-    // The Site name fact is the site's name when the identity has none.
+  it("Drupal's site name stands in for an identity name", () => {
+    // The identity fact is Drupal's site name when the identity has none.
     expect(
-      identityGaps(bare.input.site, FACTS.site).map((gap) => gap.text),
+      identityGaps(bare.input.site, FACTS.identity).map((gap) => gap.text),
     ).toEqual(['no logo', 'no profile link']);
     expect(
       identityGaps(bare.input.site, '').map((gap) => gap.field),
     ).toEqual(['identity.name', 'identity.logo', 'identity.same_as']);
+    // The theme's logo ships for an organization, never for a person.
+    expect(identityGaps(bare.input.site, FACTS.site, true).map((gap) => gap.text)).toEqual(['no profile link']);
+    expect(
+      identityGaps({ ...bare.input.site, identity: { ...bare.input.site.identity, kind: 'person' } }, FACTS.site, true).map((gap) => gap.text),
+    ).toEqual(['no logo', 'no profile link']);
+    // The website's own site name never names the publisher.
+    expect(find({ ...bare, facts: { identity: '', site: 'Example Docs' } }, 'identity-incomplete')!.message).toContain('no name');
     expect(find(bare, 'identity-incomplete')!.jump).toEqual({
       scope: 'site',
       tab: 'identity',
@@ -2693,6 +2709,12 @@ describe('the home page (front-page)', () => {
     // Previewing the home node itself: named once, above the rows.
     const itself = find(home({ input: { scope: 'template', governsFront: { nid: '3', label: 'Welcome' } } }), 'home-shared');
     expect(itself).toMatchObject({ message: 'This article is your home page', detail: 'Its title and description follow every article. A Canvas page as the home page can have its own.' });
+    // Without a description of its own, the home node's is the site's.
+    const described = find(
+      home({ input: { scope: 'template', governsFront: { nid: '3', label: 'Welcome' } }, facts: { description: 'Human expertise.' }, flags: { description: { derived: true, site: true } } }),
+      'home-shared',
+    );
+    expect(described?.detail).toBe("Its title follows every article, and its description is the site's. A Canvas page as the home page can have its own.");
   });
 
   it('sending search engines elsewhere from the home page is to fix, exactly', () => {
@@ -2782,6 +2804,10 @@ describe('the home page (front-page)', () => {
     expect(find(home({ home: { info: { site_name: 'Example' } }, input: { site: { ...SITE, identity: { ...SITE.identity, alternate_names: ['Example'] } } } }), 'home-site-name')).toBeUndefined();
     // Same name, in any language: nothing.
     expect(find(home({ input: { langcode: 'fi' } }), 'home-site-name')).toBeUndefined();
+    // The website's own name is what is compared: the one its node carries.
+    const apart = { ...SITE, identity: { ...SITE.identity, name: 'Humanify Example Ventures Inc.', site_name: 'Humanify Studio' } };
+    expect(find(home({ home: { info: { site_name: 'Humanify Studio' } }, input: { site: apart } }), 'home-site-name')).toBeUndefined();
+    expect(find(home({ home: { info: { site_name: 'Humanify' } }, input: { site: apart } }), 'home-site-name')?.detail).toMatch(/your structured data says “Humanify Studio” and the site is named “Humanify”/);
     const translated = find(
       home({ home: { info: { names_differ: true } }, input: { site: { ...SITE, identity: { ...SITE.identity, name: '' } } } }),
       'home-site-name',
@@ -2793,5 +2819,72 @@ describe('the home page (front-page)', () => {
     expect(find(home({ facts: { description: '' } }), 'description-missing')?.detail).toBe(
       "Describe the whole site: what it offers and who it's for. Without one, search engines pick text from the page.",
     );
+  });
+
+  it("a home page described by the site's description asks for nothing (describe-the-publisher)", () => {
+    // The server gives the site's description, cut as a derived one.
+    const described = home({
+      facts: { description: 'Human expertise that amplifies what your AI agents can do: creative direction, editorial judgment and strategy for every team.' },
+      flags: { description: { derived: true, site: true } },
+    });
+    const found = ids(checks(input(described)));
+    expect(found).not.toContain('description-missing');
+    // Never the editor's to shorten.
+    expect(found).not.toContain('description-long');
+  });
+});
+
+describe('profile drift (describe-the-publisher)', () => {
+  const footer: PublisherComponent = {
+    source: 'front_page',
+    uuid: 'c3ba66be-2b6b-4030-96d0-3a99b77471fe',
+    label: 'Footer',
+    links: [
+      { prop: 'first', url: 'https://social.example.com/example', profile: true, offered: true, email: null },
+      { prop: 'second', url: 'https://videos.example.org/example', profile: true, offered: true, email: null },
+      { prop: 'partner', url: 'https://partner-agency.example.net/', profile: false, offered: true, email: null },
+      { prop: 'email', url: 'mailto:hello@example.com', profile: false, offered: false, email: 'hello@example.com' },
+    ],
+    legal: null,
+  };
+  const drift = (identity: Partial<Identity> = {}, can = { target: true, site: true }) =>
+    find({ input: { publisher: [footer], can, site: { ...SITE, identity: { ...SITE.identity, ...identity } } } }, 'profile-drift');
+
+  it('says when the typed profiles differ, comparing profile links only', () => {
+    const issue = drift();
+    expect(issue).toMatchObject({
+      severity: 'improve',
+      message: "Match your footer's profiles",
+      detail: 'Your footer links social.example.com and videos.example.org. Follow the footer so your profiles stay in step.',
+      jump: { scope: 'site', field: 'identity.same_as' },
+    });
+    // "Use the footer's profiles" links Profiles to the two profile links.
+    expect(issue?.fix).toEqual({
+      label: "Use the footer's profiles",
+      site: { path: 'identity.links', value: { same_as: { source: 'front_page', uuid: footer.uuid, props: ['first', 'second'] } } },
+    });
+  });
+
+  it('names the component that has the profiles, by its own label', () => {
+    const header = { ...footer, label: 'Header' };
+    const issue = find({ input: { publisher: [header], can: { target: true, site: true }, site: SITE } }, 'profile-drift');
+    expect(issue?.message).toBe("Match your header's profiles");
+    expect(issue?.fix?.label).toBe("Use the header's profiles");
+  });
+
+  it('is absent once they match, once linked, and for editors', () => {
+    // The partner agency is no profile: the same two, in any order.
+    expect(drift({ same_as: ['https://videos.example.org/example/', 'https://social.example.com/example'] })).toBeUndefined();
+    expect(drift({ links: { same_as: { source: 'front_page', uuid: footer.uuid, props: ['first'] } } })).toBeUndefined();
+    expect(drift({}, { target: true, site: false })).toBeUndefined();
+  });
+
+  it('counts the profiles a linked Profiles ships, not the typed ones', () => {
+    const linked = { ...SITE.identity, same_as: [], links: { same_as: { source: 'front_page' as const, uuid: footer.uuid, props: ['first'] } } };
+    const site = { ...SITE, identity: linked };
+    expect(identityGaps(site, 'Example', true, [footer]).map((gap) => gap.field)).not.toContain('identity.same_as');
+    // A followed link that is gone now ships nothing.
+    expect(identityGaps(site, 'Example', true, []).map((gap) => gap.field)).toContain('identity.same_as');
+    expect(find({ input: { publisher: [footer], can: { target: true, site: true }, site } }, 'identity-incomplete')?.message ?? '').not.toContain('profile');
   });
 });

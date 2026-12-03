@@ -1,0 +1,29 @@
+$schema: https://git.drupalcode.org/project/drupal/-/raw/HEAD/core/assets/schemas/v1/metadata.schema.json
+name: Footer
+description: Links and a copyright line, as a site footer has them.
+props:
+  type: object
+  properties:
+    first:
+      type: string
+      title: First link
+      format: uri-reference
+    second:
+      type: string
+      title: Second link
+      format: uri-reference
+    third:
+      type: string
+      title: Third link
+      format: uri-reference
+    fourth:
+      type: string
+      title: Fourth link
+      format: uri-reference
+    email:
+      type: string
+      title: Email link
+      format: uri-reference
+    copyright:
+      type: string
+      title: Copyright line

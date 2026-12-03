@@ -41,6 +41,8 @@ export interface ReadbackInput {
   nodes: GraphNode[];
   /** The dialog's language. */
   locale: string;
+  /** The graph was built as the site's home page (the report's `front`). */
+  front: boolean;
 }
 
 /** Past this many words a sentence shortens its long facts. */
@@ -271,10 +273,8 @@ export function readback(input: ReadbackInput): Readback {
   }
 
   let sentence: Part[] | null = null;
-  // The web page about the site's identity is its home page; an `about`
-  // added by hand names something else.
-  const about = (root?.about as { '@id'?: unknown } | undefined)?.['@id'];
-  const home = type === registry.WebPage && typeof about === 'string' && about.endsWith('#identity');
+  // The server's decision, not an `about` added details may set too.
+  const home = type === registry.WebPage && input.front;
   const say = home ? [['{name}, the home page of {site}.']] : type.say;
   if (say) {
     sentence = [];
