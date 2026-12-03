@@ -640,7 +640,7 @@ final class AssistantTest extends CanvasKernelTestBase {
     $system = $input->getSystemPrompt();
     $this->assertStringStartsWith('You classify one page of a website and extract facts that are stated on it.', $system);
     $this->assertStringContainsString("WebPage. Types: \n- WebPage: A web page\n- AboutPage: About page, a kind of web page\n", $system);
-    $this->assertStringContainsString("\n- Product: A product people buy. Not for services, memberships or subscriptions.\n", $system);
+    $this->assertStringContainsString("\n- Product: A product. Not for services, memberships or subscriptions.\n", $system);
     $this->assertStringContainsString("\n- WebPage: none\n", $system);
     $this->assertStringContainsString("\n- Event: name (Event name), location_name (Venue), location_address_streetAddress (Street address), location_address_postalCode (Postal code), location_address_addressLocality (City), location_address_addressRegion (Region), description (Summary)\n", $system);
     // A kind set up on content types only is never proposed for a page, and

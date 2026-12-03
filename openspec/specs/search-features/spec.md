@@ -181,7 +181,7 @@ this job closed ‹date›" in gray, and its markup MUST still ship.
 
 ### Requirement: Recipes, places and courses get their own verdicts
 
-A recipe MUST need a name and an image. A place people visit MUST be judged
+A recipe MUST need a name and an image. A place MUST be judged
 as a local business, needing a name and an address, unless it is a venue
 that is not a business, which MUST read "No search feature". A course list
 MUST need a list page whose linked courses are at least three that are each
@@ -190,7 +190,7 @@ at least 3 courses" in gray.
 
 #### Scenario: A venue
 
-- **WHEN** a page is described as a place people visit of the kind "A venue (not a business)"
+- **WHEN** a page is described as a place of the kind "A venue (not a business)"
 - **THEN** its only verdict MUST be "No search feature"
 
 #### Scenario: An incomplete course on the list

@@ -133,7 +133,7 @@ The page node MUST have the type's page type (`WebPage` by default), the entity'
 
 The types MUST be the registry's: Web page, About page, Contact page,
 Collection page, Article, Blog post, News article, Event, Product, Service,
-Profile, Job posting, A place people visit, Recipe and Course. An absent or
+Profile, Job posting, Place, Recipe and Course. An absent or
 unknown type MUST be a plain Web page, and the report MUST name it. Blog post
 and News article MUST have Article's properties with their own main type. A
 property key MUST be one the type has; values without a type of their own

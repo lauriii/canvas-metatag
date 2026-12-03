@@ -120,11 +120,11 @@ to show a result. Each line opens its proof: where the feature appears, what
 it needs and what also helps, the guidelines no machine checks, the date the
 rules were last reviewed and their source (`data/search-features.json`).
 
-**What this page is** is one of these kinds: a product people buy, plans for
+**What this page is** is one of these kinds: a product, plans for
 a service (memberships, subscriptions and services: no search feature of their
 own, never shopping listings), an article (Kind of article: blog post, news
-article), an event people attend in person, a person's profile, a job posting
-(on a content type only: one page per job), a place people visit (a local
+article), an event (in person), a person's profile, a job posting
+(on a content type only: one page per job), a place (a local
 business, or a venue that is not one), a recipe, a course, or a web page (Kind
 of page: about, contact, collection). A product says how its price is
 **Billed** (once, every month, every year) and whether it is **Bought on this

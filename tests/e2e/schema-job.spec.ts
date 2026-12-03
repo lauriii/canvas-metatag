@@ -233,7 +233,7 @@ test('a kind of place is chosen on a template, by mouse and by keyboard', async 
   await openTemplate(page, product.id, 'product');
   const frame = await openSeo(page);
   await tab(frame, UI.tab.schema).click();
-  await choose(frame, 'A place people visit', 'Change to a place people visit');
+  await choose(frame, 'A place', 'Change to a place');
   // The default reads as its option, never as typed text.
   const field = frame.locator('[data-path="schema.props.placeKind"]');
   await expect(field.locator('.seo-linked-box')).toContainText('Other local business');
