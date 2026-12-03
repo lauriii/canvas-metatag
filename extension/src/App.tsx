@@ -521,6 +521,7 @@ export default function App() {
       put: (values, token) => api.putDraft(ctx, values, langcode, token),
       quiet: host.quiet,
       getState: () => api.getState(ctx, langcode),
+      drawn: (resolved) => current() && dispatch({ type: 'drawn', resolved }),
       refuse: (fields, places) =>
         current() && dispatch({ type: 'errors', scope: 'target', fields, places }),
       confirmed(payload, sent) {

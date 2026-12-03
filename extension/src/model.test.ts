@@ -1325,6 +1325,7 @@ function harness(stored: SeoValues = {}) {
       payload({ target: target({ values: sim.draft, has_draft: true }) }),
     refuse: (fields) =>
       sim.dispatch({ type: 'errors', scope: 'target', fields }),
+    drawn: (resolved) => sim.dispatch({ type: 'drawn', resolved }),
     confirmed: (state, sent) =>
       sim.dispatch({ type: 'confirmed', payload: state, sent }),
   };
@@ -1373,6 +1374,31 @@ describe('saveDraft()', () => {
     );
     // Saves are triggered by edits, not by a difference.
     expect(unsent(sim.state)).toBe(false);
+  });
+
+  it("a page's answer shows its draft's head before the read-back, which alone confirms the values", async () => {
+    const sim = harness();
+    sim.dispatch(edit('title', t('Our people')));
+    const drawn: Resolved = {
+      head: { title: 'Our people | Example', meta: [{ property: 'og:title', content: 'Our people' }], link: [], script: [] },
+      image: null,
+      schema: EMPTY_SCHEMA,
+      share: { made: 'card', url: '/canvas-metatag/api/share-preview?v=new' },
+    };
+    const put = sim.io.put;
+    sim.io.put = async (values, token) => ({ ...(await put(values, token)), resolved: drawn });
+    let between: State | null = null;
+    sim.afterPut = () => {
+      between = sim.state;
+    };
+    expect(await saveDraft(sim.io)).toBe('done');
+    // Between the write and the read-back: the new head, values unconfirmed.
+    expect(between!.server!.resolved).toBe(drawn);
+    expect(between!.server!.target!.values).toEqual({});
+    expect(between!.sent).toBeNull();
+    expect(sharedImage(between!, view(between!)!)?.src).toBe('/canvas-metatag/api/share-preview?v=new');
+    // The read-back replaces it all.
+    expect(sim.state.server!.target!.values).toEqual({ title: t('Our people') });
   });
 
   it('overwritten by an editor save: written again', async () => {

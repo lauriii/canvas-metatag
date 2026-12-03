@@ -60,6 +60,10 @@ last two.
 
 Not changed: the 6 px the reviewers measured past `.seo-panel.seo-site` at 200% zoom is the deliberate overhang of ghost buttons and guide rows (`margin: 0 -6px`) into `.seo-body`'s 8 px padding; `.seo-body` and the document have no horizontal overflow (scrollWidth equals clientWidth, checked at 200%).
 
+## 8. Repair after the gate
+
+- [x] 8.1 The link preview follows a typed title within a second (share-images "Typing a title"). A page's draft write answers with the stored draft's head (`resolved`, as `/state` gives it); the dialog shows it at once (`drawn`) and leaves the values unconfirmed until the read-back. Templates are unchanged. Verify with `model.test.ts` ("a page's answer shows its draft's head before the read-back"), `ApiTest::testPageState` and `PageDraftTest` (the answer's head equals the read-back's, the French translation too), and Playwright `page.spec.ts` "follows a typed title", unchanged.
+
 ## Workflow follow-up
 
 - Archive after `add-home-page-defaults`, `strengthen-zero-config-defaults`,

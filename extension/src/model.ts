@@ -1233,6 +1233,10 @@ export function reducer(state: State, action: Action): State {
     case 'confirmed':
       return { ...state, server: action.payload, sent: action.sent };
 
+    // Only the head: the values stay unconfirmed until the read-back.
+    case 'drawn':
+      return state.server ? { ...state, server: { ...state.server, resolved: action.resolved } } : state;
+
     case 'edit': {
       if (!state.server) {
         return state;
@@ -1594,8 +1598,10 @@ export interface DraftIO {
   whenIdle(): Promise<void>;
   /** Null: the editor cannot vouch for a write. */
   token(): EditorToken | null;
-  /** Throws ApiError. */
-  put(values: SeoValues, token: EditorToken): Promise<{ values: SeoValues }>;
+  /** Throws ApiError. A page's answer carries the stored draft's head. */
+  put(values: SeoValues, token: EditorToken): Promise<{ values: SeoValues; resolved?: Resolved }>;
+  /** The head of the draft just written: the previews follow it at once. */
+  drawn(resolved: Resolved): void;
   /** No editor request ran for `ms`. */
   quiet(ms: number): Promise<void>;
   /** Throws ApiError. */
@@ -1675,7 +1681,7 @@ export async function saveDraft(io: DraftIO): Promise<DraftResult> {
     if (!token) {
       return 'readonly';
     }
-    let stored: { values: SeoValues };
+    let stored: { values: SeoValues; resolved?: Resolved };
     try {
       stored = await io.put(payload, token);
     } catch (error) {
@@ -1693,6 +1699,11 @@ export async function saveDraft(io: DraftIO): Promise<DraftResult> {
         continue;
       }
       return asApiError(error);
+    }
+    // The previews need not wait for the read-back: within a second of the
+    // last keystroke (share-images).
+    if (stored.resolved) {
+      io.drawn(stored.resolved);
     }
     await io.quiet(250);
     let state: StatePayload;

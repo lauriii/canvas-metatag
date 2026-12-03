@@ -450,8 +450,11 @@ final class ApiTest extends CanvasKernelTestBase {
       'client_instance_id' => self::CLIENT,
       'auto_saves' => ['canvas_page:' . $page->id() . ':en' => $auto_save->getClientAutoSaveData($page)],
     ])));
-    // The answer to a draft write is the values and nothing else.
-    self::assertSame('{"values":' . json_encode($values) . '}', $response->getContent());
+    // The answer to a draft write is the values and the draft's head, as the
+    // state reads it back: the preview follows before that read-back.
+    $written = self::decodeResponse($response);
+    self::assertSame(['values', 'resolved'], array_keys($written));
+    self::assertSame(json_encode($values), json_encode($written['values']));
 
     $response = $this->request(Request::create(self::STATE . $query));
     self::assertSame(200, $response->getStatusCode());
@@ -493,6 +496,7 @@ final class ApiTest extends CanvasKernelTestBase {
       'media',
       'resolved',
     ], array_keys($state));
+    self::assertSame($state['resolved'], $written['resolved']);
     $draft = $auto_save->getAutoSaveEntityForPreview(Page::load($page->id()))->entity;
     self::assertInstanceOf(Page::class, $draft);
     // Read as a draft, as the editor previews it: made images at the preview

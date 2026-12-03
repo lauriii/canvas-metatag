@@ -1038,7 +1038,12 @@ node loads (phase `refreshing`), instead of the loading placeholder.
                                                clone the stored entity
                                              set field / 3rd-party setting
                                              saveEntity(target, client id)
-               <-------------------------    {values} (canonical echo)
+               <-------------------------    {values} (canonical echo); a
+                                               page's answer adds `resolved`,
+                                               the draft's head as /state
+                                               gives it
+ drawn: the previews show `resolved` (the
+   values stay unconfirmed)
  quiet(250): no layout request for 250 ms
  GET /state  ------------------------------>  pageContext / templateContext
  canon(state.target.values) == echo?
@@ -1048,6 +1053,12 @@ node loads (phase `refreshing`), instead of the loading placeholder.
 
 Details that matter:
 
+- The link preview must follow a typed title within a second of the last
+  keystroke (share-images). The 400 ms timer and the 250 ms quiet wait leave
+  no room for the read-back as well, so a page's write answers with the
+  draft's head and the previews show it at once; only the read-back confirms
+  the values. A template's write does not: the node it is previewed with is
+  the dialog's, not the write's.
 - `validateAutoSaves()` is Canvas's own `AutoSaveValidateTrait` (`@internal`).
   With the same client id only the starting point must match; with another
   client id the hash must match too. The trait reads `$this->autoSaveManager`,

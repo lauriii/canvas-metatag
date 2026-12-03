@@ -138,17 +138,17 @@ None.
 
 ## Follow-up
 
-- **`page.spec.ts` "follows a typed title" fails on the shared test site.**
-  It allows 1 s from the last keystroke to the new card's image. The client
-  alone spends about 700 ms of that: the draft save waits 400 ms, and the
-  read-back waits 300 ms after the editor's signal. Three round trips and
-  the image load come on top. At the gate it failed 10 of 10 runs with this
-  change's build. It also failed 5 of 6 with the build from before this
-  change, so this change's client is not the cause. The gate could not run
-  the server from before this change, so the server side is not ruled out.
-  It passed on the same site at the previous change's gate. Measure it on a
-  quiet machine and in CI. If it holds there, the 1 s bound is the product's
-  promise and the two waits are what to shorten; the test is not loosened.
+- **`page.spec.ts` "follows a typed title": repaired after the gate.**
+  The spec gives the link preview 1 s from the last keystroke to the card
+  with the new title. The write path spent all of it: the 400 ms timer, the
+  write, the 250 ms quiet wait, the read-back of `/state`, then the image. A
+  trace on the test site measured about 1 s, with the server's share in it
+  under 300 ms (write 162 ms, `/state` 41 ms, image 70 ms). So the cause was
+  the client's waits, not this change's server, and it failed before this
+  change too. A page's write now answers with the draft's head, as `/state`
+  gives it, and the previews show it at once. The read-back still alone
+  confirms the values. The card now follows in about 620 ms on the same
+  site, and the test passed 5 of 5 runs. The test is unchanged (task 8.1).
 - **Suites the gate did not run.**
   - Playwright `headless`, `headless-frontend`, `ai`, `complex`,
     `compose-firefox`, `compose-webkit`, `schema-kinds`, and

@@ -935,6 +935,8 @@ export type Action =
   | { type: 'refreshed'; payload: StatePayload; readonly: State['readonly'] }
   /** Our own write was confirmed. Never touches the inputs. */
   | { type: 'confirmed'; payload: StatePayload; sent: string }
+  /** The head of the draft just written, before its read-back confirms it. */
+  | { type: 'drawn'; resolved: Resolved }
   | { type: 'edit'; scope: Scope; path: string; value: unknown }
   | { type: 'reset'; scope: Scope; path: string }
   /** Replaces a working copy, as typing would. With `undo` the copy from before is kept. */

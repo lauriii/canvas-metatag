@@ -737,7 +737,15 @@ final class ApiController implements ContainerInjectionInterface {
         $keep = array_diff_key($props, array_column(SchemaGraph::types()[$type]['props'] ?? [], 'key', 'key'));
       }
     }
-    return $this->putDraft($page, 'page', static fn (): bool => FALSE, $body, $type, $keep);
+    // The stored draft's head, as the read-back will show it (state()): the
+    // preview follows the draft without waiting for that read-back.
+    $resolved = function () use ($page): array {
+      $draft = $this->autoSaveManager->getAutoSaveEntityForPreview($page)->entity;
+      $entity = $draft instanceof Page ? $draft : $page;
+      $live = $entity !== $page && !$page->isNewTranslation() && $page->isPublished() ? $page : NULL;
+      return $this->resolved($entity, TRUE, $live);
+    };
+    return $this->putDraft($page, 'page', static fn (): bool => FALSE, $body, $type, $keep, $resolved);
   }
 
   /**
@@ -832,8 +840,10 @@ final class ApiController implements ContainerInjectionInterface {
    * @param array<string, string> $keep
    *   Structured-data details written besides the values and never echoed:
    *   those of a page translation's published type (putPage()).
+   * @param (callable(): array)|null $resolved
+   *   The stored draft's head, answered with the values (putPage()).
    */
-  private function putDraft(Page|ContentTemplate $entity, string $scope, callable $accepts, array $body, string $type = 'WebPage', array $keep = []): JsonResponse {
+  private function putDraft(Page|ContentTemplate $entity, string $scope, callable $accepts, array $body, string $type = 'WebPage', array $keep = [], ?callable $resolved = NULL): JsonResponse {
     [$clean, $errors] = Values::clean($body['values'], $scope, $accepts, $type, $this->resolver->origin(new CacheableMetadata())['url'], $paths);
     // A refused value sent back exactly as the draft or the stored entity has
     // it is kept: an Undo back to the stored value while a draft exists.
@@ -876,7 +886,7 @@ final class ApiController implements ContainerInjectionInterface {
         : $target->unsetThirdPartySetting('canvas_metatag', 'values');
     }
     $this->autoSaveManager->saveEntity($target, $body['client_instance_id']);
-    return new JsonResponse(['values' => (object) $clean]);
+    return new JsonResponse(['values' => (object) $clean] + ($resolved === NULL ? [] : ['resolved' => $resolved()]));
   }
 
   /**
