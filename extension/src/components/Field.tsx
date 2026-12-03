@@ -501,7 +501,7 @@ export function Field(
     noStage?: boolean;
     /** A line that stays: the title pattern's example. */
     note?: ReactNode;
-    /** Why a linked value gives nothing for the item: before any issue, which it explains. */
+    /** Why a linked value gives nothing for the item, or why the field cannot be changed: before any issue, which it explains. */
     explain?: ReactNode;
     /** Opens this field's suggestions, for an issue whose fix is a suggestion. */
     onSuggest?(): void;

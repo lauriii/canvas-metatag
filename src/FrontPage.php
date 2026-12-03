@@ -258,7 +258,7 @@ final class FrontPage {
    * The front page in each language once Canvas publishes, or NULL.
    *
    * NULL while nothing is staged. Canvas stages the stored setting: a
-   * language's override of it stays.
+   * language's override of it stays, also one that equals it.
    *
    * @return array<string, array>|null
    *   As entities() gives it.
@@ -269,7 +269,16 @@ final class FrontPage {
       return NULL;
     }
     $base = (string) $this->configFactory->get('system.site')->getOriginal('page.front', FALSE);
-    return $this->entities(array_map(static fn (string $setting): string => $setting === $base ? $staged : $setting, $this->settings()));
+    $manager = $this->languageManager;
+    $settings = $this->settings();
+    foreach ($settings as $langcode => $setting) {
+      $own = $manager instanceof ConfigurableLanguageManagerInterface
+        && $manager->getLanguageConfigOverride((string) $langcode, 'system.site')->get('page.front') !== NULL;
+      if (!$own && $setting === $base) {
+        $settings[$langcode] = $staged;
+      }
+    }
+    return $this->entities($settings);
   }
 
   /**

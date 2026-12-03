@@ -619,9 +619,10 @@ export function SearchTab() {
           path="description"
           label="Description"
           source={derived ? descriptionSource(view.facts.description) : 'Also in Page data'}
-          note={foreign ? "Page data shows another language's version now, so this description can't be changed here." : undefined}
+          // Said before any issue: nothing here fixes it now.
+          explain={foreign ? "Page data shows another language's version now, so this description can't be changed here." : undefined}
           meter={descriptionMeter}
-          onSuggest={() => setSuggesting('description')}
+          onSuggest={foreign ? undefined : () => setSuggesting('description')}
           after={tray('description')}
         >
           {(field) => (

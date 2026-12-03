@@ -764,6 +764,11 @@ describe('fixes', () => {
       label: 'Suggest',
       suggest: 'description',
     });
+    // Page data holds another translation: nothing is written into it, so
+    // nothing is suggested for it; the issue stays.
+    for (const [facts, id] of [[missing.facts, 'description-missing'], [{ description: text('Description', long(25)) }, 'description-long']] as const) {
+      expect(find({ facts, input: { ai: true, foreign: true } }, id)!.fix).toBeUndefined();
+    }
   });
 });
 

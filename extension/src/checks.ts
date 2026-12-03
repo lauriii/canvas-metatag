@@ -123,6 +123,8 @@ export interface ChecksInput {
   langcode: string;
   /** AI suggestions are available. */
   ai: boolean;
+  /** Canvas's Page data holds another translation: its description is not this one's. */
+  foreign?: boolean;
   /** The target is published. */
   published: boolean;
   /** The content type's name at template scope ("Article"). */
@@ -689,7 +691,7 @@ export function checks(input: ChecksInput): Issue[] {
           ? "Describe the whole site: what it offers and who it's for. Without one, search engines pick text from the page."
           : 'Without one, search engines pick text from the page.',
       jump: jump('search', 'description'),
-      fix: suggest('description'),
+      fix: input.foreign ? undefined : suggest('description'),
     });
   } else {
     // Written by the module from the page's own text, cut at a sentence: not
@@ -704,7 +706,7 @@ export function checks(input: ChecksInput): Issue[] {
         message: 'Shorten the description',
         detail: descriptionCut,
         jump: jump('search', 'description'),
-        fix: suggest('description'),
+        fix: input.foreign ? undefined : suggest('description'),
       });
     }
     // The same text, or one holding the other and saying little more

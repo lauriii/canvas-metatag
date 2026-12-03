@@ -920,6 +920,7 @@ export default function App() {
       can: server.can,
       langcode: server.langcode,
       ai: server.capabilities.ai?.available === true,
+      foreign: server.target.scope === 'page' && foreignForm(state.live.langcode, server),
       published: server.target.published,
       typeLabel: server.target.label,
       languages: Object.keys(server.languages).length,
@@ -943,7 +944,7 @@ export default function App() {
       languageNames: server.languages,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [measurer, robotsSettled, shownView, state.facts, state.server, state.live.alias, sheet]);
+  }, [measurer, robotsSettled, shownView, state.facts, state.server, state.live.alias, state.live.langcode, sheet]);
 
   const app = useMemo<AppContext>(
     () => ({

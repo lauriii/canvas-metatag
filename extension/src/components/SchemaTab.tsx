@@ -1121,7 +1121,7 @@ function Stage(props: { onReveal(key: string): void }) {
   const type = server.registry[report?.type ?? id] ?? server.registry.WebPage;
   const sources = report && !Array.isArray(report.sources) ? report.sources : {};
   const read = report && server.preview
-    ? readback({ graph, url: server.preview.url, registry: server.registry, rules, type: report.type, nodes: report.nodes, locale: server.ui })
+    ? readback({ graph, url: server.preview.url, registry: server.registry, rules, type: report.type, nodes: report.nodes, locale: server.ui, front: report.front })
     : null;
   const [shownActive, setActive] = useState(0);
   const facts = read ? (read.sentence ? read.sentence.filter((part): part is ReadFact => typeof part !== 'string') : read.facts) : [];
