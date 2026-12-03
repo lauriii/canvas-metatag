@@ -660,7 +660,7 @@ final class ApiTest extends CanvasKernelTestBase {
       'ImageObject',
     ], array_column($state['resolved']['schema']['nodes'], 'type'));
     // The registry and the rules, in the dialog's language.
-    self::assertSame('A product people buy', $state['registry']['Product']['kind']['label']);
+    self::assertSame('A product', $state['registry']['Product']['kind']['label']);
     self::assertSame('Merchant listing', $state['search_features']['features']['merchant-listing']['label']);
     self::assertSame(SchemaGraph::searchFeatures()['reviewed'], $state['search_features']['reviewed']);
     self::assertSame('https://schema.org', $state['resolved']['head']['script'][0]['textContent']['@context']);
@@ -1844,7 +1844,7 @@ final class ApiTest extends CanvasKernelTestBase {
         'translation' => $translation,
       ])->save();
     };
-    $translate('A product people buy', 'Tuote, jonka ihmiset ostavat');
+    $translate('A product', 'Tuote');
     $translate('Merchant listing', 'Kauppalistaus');
     $translate("A company's rating by the people who work there.", 'Yrityksen arvio sen työntekijöiltä.');
     $translate('{name}, a web page of {site}.', '{name}, sivuston {site} sivu.');
@@ -1852,7 +1852,7 @@ final class ApiTest extends CanvasKernelTestBase {
 
     $finnish = self::decodeResponse($this->request(Request::create('/fi' . self::STATE)));
     self::assertSame('fi', $finnish['ui']);
-    self::assertSame('Tuote, jonka ihmiset ostavat', $finnish['registry']['Product']['kind']['label']);
+    self::assertSame('Tuote', $finnish['registry']['Product']['kind']['label']);
     self::assertSame('Kauppalistaus', $finnish['search_features']['features']['merchant-listing']['label']);
     // A line about a type, for the type search of hand-added items.
     self::assertSame('Yrityksen arvio sen työntekijöiltä.', $finnish['search_features']['about']['EmployerAggregateRating']);

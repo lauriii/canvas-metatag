@@ -140,7 +140,7 @@
   "Event": {
     "label": "Event",
     "primary_type": "Event",
-    "kind": { "label": "An event people attend in person", "name": "an event", "earn": "Can show in event listings with its date and place.", "not_for": "Not for events that happen only online.", "icon": "calendar", "order": 4 },
+    "kind": { "label": "An event", "name": "an event", "earn": "Can show in event listings with its date and place.", "not_for": "Not for events that happen only online.", "icon": "calendar", "order": 4 },
     "main": ["startDate", "location"],
     "props": [
       { "key": "name", "label": "Event name", "kind": "text", "compose": true, "default": { "fact": "title" }, "level": "required" },
@@ -170,7 +170,7 @@
   "Product": {
     "label": "Product",
     "primary_type": "Product",
-    "kind": { "label": "A product people buy", "name": "a product", "earn": "Can show a product result and a merchant listing.", "not_for": "Not for services, memberships or subscriptions.", "icon": "cube", "order": 1 },
+    "kind": { "label": "A product", "name": "a product", "earn": "Can show a product result and a merchant listing.", "not_for": "Not for services, memberships or subscriptions.", "icon": "cube", "order": 1 },
     "main": ["offers_price", "offers_priceCurrency", "sold_here", "image"],
     "refs": { "offers_seller": { "to": "identity", "if": { "sold_here": "yes" } } },
     "nested": { "offers": "Offer", "brand": "Brand" },
@@ -294,9 +294,9 @@
     ]]
   },
   "LocalBusiness": {
-    "label": "A place people visit",
+    "label": "Place",
     "primary_type": "LocalBusiness",
-    "kind": { "label": "A place people visit", "name": "a place people visit", "earn": "Can show its address, opening hours and phone number in local results.", "not_for": "Not for a business with no address customers visit.", "icon": "home", "order": 7 },
+    "kind": { "label": "A place", "name": "a place", "earn": "Can show its address, opening hours and phone number in local results.", "not_for": "Not for a business with no address customers visit.", "icon": "home", "order": 7 },
     "main": ["address", "openingHoursSpecification", "telephone"],
     "props": [
       { "key": "name", "label": "Name", "kind": "text", "compose": true, "default": { "fact": "title" }, "level": "required" },
@@ -318,7 +318,7 @@
     },
     "say": [[
       "{name}, a place in {city}.",
-      "{name}, a place people visit."
+      "{name}, a place."
     ]]
   },
   "Recipe": {
