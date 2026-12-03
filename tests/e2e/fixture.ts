@@ -66,6 +66,7 @@ const FLAGS: Record<string, string> = {
   'compose-firefox': 'CANVAS_METATAG_E2E_COMPLEX=1',
   'compose-webkit': 'CANVAS_METATAG_E2E_COMPLEX=1',
   'schema-templates': 'CANVAS_METATAG_E2E_COMPLEX=1 CANVAS_METATAG_E2E_COURSES=1',
+  publisher: 'CANVAS_METATAG_E2E_PUBLISHER=1',
 };
 
 /**
@@ -321,6 +322,14 @@ export const button = (frame: FrameLocator, name: string | RegExp) => frame.getB
 export const status = (frame: FrameLocator) => frame.getByTestId(TEST_ID.status);
 /** A full-frame sheet: "Checks", "Output", "Choose image", "Custom JSON-LD". */
 export const sheet = (frame: FrameLocator, name: string) => frame.getByRole('region', { name, exact: true });
+/** Opens Site's "Business and contact" row, unless it is open already (it opens on its own once something in it is set). */
+export async function details(frame: FrameLocator): Promise<void> {
+  const row = button(frame, 'Business and contact');
+  if ((await row.getAttribute('aria-expanded')) !== 'true') {
+    await row.click();
+  }
+  await expect(row).toHaveAttribute('aria-expanded', 'true');
+}
 
 /** Switches scope with the scope menu in the header. */
 export async function scope(frame: FrameLocator, name: string): Promise<void> {

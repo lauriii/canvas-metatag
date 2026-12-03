@@ -136,15 +136,16 @@ body {
 .seo-dot[data-tone="ok"] {
   background: var(--green-9);
 }
-/* The proof is portaled out of .seo-app: it wears the same ring. */
-:is(.seo-app, .seo-proof) :focus-visible {
+/* The proof and the follow menu are portaled out of .seo-app: they wear
+   the same ring. */
+:is(.seo-app, .seo-proof, .seo-follow) :focus-visible {
   outline: none;
   box-shadow: var(--seo-ring);
 }
 /* Labels, headings and panels take focus for jumps and screen readers only:
    they are not controls, so they never wear a ring. */
-:is(.seo-app, .seo-proof) [tabindex="-1"]:focus:not(:focus-visible),
-:is(.seo-app, .seo-proof) :is(h2, h3, label, .seo-label, .seo-panel, .seo-glyph, .seo-match)[tabindex="-1"]:focus {
+:is(.seo-app, .seo-proof, .seo-follow) [tabindex="-1"]:focus:not(:focus-visible),
+:is(.seo-app, .seo-proof, .seo-follow) :is(h2, h3, label, .seo-label, .seo-panel, .seo-glyph, .seo-match)[tabindex="-1"]:focus {
   outline: none;
   box-shadow: none;
 }
@@ -1463,19 +1464,108 @@ button.seo-feature-line:hover {
   height: 48px;
   border-radius: var(--seo-radius-card);
 }
-.seo-publisher b {
-  display: block;
-  font-size: 16px;
-  font-weight: 600;
+/* The name, then who it is; the host right under it. */
+.seo-publisher-says {
+  margin: 0;
+  color: var(--seo-ink);
+  font-size: 14px;
   line-height: 22px;
   overflow-wrap: anywhere;
 }
+.seo-publisher-says b {
+  font-size: 16px;
+  font-weight: 600;
+}
 .seo-publisher small {
   display: block;
+  margin-bottom: var(--seo-2);
   color: var(--seo-ink-2);
   font-size: 12px;
   line-height: 16px;
   overflow-wrap: anywhere;
+}
+/* The logo sits beside the sentence's first line, not its middle. */
+.seo-publisher:has(.seo-publisher-says) {
+  align-items: flex-start;
+}
+/* The note on the address sits on the host's line. */
+.seo-publisher small .seo-icon-btn {
+  margin: -4px 0 -4px 2px;
+  vertical-align: middle;
+}
+.seo-publisher-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--seo-field-gap);
+}
+.seo-address {
+  display: flex;
+  flex-direction: column;
+  gap: var(--seo-field-gap);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.seo-address .seo-quiet {
+  margin: 0;
+}
+.seo-follow {
+  width: min(320px, calc(100vw - 32px));
+  max-height: min(420px, var(--radix-popover-content-available-height, 420px));
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--seo-3);
+  padding: var(--seo-3);
+}
+.seo-follow-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.seo-follow-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--seo-2);
+}
+.seo-follow-group .seo-check-rows {
+  align-self: stretch;
+  overflow-wrap: anywhere;
+}
+/* A tick and its link: one tab stop each, the box on the text's first line. */
+.seo-check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--seo-2);
+  min-width: 0;
+}
+.seo-check-row .rt-CheckboxRoot {
+  flex: none;
+  margin-top: 2px;
+}
+.seo-follow-where {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+}
+.seo-follow-where,
+.seo-follow-note {
+  color: var(--seo-ink-2);
+}
+.seo-follow-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+}
+/* In a short frame the menu keeps to its ticks: the note repeats their
+   rule, and a cut sentence reads as broken. */
+@media (max-height: 420px) {
+  .seo-follow-note {
+    display: none;
+  }
 }
 
 /* ── Fields ── */
@@ -2004,6 +2094,10 @@ textarea.seo-textarea:not([data-multiline]) {
   overflow-wrap: break-word;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 1;
+}
+/* Followed profiles one per line, as typed ones. */
+.seo-linked-value[data-list] > span {
+  display: block;
 }
 .seo-linked-box[data-lines="3"] .seo-linked-value {
   -webkit-line-clamp: 3;
@@ -3727,6 +3821,11 @@ button.seo-row > .seo-row-value {
   .seo-tray-options {
     max-height: 60vh;
     overflow-y: auto;
+  }
+  /* The bar keeps to one line of words: what it covers stays in sight. */
+  .seo-bar-text {
+    padding-block: 4px;
+    -webkit-line-clamp: 1;
   }
 }
 

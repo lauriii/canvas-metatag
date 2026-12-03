@@ -27,8 +27,8 @@ function graph(main: Record<string, unknown> | null, page: Record<string, unknow
   };
 }
 
-const read = (type: string, g: ReturnType<typeof graph>, locale = 'en', nodes: GraphNode[] = [], registry = REGISTRY) =>
-  readback({ graph: g, url: URL, registry, rules: RULES, type, nodes, locale });
+const read = (type: string, g: ReturnType<typeof graph>, locale = 'en', nodes: GraphNode[] = [], registry = REGISTRY, front = false) =>
+  readback({ graph: g, url: URL, registry, rules: RULES, type, nodes, locale, front });
 
 /** The sentence as text. */
 const text = (parts: Part[] | null) =>
@@ -81,10 +81,12 @@ describe('readback()', () => {
     expect(text(read('WebPage', graph(null)).sentence)).toBe('Oak desk lamp | Shop, a web page of Humanify Studio.');
     // A page title as a fact of the page, set in Search.
     expect(read('WebPage', graph(null)).facts[0]).toMatchObject({ label: 'Name', fact: 'title' });
-    // The page the identity is about: the home page (front-page).
-    expect(text(read('WebPage', graph(null, { name: 'Home', about: { '@id': ID.identity } })).sentence)).toBe('Home, the home page of Humanify Studio.');
-    // An `about` added by hand is not the identity: a web page as any other.
+    // The page the server built as the home page (front-page).
+    expect(text(read('WebPage', graph(null, { name: 'Home', about: { '@id': ID.identity } }), 'en', [], REGISTRY, true).sentence)).toBe('Home, the home page of Humanify Studio.');
+    // An `about` added by hand, even the identity, is not the home page: a
+    // web page as any other.
     expect(text(read('WebPage', graph(null, { name: 'Pumps', about: { '@type': 'Thing', name: 'Pumps' } })).sentence)).toBe('Pumps, a web page of Humanify Studio.');
+    expect(text(read('WebPage', graph(null, { name: 'About us', about: { '@id': ID.identity } })).sentence)).toBe('About us, a web page of Humanify Studio.');
   });
 
   it('formats prices and dates in the dialog language', () => {

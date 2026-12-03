@@ -15,20 +15,27 @@ the identity, and lets it follow the footer's own profile links, safely.
 
 ## What Changes
 
-- **Publisher stage in Site:** "Humanify Studio, an organization that people
-  can email at hello@…, the same as its profiles on two networks." with
-  verdict lines **Site name** (every site), **Logo** (organizations only) and
-  **Business details** (a local business with an address).
+- **Publisher stage in Site:** "Humanify Studio, an organization, with
+  profiles on two networks." (who and where) with verdict lines in the
+  order the home page's Schema lists them: **Logo** (organizations only),
+  **Business details** (a local business; "Needs an address" until it has
+  one) and **Site name** (every site). Each line opens what it needs and
+  has, as on the home page's Schema; a missing fact leads to its field.
 - **Identity depth:** site name for the website node (default the identity
   name), description, email, telephone, address, opening hours and a subtype
   (organization, local business and a short list of its kinds). Alternate
-  names come from `add-home-page-defaults`.
+  names come from `add-home-page-defaults`. At rest Site shows the name,
+  About and Profiles; the rest of an organization's details sit behind one
+  "Business and contact" row.
 - **Identity linked to components:** profiles and email may follow a
-  component prop in a page region or, failing that, on the front page.
-  Profiles follow only links ticked as profiles; same-site links, `mailto:`
-  and links on another registrable domain of the site are never ticked.
-- **A drift check** when typed profiles differ from the footer's profile
-  links, with "Use the footer's profiles".
+  link prop of a component that renders with the front page (on it, or in
+  a page region or variant). Profiles follow only links ticked as profiles;
+  only profile pages come ticked; same-site links, a network's own home
+  page, `mailto:` and links on another registrable domain of the site are
+  never offered; a ticked link that moves to another site drops out.
+- **A drift check** when typed profiles differ from the profile links of
+  the footer (the last component with some, by its label): "Match your
+  footer's profiles", with "Use the footer's profiles".
 - **Legal name** proposed from the copyright line, never applied on its own.
 - **Logo and slogan defaults** (product decision 12): with no identity logo,
   the theme's own logo (not core's) is the organization's logo, the same one
@@ -41,9 +48,25 @@ the identity, and lets it follow the footer's own profile links, safely.
   "From the site's description" instead of "Add a description"; the site card
   of `strengthen-zero-config-defaults` shows it, shortened at its first
   clause, as its line when Drupal has no slogan.
-- **Saving says where it goes live** ("Save and apply") with the effect.
+- **Saving says where it goes live:** every Site save reads "Live on every
+  page when saved" with "Save and apply".
 - **Caching:** an identity read from the front page is cached under one tag
   and invalidates heads only when it changes.
+
+## Product decisions relied on
+
+- Item 12.10: the organization logo falls back to the theme's own logo (not
+  core's); a person's image never does; Drupal's slogan is the
+  organization's `slogan`; no derived alternate name.
+- The product owner's "experience needs to be clean even though we're making
+  this more powerful": the review round kept the default Site view to what
+  most sites need and put the rest behind one row (design D4b).
+- Item 12.9: the home page falls back to the identity description (front
+  page only; the slogan is never a description).
+- Item 2: no search engine or network is named in UI copy. The profile host
+  list names hosts only in a data file (`data/profile-hosts.json`), as the
+  rules file keeps its documentation links; tests read hosts from it.
+- Item 8: the usability gate is a simulated first-time-user walkthrough.
 
 ## Out of scope
 
@@ -97,14 +120,42 @@ None.
 ## Impact
 
 - **Config:** `canvas_metatag.site:identity` gains `site_name`,
-  `description`, `email`, `telephone`, `address`, `opening_hours`, `subtype`
-  and linked values with ticks.
-- **Server:** `Values` (identity cleaners), `Sources` (region and front page
-  props), `Resolver` (derived identity cache, `hook_canvas_page_update`),
-  `SchemaGraph` (identity nodes), `ApiController` (save effect), the front
-  page's description fallback in `Resolver`, `ShareCard` (site card line).
-- **Data:** a `local-business` entry in the rules file; a profile host
+  `legal_name`, `description`, `email`, `telephone`, `address`,
+  `opening_hours`, `subtype` and `links` (linked values with ticks).
+- **Server:** `Publisher` (new: reading the components that render with the
+  front page as an anonymous visitor, profile offers, the legal name, the
+  derived cache and its tag) and `PublisherHooks` (new: recompute on a save
+  of what renders with the front page); `Values` (identity cleaners);
+  `Resolver` (the front page's description fallback, the theme logo
+  fallback, the slogan); `SchemaGraph` (identity nodes); `ApiController`
+  (the `publisher` state for administrators, the theme logo); `ShareCard`
+  (site card line).
+- **Data:** a `business-details` entry in the rules file; a profile host
   allowlist file reviewed with it.
 - **Client:** Site view stage, identity fields, link menu with ticks; the
   home page's description row in Checks.
 - **Docs:** README (the publisher), ARCHITECTURE.md §7, §13, §17.
+
+## Follow-up
+
+- **`page.spec.ts` "follows a typed title": repaired after the gate.**
+  The spec gives the link preview 1 s from the last keystroke to the card
+  with the new title. The write path spent all of it: the 400 ms timer, the
+  write, the 250 ms quiet wait, the read-back of `/state`, then the image. A
+  trace on the test site measured about 1 s, with the server's share in it
+  under 300 ms (write 162 ms, `/state` 41 ms, image 70 ms). So the cause was
+  the client's waits, not this change's server, and it failed before this
+  change too. A page's write now answers with the draft's head, as `/state`
+  gives it, and the previews show it at once. The read-back still alone
+  confirms the values. The card now follows in about 620 ms on the same
+  site, and the test passed 5 of 5 runs. The test is unchanged (task 8.1).
+- **Suites the gate did not run.**
+  - Playwright `headless`, `headless-frontend`, `ai`, `complex`,
+    `compose-firefox`, `compose-webkit`, `schema-kinds`, and
+    `schema-templates`' recipe and list page specs.
+  - The Canvas contract job.
+  - The kernel classes other than those named in task 4.2. A kernel test
+    took three to five minutes on the shared site, so the rest is for CI.
+
+  The gate ran the Playwright projects this change touches: `coupled`,
+  `publisher` and `schema-job.spec.ts`.

@@ -15,7 +15,10 @@
     "url": "home",
     "logo": "identity.logo",
     "logo.width": "identity.logo",
-    "logo.height": "identity.logo"
+    "logo.height": "identity.logo",
+    "address": "identity.address",
+    "telephone": "identity.telephone",
+    "openingHoursSpecification": "identity.opening_hours"
   },
   "facts": {
     "name": {
@@ -882,6 +885,52 @@
         "logo",
         "width",
         "height"
+      ]
+    },
+    "business-details": {
+      "label": "Business details",
+      "for": "your business in local results",
+      "where": "Your business's address, phone number and hours in local results.",
+      "status": "shown",
+      "doc": "https://developers.google.com/search/docs/appearance/structured-data/local-business",
+      "on": [
+        "LocalBusiness",
+        "Store",
+        "Restaurant",
+        "CafeOrCoffeeShop",
+        "BarOrPub",
+        "Bakery",
+        "Hotel",
+        "Dentist",
+        "MedicalClinic",
+        "HealthAndBeautyBusiness",
+        "LegalService",
+        "FinancialService",
+        "RealEstateAgent",
+        "HomeAndConstructionBusiness",
+        "AutomotiveBusiness",
+        "SportsActivityLocation",
+        "Library",
+        "ChildCare",
+        "TravelAgency"
+      ],
+      "node": "identity",
+      "required": [
+        "name",
+        "address"
+      ],
+      "recommended": [
+        "telephone",
+        "openingHoursSpecification"
+      ],
+      "confirm": [
+        "Customers visit this address."
+      ],
+      "names": [
+        "name",
+        "address",
+        "telephone",
+        "openingHoursSpecification"
       ]
     },
     "site-name": {
@@ -1797,7 +1846,7 @@
     "WebApplication": "An app that runs in a browser.",
     "VideoGame": "A game played on a computer or a console.",
     "Movie": "A film, with its director and release date.",
-    "Product": "Something people buy, with its price and stock.",
+    "Product": "A product, with its price and stock.",
     "Article": "A piece of writing with a headline, an author and a date.",
     "BlogPosting": "A post on a blog.",
     "NewsArticle": "A news story.",
@@ -1805,7 +1854,7 @@
     "JobPosting": "An open job, with its pay and where the work is.",
     "Recipe": "How to cook a dish, with its ingredients and steps.",
     "LocalBusiness": "A place customers visit, with its address and hours.",
-    "Course": "A course people can take.",
+    "Course": "A course.",
     "ItemList": "A list of things in order.",
     "ProfilePage": "A page about one person or organization.",
     "Organization": "A company, a club or any other organization.",
@@ -1820,7 +1869,7 @@
     "Rating": "One rating of one thing.",
     "Dataset": "A collection of data.",
     "Book": "A book.",
-    "Service": "A service people can buy.",
+    "Service": "A service, with its prices.",
     "AutomotiveBusiness": "A garage, a car dealer or a car wash.",
     "Bakery": "A bakery.",
     "BarOrPub": "A bar or a pub.",

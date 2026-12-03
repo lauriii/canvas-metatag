@@ -450,8 +450,11 @@ final class ApiTest extends CanvasKernelTestBase {
       'client_instance_id' => self::CLIENT,
       'auto_saves' => ['canvas_page:' . $page->id() . ':en' => $auto_save->getClientAutoSaveData($page)],
     ])));
-    // The answer to a draft write is the values and nothing else.
-    self::assertSame('{"values":' . json_encode($values) . '}', $response->getContent());
+    // The answer to a draft write is the values and the draft's head, as the
+    // state reads it back: the preview follows before that read-back.
+    $written = self::decodeResponse($response);
+    self::assertSame(['values', 'resolved'], array_keys($written));
+    self::assertSame(json_encode($values), json_encode($written['values']));
 
     $response = $this->request(Request::create(self::STATE . $query));
     self::assertSame(200, $response->getStatusCode());
@@ -460,6 +463,9 @@ final class ApiTest extends CanvasKernelTestBase {
     $state = self::decodeResponse($response);
     // Dates in the dialog follow the locale of the server's words.
     self::assertMatchesRegularExpression('/^en(-[A-Z]{2})?$/', $state['date_locale']);
+    // The front page's links and its copyright line are for administrators
+    // only (IdentityLinkTest::testFooterLinks lists them for one).
+    self::assertSame([], $state['publisher']);
     self::assertSame([
       'ui',
       'date_locale',
@@ -472,6 +478,7 @@ final class ApiTest extends CanvasKernelTestBase {
       'capabilities',
       'site',
       'share',
+      'publisher',
       'tag_policy',
       'metatag_image',
       'registry',
@@ -489,6 +496,7 @@ final class ApiTest extends CanvasKernelTestBase {
       'media',
       'resolved',
     ], array_keys($state));
+    self::assertSame($state['resolved'], $written['resolved']);
     $draft = $auto_save->getAutoSaveEntityForPreview(Page::load($page->id()))->entity;
     self::assertInstanceOf(Page::class, $draft);
     // Read as a draft, as the editor previews it: made images at the preview
@@ -514,6 +522,15 @@ final class ApiTest extends CanvasKernelTestBase {
           'same_as' => [],
           'verification' => [],
           'alternate_names' => [],
+          'site_name' => '',
+          'legal_name' => '',
+          'description' => '',
+          'email' => '',
+          'telephone' => '',
+          'address' => ['street' => '', 'postal_code' => '', 'locality' => '', 'region' => '', 'country' => ''],
+          'opening_hours' => '',
+          'subtype' => 'Organization',
+          'links' => [],
         ],
         'values' => ['robots' => ['max_image_preview' => 'large']],
         'currency' => '',
@@ -590,6 +607,7 @@ final class ApiTest extends CanvasKernelTestBase {
       'share' => [
         'missing' => NULL,
         'theme_logo' => NULL,
+        'theme_logo_size' => NULL,
         'svg' => FALSE,
         'site_alt' => '',
         'home' => FALSE,
@@ -642,7 +660,7 @@ final class ApiTest extends CanvasKernelTestBase {
       'ImageObject',
     ], array_column($state['resolved']['schema']['nodes'], 'type'));
     // The registry and the rules, in the dialog's language.
-    self::assertSame('A product people buy', $state['registry']['Product']['kind']['label']);
+    self::assertSame('A product', $state['registry']['Product']['kind']['label']);
     self::assertSame('Merchant listing', $state['search_features']['features']['merchant-listing']['label']);
     self::assertSame(SchemaGraph::searchFeatures()['reviewed'], $state['search_features']['reviewed']);
     self::assertSame('https://schema.org', $state['resolved']['head']['script'][0]['textContent']['@context']);
@@ -798,6 +816,7 @@ final class ApiTest extends CanvasKernelTestBase {
       'capabilities',
       'site',
       'share',
+      'publisher',
       'tag_policy',
       'metatag_image',
       'registry',
@@ -1091,6 +1110,7 @@ final class ApiTest extends CanvasKernelTestBase {
       'capabilities',
       'site',
       'share',
+      'publisher',
       'tag_policy',
       'metatag_image',
       'registry',
@@ -1182,6 +1202,8 @@ final class ApiTest extends CanvasKernelTestBase {
         // There is no site image to use.
         'share_fallback' => 'image',
         'same_as' => ['https://social.example.com/example', 'example'],
+        // An address names its country.
+        'address' => ['street' => 'Mill Road 4'],
       ],
       'values' => [
         'title' => ['text' => 'Every page'],
@@ -1208,9 +1230,11 @@ final class ApiTest extends CanvasKernelTestBase {
         'identity.colour',
         'identity.share_fallback',
         'identity.same_as.1',
+        'identity.address.country',
       ],
       array_keys($error['fields']),
     );
+    self::assertSame('Choose the country.', $error['fields']['identity.address.country']);
     self::assertSame('Line 2 is not a full address. Start with https://.', $error['fields']['identity.same_as.1']);
     self::assertSame('This setting is not available here.', $error['fields']['title_end']);
     self::assertSame('', $this->config('canvas_metatag.site')->getRawData()['identity']['name']);
@@ -1231,6 +1255,29 @@ final class ApiTest extends CanvasKernelTestBase {
       'verification' => [['name' => self::verificationName(1), 'code' => '0123456789ABCDEF']],
       // Stored and exported in their order, checked against the schema.
       'alternate_names' => ['Example', 'ES'],
+      // The publisher's details (site-seo "The identity holds contact
+      // details, an address and hours"), the same in every language.
+      'site_name' => 'Ada Writes',
+      'legal_name' => '',
+      'description' => 'Essays on writing, every week.',
+      'email' => 'ada@example.com',
+      'telephone' => '+1 555 0100',
+      'address' => [
+        'street' => 'Mill Road 4',
+        'postal_code' => '33100',
+        'locality' => 'Tampere',
+        'region' => '',
+        'country' => 'FI',
+      ],
+      'opening_hours' => 'Mo-Fr 09:00-17:00',
+      'subtype' => 'Store',
+      'links' => [
+        'same_as' => [
+          'source' => 'front_page',
+          'uuid' => '22222222-2222-4222-8222-222222222222',
+          'props' => ['footerProfile'],
+        ],
+      ],
     ];
     $values = ['robots' => ['nofollow' => TRUE], 'title_end' => ['text' => 'Example Co']];
     // Sent in another order, with empties: the answer is canonical.
@@ -1797,7 +1844,7 @@ final class ApiTest extends CanvasKernelTestBase {
         'translation' => $translation,
       ])->save();
     };
-    $translate('A product people buy', 'Tuote, jonka ihmiset ostavat');
+    $translate('A product', 'Tuote');
     $translate('Merchant listing', 'Kauppalistaus');
     $translate("A company's rating by the people who work there.", 'Yrityksen arvio sen työntekijöiltä.');
     $translate('{name}, a web page of {site}.', '{name}, sivuston {site} sivu.');
@@ -1805,7 +1852,7 @@ final class ApiTest extends CanvasKernelTestBase {
 
     $finnish = self::decodeResponse($this->request(Request::create('/fi' . self::STATE)));
     self::assertSame('fi', $finnish['ui']);
-    self::assertSame('Tuote, jonka ihmiset ostavat', $finnish['registry']['Product']['kind']['label']);
+    self::assertSame('Tuote', $finnish['registry']['Product']['kind']['label']);
     self::assertSame('Kauppalistaus', $finnish['search_features']['features']['merchant-listing']['label']);
     // A line about a type, for the type search of hand-added items.
     self::assertSame('Yrityksen arvio sen työntekijöiltä.', $finnish['search_features']['about']['EmployerAggregateRating']);

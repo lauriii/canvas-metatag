@@ -138,6 +138,16 @@ final class FrontPageTest extends CanvasKernelTestBase {
     self::assertSame('current', $this->frontPage()->state(Page::load($nine->id())->getTranslation('sv')));
     self::assertSame('staged', $this->frontPage()->state(Page::load($nine->id())));
     self::assertSame('leaving', $this->frontPage()->state(Page::load($five->id())));
+    // An override that equals the stored setting is an override too: that
+    // language's front page stays where it is.
+    $five->addTranslation('sv', ['title' => 'Hem', 'status' => TRUE])->save();
+    $this->container->get('language_manager')->getLanguageConfigOverride('sv', 'system.site')->set('page.front', '/page/' . $five->id())->save();
+    $this->container->get('config.factory')->clearStaticCache();
+    $this->nextRequest();
+    self::assertSame('current', $this->frontPage()->state(Page::load($five->id())->getTranslation('sv')));
+    self::assertNull($this->frontPage()->state(Page::load($nine->id())->getTranslation('sv')));
+    self::assertSame('leaving', $this->frontPage()->state(Page::load($five->id())));
+    self::assertSame('staged', $this->frontPage()->state(Page::load($nine->id())));
   }
 
   /**
