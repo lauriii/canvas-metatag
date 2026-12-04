@@ -243,10 +243,13 @@ final class ApiController implements ContainerInjectionInterface {
       'share' => $this->sharing($identity),
       // Administrators: the components that render with the front page and
       // their links, which Profiles and Email may follow, and the legal name
-      // a copyright line names (Publisher).
-      'publisher' => $this->currentUser->hasPermission('administer canvas metatag')
-        ? $this->publisher->components($this->languageManager->getDefaultLanguage()->getId())
-        : [],
+      // a copyright line names (Publisher). Others: only the links the
+      // identity follows, so a followed value reads as it ships.
+      'publisher' => match (TRUE) {
+        $this->currentUser->hasPermission('administer canvas metatag') => $this->publisher->components($this->languageManager->getDefaultLanguage()->getId()),
+        $identity['links'] !== [] => Publisher::followed($this->publisher->components($this->languageManager->getDefaultLanguage()->getId()), $identity['links']),
+        default => [],
+      },
       // The rules of other tags: the dialog gives the server's verdicts
       // before anything is sent (other-tags).
       'tag_policy' => Values::tagPolicy(),

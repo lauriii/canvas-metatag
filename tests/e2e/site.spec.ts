@@ -383,6 +383,26 @@ test('unsaved site edits survive a side-menu click, and hiding the site asks fir
   await expect(status(frame)).not.toContainText(UI.footer.hidesSite);
 });
 
+test('"Discarded" waits while Undo has the focus, and goes ten seconds after it leaves', async ({ page }) => {
+  await page.clock.install();
+  const frame = await openSite(page);
+  await textbox(frame, UI.field.name).fill('Example Corporation');
+  await button(frame, UI.action.discard).click();
+  const undo = button(frame, UI.action.undo);
+  await undo.focus();
+  // Past the ten seconds while focused: it stays.
+  await page.clock.runFor(11_000);
+  await expect(undo).toBeVisible();
+  // The focus leaves: ten seconds from then, not at once and not never.
+  await textbox(frame, UI.field.name).focus();
+  await page.clock.runFor(5_000);
+  await expect(undo).toBeVisible();
+  await page.clock.runFor(6_000);
+  await expect(undo).toHaveCount(0);
+  // Gone with it: the discarded edit stays discarded.
+  await expect(textbox(frame, UI.field.name)).not.toHaveValue('Example Corporation');
+});
+
 test('opening a page from the start screen never shows Site settings while the page loads', async ({ page }) => {
   const frame = await openSite(page);
   await expect(frame.getByText(UI.site.hint)).toBeVisible();

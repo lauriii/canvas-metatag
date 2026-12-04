@@ -12,8 +12,9 @@ use Drupal\Core\Hook\Attribute\Hook;
 /**
  * Keeps identity values linked to the site's components up to date.
  *
- * A save of the front page, of a page region, of a page variant or of a
- * content template reads them again; heads are invalidated only when they
+ * A save of the front page, of a page region, of a page variant, of a
+ * content template or of anything else they were read from (an entity a
+ * link follows) reads them again; heads are invalidated only when they
  * changed (Publisher).
  */
 final class PublisherHooks {
@@ -35,7 +36,7 @@ final class PublisherHooks {
     }
     // The chrome, and the content template a node front page renders with.
     $chrome = in_array($entity->getEntityTypeId(), ['page_region', 'page_variant', 'content_template'], TRUE);
-    if ($chrome || ($entity instanceof ContentEntityInterface && $this->publisher->isFront($entity))) {
+    if ($chrome || $this->publisher->readFrom($entity) || ($entity instanceof ContentEntityInterface && $this->publisher->isFront($entity))) {
       $this->publisher->refresh();
     }
   }

@@ -2969,7 +2969,7 @@ describe('profile drift (describe-the-publisher)', () => {
     // "Use the footer's profiles" links Profiles to the two profile links.
     expect(issue?.fix).toEqual({
       label: "Use the footer's profiles",
-      site: { path: 'identity.links', value: { same_as: { source: 'front_page', uuid: footer.uuid, props: ['first', 'second'] } } },
+      site: { path: 'identity.links.same_as', value: { source: 'front_page', uuid: footer.uuid, props: ['first', 'second'] } },
     });
   });
 

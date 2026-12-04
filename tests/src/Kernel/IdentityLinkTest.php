@@ -13,7 +13,10 @@ use Drupal\canvas_metatag\Hook\PublisherHooks;
 use Drupal\canvas_metatag\Publisher;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
+use Drupal\field\Entity\FieldConfig;
+use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\node\Entity\Node;
+use Drupal\node\Entity\NodeType;
 use Drupal\Tests\canvas\Kernel\CanvasKernelTestBase;
 use Drupal\Tests\canvas\Kernel\Traits\RequestTrait;
 use Drupal\Tests\canvas\Traits\GenerateComponentConfigTrait;
@@ -60,6 +63,7 @@ final class IdentityLinkTest extends CanvasKernelTestBase {
     'canvas_metatag_footer_test',
     'node',
     'field',
+    'link',
     'page_cache',
     'dynamic_page_cache',
     'canvas_metatag',
@@ -167,6 +171,12 @@ final class IdentityLinkTest extends CanvasKernelTestBase {
       'same_as' => ['source' => 'front_page', 'uuid' => self::FOOTER, 'props' => ['first', 'second']],
       'email' => ['source' => 'front_page', 'uuid' => self::FOOTER, 'prop' => 'email'],
     ])->set('identity.same_as', ['https://typed.example.org/old'])->save();
+    // An editor who may not change Site reads the followed links as they
+    // ship, and nothing else to choose from.
+    $this->setUpCurrentUser(permissions: ['access content', 'edit canvas metatag']);
+    self::assertSame([
+      ['links' => [$footer[0]['links'][0], $footer[0]['links'][1], $footer[0]['links'][3]], 'legal' => NULL] + $footer[0],
+    ], $state()['publisher']);
     $pricing = $this->createPage();
     $identity = self::graph($this->resolver()->resolve($pricing)['head'])['identity'];
     self::assertSame([$one, $two], $identity['sameAs']);
@@ -373,6 +383,94 @@ final class IdentityLinkTest extends CanvasKernelTestBase {
     $template->setComponentTree([self::footer($moved)])->save();
     self::assertNotSame($before, $checksum());
     self::assertSame([$moved, $two], $same_as());
+  }
+
+  /**
+   * A link the footer follows from another entity: its save refreshes it.
+   *
+   * Head-output "A linked identity invalidates heads only when it changes":
+   * a referenced entity's save or unpublishing reads the values again.
+   */
+  public function testReferencedLinks(): void {
+    [$one, $two] = self::profiles();
+    NodeType::create(['type' => 'person', 'name' => 'Person'])->save();
+    FieldStorageConfig::create([
+      'field_name' => 'field_site',
+      'entity_type' => 'node',
+      'type' => 'link',
+    ])->save();
+    FieldConfig::create([
+      'field_name' => 'field_site',
+      'entity_type' => 'node',
+      'bundle' => 'person',
+      'label' => 'Site',
+    ])->save();
+    FieldStorageConfig::create([
+      'field_name' => 'field_writer',
+      'entity_type' => 'node',
+      'type' => 'entity_reference',
+      'settings' => ['target_type' => 'node'],
+    ])->save();
+    FieldConfig::create([
+      'field_name' => 'field_writer',
+      'entity_type' => 'node',
+      'bundle' => 'article',
+      'label' => 'Writer',
+      'settings' => ['handler' => 'default:node', 'handler_settings' => ['target_bundles' => ['person' => 'person']]],
+    ])->save();
+    $person = Node::create([
+      'type' => 'person',
+      'title' => 'Ada',
+      'uid' => $this->author->id(),
+      'status' => 1,
+      'field_site' => ['uri' => $one],
+    ]);
+    $person->save();
+    // The footer's first link is the writer's site.
+    ContentTemplate::create([
+      'content_entity_type_id' => 'node',
+      'content_entity_type_bundle' => 'article',
+      'content_entity_type_view_mode' => 'full',
+      'component_tree' => [
+        self::placed(self::FOOTER, 'sdc.canvas_metatag_footer_test.footer', [
+          'first' => [
+            'sourceType' => 'entity-field',
+            'expression' => 'ℹ︎␜entity:node:article␝field_writer␞␟entity␜␜entity:node:person␝field_site␞␟uri',
+          ],
+          'second' => ['uri' => $two, 'options' => []],
+        ]),
+      ],
+      'status' => TRUE,
+    ])->save();
+    $home = Node::create([
+      'type' => 'article',
+      'title' => 'Home',
+      'uid' => $this->author->id(),
+      'status' => 1,
+      'field_writer' => $person->id(),
+    ]);
+    $home->save();
+    $this->config('system.site')->set('page.front', '/node/' . $home->id())->save();
+    $this->config('canvas_metatag.site')->set('identity.links', [
+      'same_as' => ['source' => 'front_page', 'uuid' => self::FOOTER, 'props' => ['first', 'second']],
+    ])->save();
+    $this->createPage();
+    $same_as = fn (): array => self::readHead($this->get('/pricing'))['json_ld'][0]['@graph'][0]['sameAs'] ?? [];
+    self::assertSame([$one, $two], $same_as());
+    $checksum = fn (): int|string => $this->container->get('cache_tags.invalidator.checksum')->getCurrentChecksum([Publisher::TAG]);
+
+    // The writer's site moves: the tag moves, and heads carry the new link.
+    $before = $checksum();
+    $moved = str_replace('/humanify', '/humanify-studio', $one);
+    Node::load($person->id())->set('field_site', ['uri' => $moved])->save();
+    self::assertNotSame($before, $checksum());
+    self::assertSame([$moved, $two], $same_as());
+
+    // Unpublished, visitors may not see it: it leaves sameAs.
+    $before = $checksum();
+    Node::load($person->id())->setUnpublished()->save();
+    self::assertNotSame($before, $checksum());
+    self::assertSame([$two], $same_as());
   }
 
   /**

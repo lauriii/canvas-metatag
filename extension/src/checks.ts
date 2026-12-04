@@ -1160,7 +1160,9 @@ export function checks(input: ChecksInput): Issue[] {
       message: `Match your ${where}'s profiles`,
       detail: `Your ${where} links ${andWords(drift.profiles.map(hostOf))}. Follow the ${where} so your profiles stay in step.`,
       jump: { scope: 'site', tab: 'identity', field: 'identity.same_as' },
-      fix: { label: `Use the ${where}'s profiles`, site: { path: 'identity.links', value: { ...input.site.identity.links, same_as: footerProfiles(drift.footer) } } },
+      // Only Profiles' link: Checks read the saved Site, and an unsaved Email
+      // link or unlink stays.
+      fix: { label: `Use the ${where}'s profiles`, site: { path: 'identity.links.same_as', value: footerProfiles(drift.footer) } },
     });
   }
   return issues;

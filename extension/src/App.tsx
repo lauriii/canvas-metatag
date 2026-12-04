@@ -1435,17 +1435,33 @@ function Ready(props: {
     return () => document.removeEventListener('focusin', note);
   }, []);
   // "Discarded" offers Undo until the next edit, or for ten seconds while
-  // the focus is not on it: the bar does not stay over a short frame.
+  // the focus is not on it: the bar does not stay over a short frame. The
+  // focus leaving the bar starts the ten seconds again.
   useEffect(() => {
     if (state.undo?.text !== 'Discarded') {
       return;
     }
-    const timer = setTimeout(() => {
-      if (!barRef.current?.contains(document.activeElement)) {
-        dispatch({ type: 'forgetUndo', text: 'Discarded' });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const arm = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (!barRef.current?.contains(document.activeElement)) {
+          dispatch({ type: 'forgetUndo', text: 'Discarded' });
+        }
+      }, 10000);
+    };
+    const left = (event: FocusEvent) => {
+      const bar = barRef.current;
+      if (bar?.contains(event.target as Node) && !bar.contains(event.relatedTarget as Node | null)) {
+        arm();
       }
-    }, 10000);
-    return () => clearTimeout(timer);
+    };
+    arm();
+    document.addEventListener('focusout', left);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('focusout', left);
+    };
   }, [state.undo, dispatch]);
   const actions = shown.actions.filter((action) => BAR.includes(action));
 

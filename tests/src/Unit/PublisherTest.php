@@ -97,4 +97,48 @@ final class PublisherTest extends UnitTestCase {
     self::assertTrue(Publisher::ships(['url' => 'https://bücher.example/humanify', 'profile' => FALSE], ['xn--bcher-kva.example']));
   }
 
+  /**
+   * An editor who may not change Site reads only what the identity follows.
+   *
+   * The followed links, with the component's label for "From the footer";
+   * no other component, link or legal name.
+   */
+  public function testFollowed(): void {
+    $link = fn (string $prop, string $url, ?string $email = NULL): array => [
+      'prop' => $prop,
+      'url' => $url,
+      'profile' => $email === NULL,
+      'offered' => $email === NULL,
+      'email' => $email,
+    ];
+    $footer = [
+      'source' => 'region',
+      'uuid' => 'f1',
+      'label' => 'Footer',
+      'links' => [
+        $link('first', 'https://social.example.com/humanify'),
+        $link('second', 'https://videos.example.org/humanify'),
+        $link('mail', 'mailto:hello@humanify.example', 'hello@humanify.example'),
+      ],
+      'legal' => 'Humanify Oy',
+    ];
+    $header = ['uuid' => 'h1', 'label' => 'Header'] + $footer;
+    $links = [
+      'same_as' => ['source' => 'region', 'uuid' => 'f1', 'props' => ['first']],
+      'email' => ['source' => 'region', 'uuid' => 'f1', 'prop' => 'mail'],
+    ];
+    self::assertSame([
+      [
+        'links' => [$footer['links'][0], $footer['links'][2]],
+        'legal' => NULL,
+        'source' => 'region',
+        'uuid' => 'f1',
+        'label' => 'Footer',
+      ],
+    ], Publisher::followed([$header, $footer], $links));
+    // A followed component whose links are gone keeps its label.
+    self::assertSame([['links' => [], 'legal' => NULL] + $footer], Publisher::followed([['links' => []] + $footer], $links));
+    self::assertSame([], Publisher::followed([$header, $footer], []));
+  }
+
 }

@@ -932,6 +932,18 @@ describe('reducer', () => {
     expect(run(reset, { type: 'scope', scope: 'site' }).undo).toBeNull();
   });
 
+  it("linking Profiles keeps an unsaved Email link (the footer's profiles fix)", () => {
+    const email = { source: 'front_page', uuid: 'f1', prop: 'mail' };
+    const sameAs = { source: 'front_page', uuid: 'f1', props: ['first'] };
+    const state = run(
+      ready(),
+      { type: 'scope', scope: 'site' },
+      edit('identity.links', { email }, 'site'),
+      edit('identity.links.same_as', sameAs, 'site'),
+    );
+    expect(state.edits.site.identity.links).toEqual({ email, same_as: sameAs });
+  });
+
   it('Site discard keeps the working copy for Undo', () => {
     const dirty = run(
       ready(),
