@@ -243,17 +243,21 @@ final class ApiController implements ContainerInjectionInterface {
       'share' => $this->sharing($identity),
       // Administrators: the components that render with the front page and
       // their links, which Profiles and Email may follow, and the legal name
-      // a copyright line names (Publisher).
-      'publisher' => $this->currentUser->hasPermission('administer canvas metatag')
-        ? $this->publisher->components($this->languageManager->getDefaultLanguage()->getId())
-        : [],
+      // a copyright line names (Publisher). Others: only the links the
+      // identity follows, so a followed value reads as it ships.
+      'publisher' => match (TRUE) {
+        $this->currentUser->hasPermission('administer canvas metatag') => $this->publisher->components($this->languageManager->getDefaultLanguage()->getId()),
+        $identity['links'] !== [] => Publisher::followed($this->publisher->components($this->languageManager->getDefaultLanguage()->getId()), $identity['links']),
+        default => [],
+      },
       // The rules of other tags: the dialog gives the server's verdicts
       // before anything is sent (other-tags).
       'tag_policy' => Values::tagPolicy(),
       // Administrators: the image the Metatag module's global defaults
       // share, which owned pages no longer carry.
       'metatag_image' => $this->currentUser->hasPermission('administer canvas metatag') ? $this->metatagImage() : NULL,
-      'registry' => self::shown(SchemaGraph::types(), $strings, $translated, $ui),
+      // A template's addresses follow its type's one Address field by default.
+      'registry' => self::shown(SchemaGraph::types($template ? $this->sources->addressDefault($bundle) : []), $strings, $translated, $ui),
       'codes' => ['country' => SchemaGraph::codes('country')],
       // The ids the module emits, by name, with what each is anchored on:
       // hand-added items never take one, and a short id points at it.
@@ -932,10 +936,17 @@ final class ApiController implements ContainerInjectionInterface {
         $reason = is_array($source) ? $this->sources->problem($bundle, $source, $kind) : NULL;
         if ($reason !== NULL) {
           $part = isset($value['parts']) ? ['part' => $at] : [];
+          // Named by the field that is gone: through a reference, the
+          // referenced item's ("Venue › field_address"), with the host
+          // field the link starts from. problem() has asked gone() already;
+          // asked again only for a broken link, a few lookups the entity
+          // field manager keeps.
+          $host = (string) Sources::machineName($source);
+          $field = $reason === 'missing' ? (string) $this->sources->gone($bundle, $source) : $host;
           $broken[$part ? "$path.parts.$at" : $path] = ['path' => $path] + $part + [
-            'field' => (string) Sources::machineName($source),
+            'field' => $field,
             'reason' => $reason,
-          ];
+          ] + ($field !== $host ? ['host' => $host] : []);
         }
       }
     }

@@ -53,6 +53,7 @@ frontends
 fullwidth
 gtin
 hangul
+helsingfors
 hiragana
 htmls
 humanify

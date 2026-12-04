@@ -40,6 +40,7 @@ import { HomePageSheet } from './components/HomePage';
 import { type Host, type HostContext, createHost } from './host';
 import { setDateLocale } from './readback';
 import { refusedRows } from './tags';
+import { draftRegistry } from './values';
 import {
   type DraftIO,
   type Footer,
@@ -101,8 +102,8 @@ export type SheetState =
   /** `focus: 'else'`: back from the type search it opened, on "Something else on this page". */
   | { kind: 'kinds'; focus?: 'else' }
   | { kind: 'image'; request: ImageRequest }
-  /** A group of details: the venue, the pay. */
-  | { kind: 'group'; type: string; group: string; focus?: string }
+  /** A group of details: the venue, the pay. `link`: the focused part's link menu opens too. */
+  | { kind: 'group'; type: string; group: string; focus?: string; link?: boolean }
   /** `scope: 'site'`: the publisher's hours (identity.opening_hours). */
   | { kind: 'hours'; path: string; label: string; scope?: 'site' }
   | { kind: 'colour' }
@@ -793,20 +794,6 @@ export default function App() {
       reopen('target', server);
     }
   }, [reopen, state.phase, state.readonly]);
-  // While another preview of the same template loads, the view is the one
-  // it was.
-  const seen = useMemo<State>(
-    () =>
-      hold || state.phase === 'refreshing'
-        ? {
-            ...state,
-            phase: state.phase === 'refreshing' ? 'ready' : state.phase,
-            readonly: hold ? 'no' : state.readonly,
-          }
-        : state,
-    [hold, state],
-  );
-
   // An edit starts the timer. A difference alone never does.
   useEffect(() => {
     if (state.save.target.phase !== 'pending') {
@@ -894,6 +881,25 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [state.server, state.edits.target, state.live, state.sent],
   );
+  // The registry as the draft reads it: an address linked through a
+  // reference follows no Address field of the type's own (draftRegistry()).
+  const registry = useMemo(
+    () => state.server && shownView && draftRegistry(state.server.registry, shownView.effective.schema?.type, shownView.effective.schema?.props ?? {}, shownView.lookup),
+    [state.server, shownView],
+  );
+  // While another preview of the same template loads, the view is the one
+  // it was.
+  const seen = useMemo<State>(() => {
+    const server = state.server && registry && registry !== state.server.registry ? { ...state.server, registry } : state.server;
+    return hold || state.phase === 'refreshing' || server !== state.server
+      ? {
+          ...state,
+          server,
+          phase: state.phase === 'refreshing' ? 'ready' : state.phase,
+          readonly: hold ? 'no' : state.readonly,
+        }
+      : state;
+  }, [hold, state, registry]);
   const robotsSettled = !robotsUnsent(state);
   const issues = useMemo(() => {
     const server = state.server;
@@ -909,7 +915,7 @@ export default function App() {
       separator: server.separator,
       resolved: server.resolved,
       site: server.site,
-      registry: server.registry,
+      registry: registry ?? server.registry,
       rules: server.search_features,
       home: `${server.origin.url}/`,
       url: server.preview.url,
@@ -944,7 +950,7 @@ export default function App() {
       languageNames: server.languages,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [measurer, robotsSettled, shownView, state.facts, state.server, state.live.alias, state.live.langcode, sheet]);
+  }, [measurer, robotsSettled, shownView, state.facts, state.server, registry, state.live.alias, state.live.langcode, sheet]);
 
   const app = useMemo<AppContext>(
     () => ({
@@ -986,7 +992,8 @@ export default function App() {
         if (part && typeId) {
           // Back returns to where the jump came from, else to the group's
           // box (GroupSheet).
-          setSheet({ kind: 'group', type: typeId, group: part.group, focus: part.focus });
+          // "Link another field": that part's link menu, there.
+          setSheet({ kind: 'group', type: typeId, group: part.group, focus: part.focus, ...(how.link && { link: true }) });
           return;
         }
         setJump((last) => ({
@@ -1428,17 +1435,33 @@ function Ready(props: {
     return () => document.removeEventListener('focusin', note);
   }, []);
   // "Discarded" offers Undo until the next edit, or for ten seconds while
-  // the focus is not on it: the bar does not stay over a short frame.
+  // the focus is not on it: the bar does not stay over a short frame. The
+  // focus leaving the bar starts the ten seconds again.
   useEffect(() => {
     if (state.undo?.text !== 'Discarded') {
       return;
     }
-    const timer = setTimeout(() => {
-      if (!barRef.current?.contains(document.activeElement)) {
-        dispatch({ type: 'forgetUndo', text: 'Discarded' });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const arm = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (!barRef.current?.contains(document.activeElement)) {
+          dispatch({ type: 'forgetUndo', text: 'Discarded' });
+        }
+      }, 10000);
+    };
+    const left = (event: FocusEvent) => {
+      const bar = barRef.current;
+      if (bar?.contains(event.target as Node) && !bar.contains(event.relatedTarget as Node | null)) {
+        arm();
       }
-    }, 10000);
-    return () => clearTimeout(timer);
+    };
+    arm();
+    document.addEventListener('focusout', left);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('focusout', left);
+    };
   }, [state.undo, dispatch]);
   const actions = shown.actions.filter((action) => BAR.includes(action));
 
@@ -1634,7 +1657,7 @@ function SheetHost(props: { sheet: SheetState; onClose(): void }) {
     );
   }
   if (sheet.kind === 'group') {
-    return <GroupSheet type={sheet.type} group={sheet.group} focus={sheet.focus} onClose={onClose} />;
+    return <GroupSheet type={sheet.type} group={sheet.group} focus={sheet.focus} link={sheet.link} onClose={onClose} />;
   }
   if (sheet.kind === 'hours') {
     return <HoursSheet path={sheet.path} label={sheet.label} site={sheet.scope === 'site'} onClose={onClose} />;
