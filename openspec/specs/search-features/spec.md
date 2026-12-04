@@ -203,6 +203,16 @@ at least 3 courses" in gray.
 - **WHEN** a page is described as a course, and a list page links four complete courses
 - **THEN** the course MUST read "Course list: Needs a list page with at least 3 courses" in gray, and the list page "Course list: Can show: 4 courses"
 
+#### Scenario: A place whose address comes from an Address field
+
+- **WHEN** "Every Venue" is a restaurant whose address follows, or is linked to, its Address field, and a venue's Address field holds a street, a city and a country
+- **THEN** its "Local business" verdict MUST be the one a typed address with the same values gives
+
+#### Scenario: A place whose Address field is empty
+
+- **WHEN** a venue's Address field is empty
+- **THEN** its "Local business" verdict MUST name the address as missing, as it does when no address is typed
+
 ### Requirement: Required values must be ones the feature accepts
 
 The rules file MUST list, per feature, the values it accepts for the coded

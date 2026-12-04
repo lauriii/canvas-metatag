@@ -45,8 +45,10 @@ use Drupal\user\Entity\User;
  * dynamic values). A change that converts stored values updates them here.
  *
  * Only core modules and Canvas: node, field, text, options, link, datetime,
- * image, file, media, taxonomy, path. Not used, because the farm site does
- * not enable them: datetime_range (Event has a start and an end field
+ * image, file, media, taxonomy, path. Where the Address module is enabled,
+ * Venue also gets an Address field, `field_address`, holding what its
+ * separate fields hold (read-address-fields). Not used, because the farm
+ * site does not enable them: datetime_range (Event has a start and an end field
  * instead), language (no translations), and field_test (the field
  * `field_no_view_access` is hidden from visitors only where a test enables
  * it).
@@ -244,6 +246,7 @@ final class ComplexContent {
     }
     // In order: nodes refer to nodes created before them.
     foreach (self::nodes() as $key => $values) {
+      $values += self::address($values);
       $node = self::ensure('node', $key, fn () => \Drupal::entityTypeManager()->getStorage('node')->create(self::resolve($values, $ids) + [
         'uid' => $author->id(),
         'status' => 1,
@@ -454,6 +457,48 @@ final class ComplexContent {
       $form->save();
       $view->save();
     }
+    // An Address field beside the separate ones, where the module is there.
+    if (\Drupal::moduleHandler()->moduleExists('address') && !FieldConfig::loadByName('node', 'venue', 'field_address')) {
+      if (!FieldStorageConfig::loadByName('node', 'field_address')) {
+        FieldStorageConfig::create([
+          'field_name' => 'field_address',
+          'entity_type' => 'node',
+          'type' => 'address',
+        ])->save();
+      }
+      FieldConfig::create([
+        'field_name' => 'field_address',
+        'entity_type' => 'node',
+        'bundle' => 'venue',
+        'label' => 'Address',
+        // A place's address, never a person's: no name to invent to save a
+        // venue.
+        'settings' => [
+          'field_overrides' => array_fill_keys(['givenName', 'additionalName', 'familyName', 'organization'], ['override' => 'hidden']),
+        ],
+      ])->save();
+      $repository->getFormDisplay('node', 'venue')->setComponent('field_address')->save();
+      $repository->getViewDisplay('node', 'venue')->setComponent('field_address', ['label' => 'above'])->save();
+    }
+  }
+
+  /**
+   * A venue's Address field value, from its separate fields.
+   *
+   * Nothing for another node, or where the Address field is not there.
+   */
+  private static function address(array $values): array {
+    if ($values['type'] !== 'venue' || !FieldConfig::loadByName('node', 'venue', 'field_address')) {
+      return [];
+    }
+    return [
+      'field_address' => [
+        'country_code' => $values['field_country'] ?? NULL,
+        'locality' => $values['field_locality'] ?? NULL,
+        'postal_code' => $values['field_postal_code'] ?? NULL,
+        'address_line1' => $values['field_street'] ?? NULL,
+      ],
+    ];
   }
 
   /**

@@ -27,6 +27,7 @@ import {
   typeOf,
   wellFormed,
 } from '../model';
+import { countryName } from '../controls';
 import type { Fact, Kind, Part, Scope, SeoValues, Value } from '../types';
 import {
   type Entry,
@@ -50,6 +51,7 @@ import {
   fitsPart,
   fold,
   foldLabel,
+  defaultNameOf,
   followsDefault,
   formOf,
   kindReason,
@@ -241,6 +243,23 @@ export interface LinkOptions {
   items?: 'list' | 'one';
   /** The box's value in the detail's own words: "20 min" for a duration. */
   format?(text: string): string;
+  /**
+   * Steps on a whole group, first in the menu: "Link all parts to Address"
+   * for a part of an address, its second line what the field holds for
+   * the previewed item. `values`: the target's values after it.
+   */
+  wholes?: { key: string; label: string; sub: string; subEmpty: boolean; values: SeoValues; undo: string; said: string }[];
+  /**
+   * Empty is normal here (a region in Finland): the box says so, with no
+   * note under it.
+   */
+  quietEmpty?: boolean;
+  /**
+   * The field the value reads is said once for its group ("Follows the
+   * Address field"): the box's tag names the part alone ("Default",
+   * "City"). Its description keeps the whole path.
+   */
+  shortTag?: boolean;
 }
 
 /** The link button, the menu and the box of one value. */
@@ -341,14 +360,13 @@ function useLink(options: LinkOptions) {
   // "Default · from Summary", "Site name"; "No bookmark has one".
   const follows = shownValue ?? (options.defaultWords?.fact ? { fact: options.defaultWords.fact } : undefined);
   const { tag, from, none } = boxTag({ linked, value: follows, source, label, lookup, template, type });
+  // A broken link keeps its whole path: what is gone is said by it.
+  const shownTag =
+    options.shortTag && shown.status !== 'broken' && source.includes(' › ')
+      ? boxTag({ linked, value: follows, source: source.slice(source.lastIndexOf(' › ') + 3), label, lookup, template, type }).tag
+      : tag;
   const group = shownValue && 'source' in shownValue ? `${target.label} › ` : '';
-  // What a default is, in words: "each event's title", "the site name".
-  const defaultName =
-    shownValue && 'fact' in shownValue
-      ? shownValue.fact === 'site'
-        ? 'the site name'
-        : `${template ? `each ${type}'s` : `the ${type}'s`} ${source.toLowerCase()}`
-      : `the ${source.toLowerCase()}`;
+  const defaultName = defaultNameOf(shownValue, source, template, type);
   const why = brokenWhy(lookup.broken?.[path]?.reason, kind);
   // What Reset goes back to on a template: the default it follows.
   const resetTip = !template
@@ -559,6 +577,9 @@ function useLink(options: LinkOptions) {
   // Beside its label, a fact says the field it reads; linking, the field the
   // default reads says so too: the Default box may be out of sight.
   const reads = (entry: Entry) => mode === 'link' && !linked && readsVia(entry, from);
+  // An Address field's country by its name, as the Country box shows it:
+  // "Finland" for FI.
+  const shownOf = (entry: Entry) => (rowOf(lookup, entry.value)?.address === 'addressCountry' ? countryName(entry.shown, server.ui) : entry.shown);
   const toItem = (entry: Entry, deep: boolean): MenuItem => ({
     key: entry.key,
     label: deep ? entry.full : entry.label,
@@ -575,7 +596,7 @@ function useLink(options: LinkOptions) {
           : entry.shown
             ? entry.kind === 'date'
               ? dateText(entry.shown)
-              : entry.shown
+              : shownOf(entry)
             : stateWords(entry.status === 'ok' ? 'empty' : entry.status, type)),
     subEmpty: !entry.shown && !entry.image,
     group: entry.group,
@@ -648,7 +669,18 @@ function useLink(options: LinkOptions) {
         rows.push({ key: '#unlink', label: 'Unlink', sub: unlinked, group: '', run: () => unlink() });
       } else if (byDefault && kind !== 'image' && !composing) {
         // Where text composes, "Add words or fields" types one's own.
-        rows.push({ key: '#own', label: typeOwn, sub: 'Instead of the default', group: '', run: () => unlink() });
+        rows.push({
+          key: '#own',
+          label: typeOwn,
+          sub: 'Instead of the default',
+          group: '',
+          run: () => {
+            unlink();
+            // A list to choose from (a country) opens at once, its filter
+            // focused: "Choose an option" is the step.
+            box.current?.querySelector<HTMLElement>('.seo-picker-box')?.click();
+          },
+        });
       }
       if (options.library) {
         rows.push({ key: '#library', label: 'Choose from the media library…', group: '', run: () => {
@@ -658,6 +690,44 @@ function useLink(options: LinkOptions) {
           options.library!();
         } });
       }
+    }
+    // Steps on the whole group, before every other: under the filter. Found
+    // by their own words too ("Follow", "Link all").
+    const words = filter.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const wholes = (options.wholes ?? []).filter((whole) => words.every((word) => whole.label.toLowerCase().includes(word)));
+    if (level === null && mode === 'link' && wholes.length) {
+      rows.unshift(
+        ...wholes.map((whole, at): MenuItem => ({
+          key: `#whole:${whole.key}`,
+          label: whole.label,
+          sub: whole.sub,
+          subEmpty: whole.subEmpty,
+          group: '',
+          pin: true,
+          // A part nobody set: the whole address is what is wanted, and
+          // Enter takes it at once.
+          lead: at === 0 && !value && !words.length,
+          run: () => {
+            if (disabled) {
+              return;
+            }
+            // The box takes the next key at once, as after a pick.
+            flushSync(() => {
+              dispatch({ type: 'apply', scope: 'target', values: whole.values, undo: whole.undo });
+              setEditing(false);
+              setStarted(null);
+              setInside(false);
+            });
+            const focused = boxButton.current ?? linkButton.current;
+            focused?.focus();
+            setMenu(false);
+            say(whole.said);
+            // The bar that offers Undo comes with the change: the box
+            // stays clear of it (the body's scroll padding).
+            requestAnimationFrame(() => focused?.scrollIntoView?.({ block: 'nearest' }));
+          },
+        })),
+      );
     }
     return rows;
   };
@@ -734,7 +804,9 @@ function useLink(options: LinkOptions) {
       filterLabel="Find a field"
       typeLabel={target.label}
       items={items}
-      start={startOf(entries, current)}
+      // Where steps on the whole group are, at the top, which holds them: a
+      // part linked through a reference would open in its level.
+      start={mode === 'link' && options.wholes?.length ? null : startOf(entries, current)}
       seed={seed}
       levelTitle={(level) => (level === FOLD ? "Can't be linked here" : level)}
       // Nothing to offer at all: what the type lacks, not a filter's miss.
@@ -773,14 +845,22 @@ function useLink(options: LinkOptions) {
     <>
       <span className="seo-linked-tag" title={tag}>
         {!linked ? null : shown.status === 'broken' ? <LinkBreak2Icon aria-hidden /> : <Link2Icon aria-hidden />}
-        {tag.includes(' › ') ? (
-          // A path gives way from its start: the field it ends at stays.
+        {shownTag.includes(' › ') ? (
+          // A path gives way from its start: the field it ends at stays,
+          // with the "›" before it ("Default · Add…› Street address").
           <>
-            <span className="seo-linked-path" dir="auto">{tag.slice(0, tag.lastIndexOf(' › ') + 3)}</span>
-            <span className="seo-linked-leaf" dir="auto">{tag.slice(tag.lastIndexOf(' › ') + 3)}</span>
+            <span className="seo-linked-path" dir="auto">{shownTag.slice(0, shownTag.lastIndexOf(' › '))}</span>
+            <span className="seo-linked-leaf" dir="auto">
+              {/* Spaced by its margins: a path cut short ends flush at
+                  it. Its spaces are there for the text, never shown. */}
+              <span className="seo-linked-sep">
+                <span className="seo-visually-hidden"> </span>›<span className="seo-visually-hidden"> </span>
+              </span>
+              {shownTag.slice(shownTag.lastIndexOf(' › ') + 3)}
+            </span>
           </>
         ) : (
-          <span className="seo-linked-leaf" dir="auto">{tag}</span>
+          <span className="seo-linked-leaf" dir="auto">{shownTag}</span>
         )}
       </span>
       <span className="seo-linked-value" data-state={status} dir={status === 'ok' ? 'auto' : undefined} title={status === 'ok' ? valueText : undefined}>
@@ -893,8 +973,9 @@ function useLink(options: LinkOptions) {
         className="seo-typed"
         ref={box}
         onBlur={(event) => {
-          // A select's list, open, is the input's own: it keeps the input.
-          if (!event.currentTarget.contains(event.relatedTarget) && !event.relatedTarget?.closest('.seo-menu, [role="listbox"]')) {
+          // A select's list, open, is the input's own: it keeps the input,
+          // as a picker's filter does (a country over its default).
+          if (!event.currentTarget.contains(event.relatedTarget) && !event.relatedTarget?.closest('.seo-menu, [role="listbox"], .seo-picker')) {
             setEditing(false);
           }
         }}
@@ -1202,7 +1283,7 @@ function useLink(options: LinkOptions) {
         </Btn>
       )}
     </>
-  ) : linked && (shown.status === 'empty' || shown.status === 'hidden') && options.instead ? (
+  ) : linked && ((shown.status === 'empty' && !options.quietEmpty) || shown.status === 'hidden') && options.instead ? (
     // The box (or the image row) says the state; this, what is used.
     shown.status === 'empty'
       ? // An image by its field ("Poster"), not the image inside it.

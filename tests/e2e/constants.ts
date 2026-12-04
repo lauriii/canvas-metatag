@@ -80,6 +80,10 @@ export const TEMPLATE_ID = 'node.article.full';
  */
 // cspell:ignore Ruisleipä שקשוקה مصباح مكتب عمر حداد
 export const COMPLEX = {
+  /** A venue: its Address field, where the Address module is (schema-templates). */
+  venue: { id: 4, title: 'Lakeside Concert Hall', path: './complex/venues/lakeside-concert-hall' },
+  /** A venue with no address at all: after the courses, in schema-templates. */
+  venueEmpty: { id: 31, title: 'Pop-up stage' },
   event: {
     id: 11,
     title: 'Midsummer Night Concert',
