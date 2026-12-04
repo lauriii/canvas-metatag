@@ -722,6 +722,12 @@ final class Resolver {
     if (!isset($type['primary_type'])) {
       return $target;
     }
+    // Its address nobody set follows its type's one Address field, as on
+    // its own page. Only the place's own address is read here, never an
+    // event's location or a job's workplace.
+    if (isset($type['groups']['address']) && ($address = $this->addressDefault($entity, $type_id, $schema['props'] ?? [], $cacheability)) !== []) {
+      $type = SchemaGraph::types($address)[$type_id];
+    }
     // The page's own details, read by the reader of its own head, with its
     // own facts: a venue's composed name reads the venue's title.
     $facts = NULL;
@@ -730,22 +736,30 @@ final class Resolver {
     // In the referencing page's language: a French event reads its venue's
     // dates and list labels in French, whether or not the venue has a
     // translation.
-    $text = function (string $key) use ($schema, $type_id, $entity, $scope, $langcode, $cacheability, &$facts, &$memo): string {
-      $prop = SchemaGraph::prop($type_id, $key);
-      $value = $schema['props'][$key] ?? $prop['default'] ?? NULL;
-      if ($value === NULL) {
-        return '';
-      }
+    $props = array_column($type['props'] ?? [], NULL, 'key');
+    $text = function (string $key) use ($schema, $props, $entity, $scope, $langcode, $cacheability, &$facts, &$memo): string {
+      $prop = $props[$key] ?? NULL;
       $path = "schema.props.$key";
       $form = Values::composes($prop, $path, $scope) ? (Values::titleLike($path) ? 'line' : 'words') : 'text';
-      // The page's facts only for a value that reads one: they depend on its
-      // author, media and files.
-      if (isset($value['fact']) || array_filter($value['parts'] ?? [], static fn (array $part): bool => isset($part['fact']))) {
-        $facts ??= $this->facts($entity, $cacheability, $langcode);
+      // A value that gives nothing gives the default, as on its own page
+      // (SchemaGraph::build()).
+      foreach ([$schema['props'][$key] ?? NULL, $prop['default'] ?? NULL] as $value) {
+        if ($value === NULL) {
+          continue;
+        }
+        // The page's facts only for a value that reads one: they depend on
+        // its author, media and files.
+        if (isset($value['fact']) || array_filter($value['parts'] ?? [], static fn (array $part): bool => isset($part['fact']))) {
+          $facts ??= $this->facts($entity, $cacheability, $langcode);
+        }
+        $found = $this->read($value, $entity, $facts ?? [], $form, $cacheability, $memo, langcode: $langcode);
+        $found = is_array($found) ? implode('', $found) : $found;
+        $found = is_string($found) ? Values::plain($found, 255) : '';
+        if ($found !== '') {
+          return $found;
+        }
       }
-      $found = $this->read($value, $entity, $facts ?? [], $form, $cacheability, $memo, langcode: $langcode);
-      $found = is_array($found) ? implode('', $found) : $found;
-      return is_string($found) ? Values::plain($found, 255) : '';
+      return '';
     };
     // A kind of place linked to a field is used only when it is one of the
     // listed kinds: the target's own page validates it the same way.
@@ -775,6 +789,30 @@ final class Resolver {
       $target['complete'] = $text('description') !== '' || ($facts ??= $this->facts($entity, $cacheability, $langcode))['description']['value'] !== '';
     }
     return $target;
+  }
+
+  /**
+   * What a node's address nobody set follows (Sources::addressDefault()).
+   *
+   * Asked only for a type with an address: any other head never reads the
+   * fields its bundle offers for it.
+   *
+   * @param \Drupal\Core\Entity\ContentEntityInterface $entity
+   *   The page.
+   * @param string $type_id
+   *   The schema.org type it is described as.
+   * @param array $props
+   *   Its stored details.
+   * @param \Drupal\Core\Cache\CacheableMetadata $cacheability
+   *   Collects what the default depends on.
+   */
+  private function addressDefault(ContentEntityInterface $entity, string $type_id, array $props, CacheableMetadata $cacheability): array {
+    $groups = array_keys(array_filter(SchemaGraph::types()[$type_id]['groups'] ?? [], static fn (array $group): bool => ($group['shape'] ?? '') === 'address'));
+    if ($groups === [] || $entity->getEntityTypeId() !== 'node') {
+      return [];
+    }
+    $set = array_filter($props, static fn (string $key): bool => (bool) array_filter($groups, static fn (string $group): bool => str_starts_with($key, $group . '_')), ARRAY_FILTER_USE_KEY);
+    return $this->sources->addressDefault($entity->bundle(), $cacheability, $set);
   }
 
   /**
@@ -1068,6 +1106,8 @@ final class Resolver {
       'facts' => ['sep' => $identity['separator'], 'image' => $facts['image']['image']['url'] ?? '']
       + array_map(static fn (array $fact): string => $fact['value'], array_diff_key($facts, ['image' => TRUE])),
       'fill' => $entity->getEntityTypeId() === 'node' ? fn (string $name, string $expects): array => $this->fill($name, $expects, $entity, $cacheability) : NULL,
+      // An address nobody set follows the type's one Address field.
+      'address' => $this->addressDefault($entity, (string) ($effective['schema']['type'] ?? 'WebPage'), $effective['schema']['props'] ?? [], $cacheability),
     ], ['extend' => ($effective['schema']['extend'] ?? []) + ($layers['site']['schema']['extend'] ?? [])] + ($effective['schema'] ?? []), function (array $v, string $kind, bool $list = FALSE, int $max = PHP_INT_MAX) use ($value, $entity, $facts, $texts, $cacheability, &$memo): mixed {
       if (!isset($v['parts'])) {
         return $value($v, $kind, $list, $max);

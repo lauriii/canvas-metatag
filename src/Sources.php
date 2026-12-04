@@ -14,6 +14,7 @@ use Drupal\canvas\Plugin\Field\FieldType\ComponentTreeItem;
 use Drupal\canvas\Plugin\Field\FieldType\ComponentTreeItemList;
 use Drupal\canvas\PropExpressions\StructuredData\FieldPropExpression;
 use Drupal\canvas\PropExpressions\StructuredData\Labeler;
+use Drupal\canvas\PropExpressions\StructuredData\ReferenceFieldPropExpression;
 use Drupal\canvas\PropExpressions\StructuredData\ReferencePropExpressionInterface;
 use Drupal\canvas\PropExpressions\StructuredData\StructuredDataPropExpressionInterface as Expr;
 use Drupal\canvas\PropSource\EntityFieldPropSource;
@@ -99,6 +100,22 @@ final class Sources {
   private const LEFT_OUT = ['title', 'created', 'changed', 'uid', 'revision_uid', 'revision_user', 'canvas_metatag'];
 
   /**
+   * The parts of an Address field the module offers, and what each fills.
+   *
+   * Property => the address shape's part (labels: addressRows()). Line 2
+   * fills no part of the shape: it is offered to compose a street address
+   * by hand (design D3 of read-address-fields).
+   */
+  private const ADDRESS = [
+    'address_line1' => 'streetAddress',
+    'address_line2' => 'line2',
+    'postal_code' => 'postalCode',
+    'locality' => 'addressLocality',
+    'administrative_area' => 'addressRegion',
+    'country_code' => 'addressCountry',
+  ];
+
+  /**
    * The segment of visitors in no other segment (Segment::DEFAULT_ID).
    *
    * Canvas renders, for every visitor, the personalization case whose
@@ -146,7 +163,7 @@ final class Sources {
    *   What uses the result: while Canvas cannot suggest, it may be kept only
    *   until the next try.
    *
-   * @return array<string, array{label: string, path: list<string>, field: string, hop: bool, kinds: list<string>, html?: true, decimal?: true, shown?: string, names?: true, many?: true, lines?: true}>
+   * @return array<string, array{label: string, path: list<string>, field: string, hop: bool, kinds: list<string>, html?: true, decimal?: true, shown?: string, names?: true, many?: true, lines?: true, address?: string}>
    *   By expression. `path`: the labels of the hops, entity type hops left
    *   out. `hop`: the source follows a reference. `html`: the value is
    *   formatted text. `decimal`: the module's own row for a decimal field,
@@ -158,7 +175,10 @@ final class Sources {
    *   to a list. `timestamp`: a number that is a point in time. `scale`: a
    *   decimal's digits after the point. `named`: the values a whole plain
    *   or formatted text field is named for (Values::isNamedFor()):
-   *   `description`, `title`.
+   *   `description`, `title`. `address`: a part of an Address field, by
+   *   the address shape's name of what it fills (`streetAddress`,
+   *   `postalCode`, `addressLocality`, `addressRegion`, `addressCountry`) or
+   *   `line2`.
    *
    * @throws \Throwable
    *   With $strict, when Canvas could not suggest: an update that converts
@@ -246,6 +266,52 @@ final class Sources {
   }
 
   /**
+   * What an address follows on a template when nobody set it.
+   *
+   * The counterparts in the type's one Address field of its own, when that
+   * field holds one address; nothing when it has none or several, or when a
+   * part of the group is linked through a reference: one address never
+   * mixes a venue's street with the event's own city (design D5 of
+   * read-address-fields).
+   *
+   * @param string $bundle
+   *   The node type.
+   * @param \Drupal\Core\Cache\CacheableMetadata|null $cacheability
+   *   What uses the result.
+   * @param array $set
+   *   The address group's stored parts.
+   *
+   * @return array<string, array{source: array{expression: string, sourceType: string}}>
+   *   By the address shape's part: `streetAddress` (line 1), `postalCode`,
+   *   `addressLocality`, `addressRegion`, `addressCountry`.
+   */
+  public function addressDefault(string $bundle, ?CacheableMetadata $cacheability = NULL, array $set = []): array {
+    // Adding or removing an Address field changes it.
+    $cacheability?->addCacheTags(['entity_field_info']);
+    $rows = $this->vocabulary($bundle, FALSE, $cacheability);
+    foreach ($set as $value) {
+      foreach (is_array($value) ? (is_array($value['parts'] ?? NULL) ? $value['parts'] : [$value]) : [] as $link) {
+        // By its row, or by its expression when the field it reads is gone:
+        // a broken link through a reference still withholds the default.
+        $expression = (string) ($link['source']['expression'] ?? '');
+        if (!empty($rows[$expression]['hop']) || str_contains($expression, '␞␟entity␜␜')) {
+          return [];
+        }
+      }
+    }
+    $fields = [];
+    foreach ($rows as $expression => $row) {
+      if (isset($row['address']) && !$row['hop'] && $row['address'] !== 'line2') {
+        $source = ['expression' => $expression, 'sourceType' => 'entity-field'];
+        // A field of several addresses: a part of each would mix them.
+        $fields[$row['field']][$row['address']] = isset($row['many']) ? NULL : ['source' => $source];
+      }
+    }
+    $only = count($fields) === 1 ? reset($fields) : [];
+    return in_array(NULL, $only, TRUE) ? [] : $only;
+  }
+
+  /**
    * Whether a row gives a value of a kind.
    *
    * `words`, the form of a place that composes: text, a date or a number,
@@ -272,8 +338,31 @@ final class Sources {
     if ($row !== NULL && ($source['sourceType'] ?? '') === 'entity-field') {
       return self::fits($row, $kind) ? NULL : 'kind';
     }
-    $field = self::machineName($source);
-    return $field === NULL || !isset($this->entityFieldManager->getFieldDefinitions('node', $bundle)[$field]) ? 'missing' : 'error';
+    return $this->gone($bundle, $source) === NULL ? 'error' : 'missing';
+  }
+
+  /**
+   * The field a stored source names that no longer exists.
+   *
+   * @return string|null
+   *   Its machine name; through a reference, which is still there, after the
+   *   reference's label: "Venue › field_address". NULL while every field it
+   *   names exists.
+   */
+  public function gone(string $bundle, array $source): ?string {
+    $host = self::machineName($source);
+    $definitions = $this->entityFieldManager->getFieldDefinitions('node', $bundle);
+    if ($host === NULL || !isset($definitions[$host])) {
+      return (string) $host;
+    }
+    // A field of the bundle it references:
+    // "␟entity␜␜entity:node:venue␝field_address␞".
+    if (preg_match('/␞␟entity␜␜entity:([a-z0-9_]+):([a-z0-9_]+)␝([a-z0-9_]+)␞/u', (string) $source['expression'], $m)
+      && $this->entityTypeManager->getDefinition($m[1], FALSE)?->entityClassImplements(ContentEntityInterface::class)
+      && !isset($this->entityFieldManager->getFieldDefinitions($m[1], $m[2])[$m[3]])) {
+      return $definitions[$host]->getLabel() . ' › ' . $m[3];
+    }
+    return NULL;
   }
 
   /**
@@ -675,6 +764,37 @@ final class Sources {
       }
     }
 
+    // The parts of an Address field, which Canvas never matches either: its
+    // properties lack Canvas's string semantics (design D1 of
+    // read-address-fields). On the type, and through one reference to the
+    // bundles it lists, as Canvas follows references; never through an
+    // account.
+    $host = BetterEntityDataDefinition::create('node', $bundle);
+    foreach ($definitions as $name => $definition) {
+      if (in_array($name, self::LEFT_OUT, TRUE)) {
+        continue;
+      }
+      $weight = [$order[$name], count($rows)];
+      if ($definition->getType() === 'address') {
+        $this->addressRows($rows, $name, $definition, [], $weight, static fn (string $property): Expr => new FieldPropExpression($host, $name, NULL, $property));
+        continue;
+      }
+      $target_type = $definition->getType() === 'entity_reference' ? (string) $definition->getSetting('target_type') : '';
+      if ($target_type === '' || $target_type === 'user' || !$this->entityTypeManager->getDefinition($target_type, FALSE)?->entityClassImplements(ContentEntityInterface::class)) {
+        continue;
+      }
+      foreach ($definition->getSetting('handler_settings')['target_bundles'] ?? [] as $target_bundle) {
+        foreach ($this->entityFieldManager->getFieldDefinitions($target_type, (string) $target_bundle) as $target_name => $target) {
+          if ($target->getType() === 'address') {
+            $this->addressRows($rows, $name, $target, [(string) $definition->getLabel()], $weight, static fn (string $property): Expr => new ReferenceFieldPropExpression(
+              new FieldPropExpression($host, $name, NULL, 'entity'),
+              new FieldPropExpression(BetterEntityDataDefinition::create($target_type, (string) $target_bundle), $target_name, NULL, $property),
+            ));
+          }
+        }
+      }
+    }
+
     foreach ($rows as $expression => &$row) {
       // Formatted text also gives its markup, for a job description; a
       // reference to content, by its own name, also gives the page it is.
@@ -715,6 +835,52 @@ final class Sources {
       $row['label'] = implode(' › ', $row['path']);
     }
     return $rows;
+  }
+
+  /**
+   * Adds the rows of an Address field's parts.
+   *
+   * @param array $rows
+   *   The vocabulary being built.
+   * @param string $field
+   *   The host field the rows start from: the Address field, or the
+   *   reference to the entity that has it.
+   * @param \Drupal\Core\Field\FieldDefinitionInterface $address
+   *   The Address field.
+   * @param list<string> $via
+   *   The labels of the reference before it, if any.
+   * @param array{int, int} $weight
+   *   The host field's place in the form.
+   * @param callable(string): \Drupal\canvas\PropExpressions\StructuredData\StructuredDataPropExpressionInterface $expression
+   *   Canvas's expression for one property of the Address field.
+   */
+  private function addressRows(array &$rows, string $field, FieldDefinitionInterface $address, array $via, array $weight, callable $expression): void {
+    foreach (self::ADDRESS as $property => $part) {
+      $label = match ($property) {
+        'address_line1' => new TranslatableMarkup('Street address'),
+        'address_line2' => new TranslatableMarkup('Street address line 2'),
+        'postal_code' => new TranslatableMarkup('Postal code'),
+        'locality' => new TranslatableMarkup('City'),
+        'administrative_area' => new TranslatableMarkup('Region'),
+        'country_code' => new TranslatableMarkup('Country'),
+      };
+      // A row Canvas suggests itself is kept, and marked all the same: the
+      // default and the whole-address step depend on the marker.
+      $key = (string) $expression($property);
+      $rows[$key] = ($rows[$key] ?? [
+        'label' => '',
+        'path' => [...$via, (string) $address->getLabel(), (string) $label],
+        'field' => $field,
+        'hop' => $via !== [],
+        'kinds' => ['text'],
+        'weight' => $weight,
+      ]) + ['address' => $part];
+      // An Address field of several addresses, also behind a reference of
+      // one value: the first is used ("First of 2").
+      if ($address->getFieldStorageDefinition()->getCardinality() !== 1) {
+        $rows[$key]['many'] = TRUE;
+      }
+    }
   }
 
   /**

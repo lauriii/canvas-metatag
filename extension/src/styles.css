@@ -2078,9 +2078,17 @@ textarea.seo-textarea:not([data-multiline]) {
   flex: 0 1000 auto;
   min-width: 0;
 }
+/* Spaced by the tag's gap before it and a margin after, not by spaces: a
+   path cut short ends flush at the "›". */
+.seo-linked-sep {
+  margin-inline-end: 4px;
+}
+/* Never shrunk while the path can give way: any share of the shrinking would
+   cut its end. Alone too long, it is cut, beside the icon and the gaps. */
 .seo-linked-leaf {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   min-width: 0;
+  max-width: calc(100% - 20px);
 }
 /* The value at rest: its lines, never wrapped mid-word; all of it on
    keyboard focus. Hover shows it as a tooltip: nothing moves under the
@@ -2124,7 +2132,8 @@ textarea.seo-textarea:not([data-multiline]) {
   max-width: 40%;
 }
 /* There the field it ends at is enough; the whole path is in its description. */
-.seo-linked-box[data-inline] .seo-linked-path {
+.seo-linked-box[data-inline] .seo-linked-path,
+.seo-linked-box[data-inline] .seo-linked-sep {
   display: none;
 }
 /* Beside its neighbour a detail keeps its two lines, the same focused or
@@ -2484,6 +2493,16 @@ textarea.seo-textarea:not([data-multiline]) {
 .seo-menu.rt-PopoverContent[data-fixed] {
   height: min(360px, var(--radix-popover-content-available-height), calc(100vh - 16px));
 }
+/* Taking the frame (a short one, or steps pinned with no room beside the
+   field): as tall as the frame, without the key hints, which its
+   description says. */
+.seo-menu.rt-PopoverContent[data-frame] {
+  height: min(calc(100vh - 16px), var(--radix-popover-content-available-height));
+  max-height: none;
+}
+.seo-menu[data-frame] .seo-menu-hint {
+  display: none;
+}
 /* Closed by a resize: gone at once. */
 .seo-menu.rt-PopoverContent[data-gone] {
   animation: none;
@@ -2530,6 +2549,12 @@ textarea.seo-textarea:not([data-multiline]) {
   padding: 0 6px 4px;
   background: var(--color-panel-solid);
   box-shadow: inset 0 -1px 0 var(--gray-a3);
+}
+/* A step's label wraps: the field it names is never cut ("Link all parts to
+   Venue › Address" at 200 % zoom). */
+.seo-menu-pinned .seo-menu-item > :first-child > span {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 /* More values below than the list shows: its end fades. */
 .seo-menu-list[data-more] {
@@ -2591,6 +2616,15 @@ textarea.seo-textarea:not([data-multiline]) {
 .seo-menu-item > :first-child > svg {
   flex: none;
   color: var(--seo-icon);
+}
+/* A field through a path: the path gives way first, the field it ends at
+   stays ("Add… › Street address line 2"). */
+.seo-menu-item > :first-child > .seo-menu-path {
+  flex: 0 1000 auto;
+  min-width: 3ch;
+}
+.seo-menu-item > :first-child > .seo-menu-leaf {
+  flex: 0 1 auto;
 }
 /* "from Summary", "Default": on the label's line, never cut with the value. */
 .seo-menu-item > :first-child > .seo-menu-via {
@@ -4084,11 +4118,22 @@ button.seo-row > .seo-row-value {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-/* A linked group: its link tag over what it reads, as a linked box. */
+/* A linked group: its link tag over what it reads, as a linked box. As wide
+   as the box: a short reading never cuts the tag ("Default · Address
+   field" over "Empty for this venue"). */
 .seo-group-words {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: 2px;
+  --seo-box-ink: var(--seo-link-ink);
+}
+/* Following an Address field by default: gray, as a part's default box. */
+.seo-group-words[data-look="default"] {
+  --seo-box-ink: var(--seo-default-ink);
+}
+.seo-group-words[data-look="default"] .seo-group-reading {
+  color: var(--seo-ink-2);
 }
 .seo-group-box > svg,
 .seo-picker-box > svg {
@@ -4118,6 +4163,14 @@ button.seo-row > .seo-row-value {
   margin: 0 0 var(--seo-4);
   color: var(--seo-ink-2);
   font-size: 13px;
+  overflow-wrap: anywhere;
+}
+/* The one field every part reads, said once under what it reads as. */
+.seo-reads-from {
+  margin: calc(-1 * var(--seo-3)) 0 var(--seo-4);
+  color: var(--seo-ink-2);
+  font-size: 12px;
+  line-height: 16px;
   overflow-wrap: anywhere;
 }
 /* What a group misses, said once under "Reads as". */

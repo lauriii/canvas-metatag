@@ -43,11 +43,11 @@ import {
   withKind,
 } from '../model';
 import { at as valuesAt } from '../features';
-import { type ReadFact, dateWords, judged, readback, valueAt } from '../readback';
-import { choicesOf, controlFor, durationText, groupLine, hoursLine, missingParts, parseHours, partNoun, plainText, siteHours } from '../controls';
+import { type ReadFact, dateWords, factSource, judged, pagePlace, placePart, readback, valueAt } from '../readback';
+import { choicesOf, controlFor, countryName, durationText, groupLine, hoursLine, missingParts, parseHours, partNoun, plainText, siteHours } from '../controls';
 import { addressComplete, addressLine } from '../publisher';
-import type { Registry, SchemaProp, SchemaType, Value, Verdict } from '../types';
-import { detailFrom, detailLookup, factsFor, propKind, resolve, sameValue, tagOf } from '../values';
+import type { SchemaProp, SchemaType, Value, Verdict } from '../types';
+import { type AddressField, addressFields, addressGroupOf, addressPartsSaid, addressSteps, addressValues, detailFrom, detailLookup, factsFor, isolate, isolatedPieces, linkedAddress, partReading, partText, propKind, resolve, sameValue, tagOf, unmarked } from '../values';
 import { CheckRows, DurationInput, Picker, WeekEditor } from './Controls';
 import { Field, Guide, useField, useHeld } from './Field';
 import { Sheet } from './Header';
@@ -263,6 +263,48 @@ function Detail(props: { prop: SchemaProp; type: string; revealed?: boolean; who
   const placeLookup = atSite
     ? { ...lookup, facts: { ...lookup.facts, identity: { ...lookup.facts.identity!, label: `At ${server.site.identity.name || view.lookup.facts.identity?.value || 'the site'}'s address`, value: addressLine(server.site.identity.address, server.ui) } } }
     : lookup;
+  // A part of an address, on a template: its menu links every part to an
+  // Address field at once, unless every part already reads that field.
+  const type = typeOf(server.registry, props.type);
+  const address = template ? addressGroupOf(prop, type.groups) : null;
+  // In the sheet, an address that reads one Address field says so once,
+  // under what it reads as: each part's tag names the part alone.
+  const read = useAddressRead(type, address?.group);
+  const storedProps = state.edits.target.schema?.props ?? {};
+  const words = usePartWords();
+  const wholes = address
+    ? (() => {
+        const keys = type.groups![address.group].parts;
+        const defaults = Object.fromEntries(keys.map((key) => [key, type.props?.find((one) => one.key === key)?.default]));
+        const reads = Object.fromEntries(keys.map((key) => [key, storedProps[key] ?? defaults[key]]));
+        const fields = addressFields(view.lookup);
+        // The field every part follows by default: back to following it,
+        // never copies of it.
+        const own = linkedAddress(address.group, keys, defaults, fields);
+        return addressSteps(address.group, keys, reads, fields).map((field) => {
+          const values = addressValues(address.group, field);
+          // What the field holds for the previewed item, as the group reads.
+          const line = groupLine(address.group, type.groups![address.group], (key) => {
+            const part = type.props?.find((one) => one.key === key);
+            return part && values[key] ? words(part, values[key]) : '';
+          }, server.ui);
+          const follow = field.key === own?.key;
+          return {
+            key: field.key,
+            label: follow ? `Follow ${field.label} again` : `Link all parts to ${field.label}`,
+            sub: line || `Empty for this ${inSentence(server.target!.label)}`,
+            subEmpty: !line,
+            values: setPath(
+              state.edits.target,
+              'schema.props',
+              follow ? Object.fromEntries(Object.entries(storedProps).filter(([key]) => !(key in values))) : { ...storedProps, ...values },
+            ),
+            undo: follow ? `All parts follow ${field.label}` : `Linked to ${field.label}`,
+            said: `${addressPartsSaid(field)} ${follow ? 'follow' : 'linked to'} ${field.label}.`,
+          };
+        });
+      })()
+    : undefined;
 
   return (
     <ValueField
@@ -293,7 +335,10 @@ function Detail(props: { prop: SchemaProp; type: string; revealed?: boolean; who
           ? (text) => (/^\d+(\.\d+)?$/.test(text) ? durationText(String(Math.round(Number(text) * ((stored.unit ?? prop.unit) === 'hour' ? 60 : 1)))) || text : text)
           : prop.kind === 'enum' && !prop.list && prop.options
             ? (text) => (prop.options!.includes(text) ? optionText(prop, text) : text)
-            : undefined
+            : prop.kind === 'enum' && !prop.list && prop.codes
+              ? // A linked code by its name: "Finland" for FI.
+                (text) => ((server.codes?.[prop.codes!] ?? []).includes(text) ? countryName(text, server.ui) : text)
+              : undefined
       }
       after={
         // A linked duration: what its field counts, asked once and kept
@@ -309,8 +354,22 @@ function Detail(props: { prop: SchemaProp; type: string; revealed?: boolean; who
         ) : undefined
       }
       items={prop.list || prop.join ? 'list' : 'one'}
+      wholes={wholes}
+      shortTag={!!props.inSheet && !!read}
       byDefault={prop.default ?? null}
-      instead={fact ? `its ${view.facts[fact]?.label ?? fact} is used` : 'the detail is left out'}
+      instead={
+        fact
+          ? `its ${view.facts[fact]?.label ?? fact} is used`
+          : prop.default && 'source' in prop.default
+            ? // A link that gives nothing gives the field part it follows.
+              `its ${tagOf(prop.default, view.lookup)} is used`
+            : 'the detail is left out'
+      }
+      // A part linked to the field part it follows anyway, which many items
+      // leave empty (no region in Finland): its box says so, with no note,
+      // as when it follows its default. What the address misses is said
+      // once, for the group.
+      quietEmpty={!!address && !!prop.default && sameValue(stored, prop.default)}
       required={prop.level === 'required' || needed.length > 0}
       missing={
         props.inSheet ? undefined : stored === undefined && unset?.status !== 'ok' && needed.length && !(who && who.choice !== 'none') ? (
@@ -691,47 +750,114 @@ function useShown(id: string, type: SchemaType): SchemaProp[] {
   );
 }
 
-/** What a part of a group shows in the group's line. */
-function useLine(type: SchemaType, key: string): string {
+/**
+ * What a value of a group's part gives, in the line's words: a country by
+ * its name; where the part composes, a field read as words, as its box reads
+ * it (a date fact on a street: "December 4, 2026").
+ */
+function usePartWords(): (prop: SchemaProp, value: Value) => string {
+  const { state, ...app } = useApp();
+  const server = state.server!;
+  return (prop, value) =>
+    partText(prop, value, app.view!.lookup, server.target?.scope ?? 'page', (code) =>
+      prop.codes ? countryName(code, server.ui) : choicesOf(prop, [], server.ui).find((choice) => choice.value === code)?.label,
+    );
+}
+
+/**
+ * What a part of a group shows in the group's line. `full`: a venue by its
+ * whole address, not by its name and city alone.
+ */
+function useLine(type: SchemaType, key: string, full = false): string {
   const { state, ...app } = useApp();
   const server = state.server!;
   const props = app.view!.effective.schema?.props ?? {};
   const group = type.groups![key];
+  const words = usePartWords();
   const shown = (part: string) => {
     const prop = type.props?.find((one) => one.key === part);
-    const value = props[part];
     if (!prop) {
       return '';
     }
     // A currency nobody set is the site's: the pay reads "€5,200 a month".
-    if (!value) {
-      return prop.kind === 'currency' ? server.site.currency : '';
+    if (!props[part] && prop.kind === 'currency') {
+      return server.site.currency;
     }
-    const found = resolve(value, propKind(prop), app.view!.lookup);
-    if (found.status !== 'ok') {
-      return '';
-    }
-    if (prop.kind === 'enum') {
-      return choicesOf(prop, server.codes?.[prop.codes ?? ''] ?? [], server.ui).find((choice) => choice.value === found.value)?.label ?? found.text;
-    }
-    return found.text;
+    // An address part nobody set, or whose link gives nothing, reads the
+    // Address field it follows, as the head does.
+    const fallback = addressGroupOf(prop, type.groups) ? prop.default : undefined;
+    return partReading([props[part], fallback], (value) => words(prop, value));
   };
-  return groupLine(key, group, shown, server.ui);
+  // Each part of words isolated: a right-to-left part never turns the
+  // others round (Isolated). Amounts are formatted, never isolated.
+  return groupLine(key, group, ['pay', 'tickets'].includes(group.shape) ? shown : (part) => isolate(shown(part)), server.ui, full);
+}
+
+/** A line whose parts are isolated (isolate()): each part its own <bdi>. */
+function Isolated(props: { text: string }) {
+  return <>{isolatedPieces(props.text).map((piece, at) => (piece.own ? <bdi key={at}>{piece.text}</bdi> : piece.text))}</>;
 }
 
 /**
  * What a group reads as, in its box and its sheet alike: the page or the
  * site its reference names, then its own parts ("Lakeside Hall, Rantakatu
  * 1, Helsinki"), or its parts alone: one separator, as every group line.
+ * `full`: the sheet's, a venue with its whole address.
  */
-function useGroupReading(type: SchemaType, key: string): string {
+function useGroupReading(type: SchemaType, key: string, full = false): string {
   const { state, ...app } = useApp();
-  const line = useLine(type, key);
+  const line = useLine(type, key, full);
   const ref = state.server!.target ? app.view!.effective.schema?.props?.[key] : undefined;
   // A linked page the item has none of reads as nothing: its box says so.
   const named = ref && type.props?.some((one) => one.key === key) ? resolve(ref, 'ref', app.view!.lookup).text || ('source' in ref ? '' : tagOf(ref, app.view!.lookup, `schema.props.${key}`)) : '';
+  // A linked page with a place of its own, as the head built it: the group
+  // reads that place, never the own details used only where the page has
+  // none (an event's own Address field).
+  const server = state.server!;
+  const graph = server.resolved?.head.script.find((script) => script.type === 'application/ld+json')?.textContent as Parameters<typeof pagePlace>[0];
+  const place = named && server.preview?.url ? pagePlace(graph, server.preview.url, key.replace(/_/g, '.')) : undefined;
+  const placed = place && typeof place.address === 'object' && place.address !== null
+    ? groupLine(key, type.groups![key], (part) => isolate(placePart(place, key, part, (code) => countryName(code, server.ui))), server.ui, full)
+    : '';
+  const read = placed || line;
   // A venue page named as the venue: the name once.
-  return named && line.split(', ')[0] === named ? line : [named, line].filter(Boolean).join(', ');
+  return named && unmarked(read.split(', ')[0]) === named ? read : [isolate(named), read].filter(Boolean).join(', ');
+}
+
+/**
+ * The one Address field every part of an address group reads, linked or by
+ * default, on a template; null when a part is unset, typed or linked
+ * elsewhere. `byDefault`: no part is set. `asField`: the field is named as
+ * its group, "Address field" in the group's box.
+ */
+function useAddressRead(type: SchemaType, group: string | null | undefined): { field: AddressField; byDefault: boolean; asField: boolean } | null {
+  const { state, ...app } = useApp();
+  const shape = group ? type.groups?.[group] : undefined;
+  if (!group || shape?.shape !== 'address' || state.server!.target!.scope !== 'template') {
+    return null;
+  }
+  const stored = app.view!.effective.schema?.props ?? {};
+  const reads = Object.fromEntries(shape.parts.map((key) => [key, stored[key] ?? type.props?.find((one) => one.key === key)?.default]));
+  const field = linkedAddress(group, shape.parts, reads, addressFields(app.view!.lookup));
+  return field && { field, byDefault: shape.parts.every((key) => stored[key] === undefined), asField: field.label === shape.label };
+}
+
+/**
+ * Whether an address part's link menu would open on a step for the whole
+ * address: the part is not set, and an Address field offers one (Detail's
+ * `wholes`, the menu's `lead`).
+ */
+function useLeadsToWhole(type: SchemaType, key: string | undefined): boolean {
+  const { state, ...app } = useApp();
+  const prop = key ? type.props?.find((one) => one.key === key) : undefined;
+  const address = prop && state.server!.target!.scope === 'template' ? addressGroupOf(prop, type.groups) : null;
+  const stored = app.view!.effective.schema?.props ?? {};
+  if (!address || stored[key!] !== undefined) {
+    return false;
+  }
+  const keys = type.groups![address.group].parts;
+  const reads = Object.fromEntries(keys.map((one) => [one, stored[one] ?? type.props?.find((item) => item.key === one)?.default]));
+  return addressSteps(address.group, keys, reads, addressFields(app.view!.lookup)).length > 0;
 }
 
 /** The parts of a group a scope offers: a page has no page picker yet, so no page reference. */
@@ -757,13 +883,27 @@ function GroupField(props: { group: string; type: string }) {
   const valueId = useId();
   // Linked to a reference field: the box says so, as a linked value's does.
   const refValue = app.view!.effective.schema?.props?.[props.group];
-  const linkedTo = refValue && 'source' in refValue ? tagOf(refValue, app.view!.lookup, `schema.props.${props.group}`, 'ref') : '';
+  // Or an address whose every part reads one Address field, linked or by
+  // default: "Address", "Default · Address", as its parts' boxes say it.
+  const read = useAddressRead(type, props.group);
+  const byDefault = !!read?.byDefault;
+  // A field named as its group is said to be a field: "Address field",
+  // never "Address" under "Address".
+  const asField = !!read?.asField;
+  const fieldName = read ? (asField ? `${read.field.label} field` : read.field.label) : '';
+  const linkedTo =
+    refValue && 'source' in refValue
+      ? tagOf(refValue, app.view!.lookup, `schema.props.${props.group}`, 'ref')
+      : fieldName;
+  // "Add City" on a template, where an Address field gives the whole
+  // address in one step: the part's link menu, on that step.
+  const toWhole = useLeadsToWhole(type, gap.focus);
   if (parts.length <= IN_PLACE_PARTS) {
     return <Details items={parts.map((prop) => (prop.short ? { ...prop, label: prop.short } : prop))} type={props.type} inGroup />;
   }
   // What is wrong with the group as a whole: pay From above Up to.
   const whole = useWhole(props.group);
-  const open = (at?: string) => openSheet({ kind: 'group', type: props.type, group: props.group, ...(at && { focus: at }) });
+  const open = (at?: string, link = false) => openSheet({ kind: 'group', type: props.type, group: props.group, ...(at && { focus: at }), ...(link && { link }) });
   return (
     <div className="seo-field seo-group" data-path={`schema.props.${props.group}`}>
       <span className="seo-label" id={`group-${props.group}`}>
@@ -785,16 +925,21 @@ function GroupField(props: { group: string; type: string }) {
         }}
       >
         {linkedTo ? (
-          <span id={valueId} className="seo-group-words">
+          <span id={valueId} className="seo-group-words" data-look={byDefault ? 'default' : undefined}>
             <span className="seo-linked-tag">
-              <Link2Icon aria-hidden />
-              <span className="seo-linked-leaf" dir="auto">{linkedTo}</span>
+              {!byDefault && <Link2Icon aria-hidden />}
+              {/* Said as it is meant: "linked to the Address field". Outside
+                  the label, whose own direction its first letter sets. */}
+              {!byDefault && <span className="seo-visually-hidden">{asField ? 'Linked to the ' : 'Linked to '}</span>}
+              <span className="seo-linked-leaf" dir="auto">
+                {byDefault ? `Default · ${linkedTo}` : linkedTo}
+              </span>
             </span>
-            <span className={reading ? undefined : 'seo-muted'}>{reading || `Empty for this ${inSentence(server.target!.label)}`}</span>
+            <span className={reading ? 'seo-group-reading' : 'seo-muted'}>{reading ? <Isolated text={reading} /> : `Empty for this ${inSentence(server.target!.label)}`}</span>
           </span>
         ) : (
           <span id={valueId} className={reading ? undefined : 'seo-muted'}>
-            {reading || 'Not set'}
+            {reading ? <Isolated text={reading} /> : 'Not set'}
           </span>
         )}
         <ChevronRightIcon aria-hidden />
@@ -812,7 +957,7 @@ function GroupField(props: { group: string; type: string }) {
           {gap.text}{' '}
           {/* "Add", named for the part it opens on as the verdict's is: "Add
               Country"; "Choose" for one set to what the list does not hold. */}
-          <Btn variant="ghost" size={24} aria-label={`${gap.choose ? 'Choose' : 'Add'} ${gap.first}`} onClick={() => open(gap.focus)}>
+          <Btn variant="ghost" size={24} aria-label={`${gap.choose ? 'Choose' : 'Add'} ${gap.first}`} onClick={() => open(gap.focus, toWhole && !gap.choose)}>
             {gap.choose ? 'Choose' : 'Add'}
           </Btn>
         </Guide>
@@ -852,8 +997,12 @@ function useGap(typeId: string, type: SchemaType, key: string): { text: string; 
   const parts = useParts(typeId, type, key);
   const stored = app.view!.effective.schema?.props ?? {};
   const report = server.resolved?.schema;
-  // The server's word on what it misses, as built; else what is set here.
-  const set = (one: string) => stored[one] !== undefined;
+  // The server's word on what it misses, as built; else what is set here,
+  // and an address part that follows its Address field.
+  const set = (one: string) => {
+    const part = type.props?.find((item) => item.key === one);
+    return stored[one] !== undefined || (!!part?.default && !!addressGroupOf(part, type.groups));
+  };
   const local = !stored[key] && parts.some((prop) => prop.key !== key && set(prop.key)) ? missingParts(group, set, type.groups!) : [];
   const ours = report?.type === typeId;
   // A nested group's gap is its group's: the venue's address.
@@ -881,13 +1030,24 @@ function useGap(typeId: string, type: SchemaType, key: string): { text: string; 
 }
 
 /** A group's sheet: what it reads as, then its parts in the shape's order. */
-export function GroupSheet(props: { type: string; group: string; focus?: string; onClose(): void }) {
+export function GroupSheet(props: { type: string; group: string; focus?: string; link?: boolean; onClose(): void }) {
   const { state, dispatch, issues, ...app } = useApp();
   const server = state.server!;
   const type = server.registry[props.type];
   const group = type.groups![props.group];
   const parts = useParts(props.type, type, props.group);
-  const reading = useGroupReading(type, props.group);
+  // The confirmation of a step on the whole address: all of it.
+  const reading = useGroupReading(type, props.group, true);
+  // An address that reads one Address field, said once here: its parts'
+  // tags then name the part alone. A venue's address is its nested group.
+  const addressGroup = group.shape === 'address' ? props.group : Object.entries(type.groups ?? {}).find(([, { parent: owner, shape }]) => owner === props.group && shape === 'address')?.[0];
+  const read = useAddressRead(type, addressGroup);
+  const fieldWords = read ? (read.field.label.includes(' › ') ? read.field.label : `the ${read.field.label} field`) : '';
+  const readsFrom = !read
+    ? ''
+    : addressGroup === props.group
+      ? `${read.byDefault ? 'Follows' : 'Linked to'} ${fieldWords}`
+      : `Its address ${read.byDefault ? 'follows' : 'is linked to'} ${fieldWords}`;
   const gap = useGap(props.type, type, props.group);
   const whole = useWhole(props.group);
   const line = useLine(type, props.group);
@@ -895,11 +1055,18 @@ export function GroupSheet(props: { type: string; group: string; focus?: string;
   const set = parts.filter((prop) => stored[prop.key] !== undefined);
   const template = server.target!.scope === 'template';
   const allLinked = template && set.length > 0 && set.every((prop) => 'source' in stored[prop.key]!);
+  // Every part set to what it follows anyway (an address linked to the
+  // Address field it reads by default): clearing changes no output.
+  const asDefault = allLinked && set.every((prop) => !!prop.default && sameValue(stored[prop.key], prop.default));
+  // Unlinked, the parts follow an Address field: they are back to their
+  // default, which the boxes then say.
+  const toDefault = asDefault || (allLinked && set.some((prop) => !!prop.default && 'source' in prop.default));
   // What opened it, as it was before the sheet took focus.
   const [from] = useState(() => document.activeElement as HTMLElement | null);
   // What the page does not show of the group's values, said once.
   const notOnPage = issues
-    .filter((issue) => parts.some((prop) => issue.id === `schema-not-on-page:${prop.key}`))
+    // An address's issue is its group's: "the venue's address".
+    .filter((issue) => [props.group, ...parts.flatMap((prop) => [prop.key, prop.part ?? ''])].some((key) => key && issue.id === `schema-not-on-page:${key}`))
     .map((issue) => issue.message.replace(/^Couldn't find (.*) on this page$/, '$1'));
   // Linked to a page: its own parts are used only where the page gives no
   // address, and wait folded until then.
@@ -917,11 +1084,25 @@ export function GroupSheet(props: { type: string; group: string; focus?: string;
       document.querySelector<HTMLElement>(
         `.seo-sheet [data-path="schema.props.${props.focus}"] .seo-control :is(input, textarea, button, [role="combobox"]):not([disabled])`,
       );
+    // With `link`, its link menu too: from its box, else its link button,
+    // as a click there opens it.
+    const menu = () => {
+      const field = document.querySelector(`.seo-sheet [data-path="schema.props.${props.focus}"]`);
+      (field?.querySelector<HTMLElement>('.seo-linked-box') ?? field?.querySelector<HTMLElement>('[data-link]'))?.click();
+    };
     const found = control();
     if (found) {
       found.focus();
+      if (props.link) {
+        menu();
+      }
     } else {
-      requestAnimationFrame(() => control()?.focus());
+      requestAnimationFrame(() => {
+        control()?.focus();
+        if (props.link) {
+          menu();
+        }
+      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -950,11 +1131,11 @@ export function GroupSheet(props: { type: string; group: string; focus?: string;
                     props: Object.fromEntries(Object.entries(stored).filter(([key]) => !parts.some((prop) => prop.key === key))),
                   },
                 },
-                undo: allLinked ? `Unlinked ${group.label}` : `Cleared ${group.label}`,
+                undo: toDefault ? `${group.label} back to its default` : allLinked ? `Unlinked ${group.label}` : `Cleared ${group.label}`,
               });
             }}
           >
-            {allLinked ? 'Unlink all' : 'Clear'}
+            {asDefault ? 'Back to default' : allLinked ? 'Unlink all' : 'Clear'}
           </Btn>
         )
       }
@@ -973,8 +1154,9 @@ export function GroupSheet(props: { type: string; group: string; focus?: string;
       }}
     >
       <p className="seo-reads-as" role="status">
-        Reads as: {reading || 'Not set'}
+        Reads as: {reading ? <Isolated text={reading} /> : 'Not set'}
       </p>
+      {readsFrom && <p className="seo-reads-from">{readsFrom}</p>}
       {/* What the group misses, and what the page does not show, said once
           for the whole group. */}
       {(whole || gap.text || notOnPage.length > 0) && (
@@ -1084,32 +1266,6 @@ export function HoursSheet(props: { path: string; label: string; site?: boolean;
   );
 }
 
-/**
- * Where a fact of the sentence is set, in words: "set on this page", "from
- * Site", "from the Price field". `linked` names the field a stored value is
- * linked to.
- */
-function sourceWords(fact: ReadFact, sources: Record<string, string>, type: Registry[string], here: string, linked: (key: string) => string | null, named = ''): string {
-  if (fact.site) {
-    return 'from Site';
-  }
-  if (fact.fact === 'title') {
-    // A home page the site's name titles keeps its own name here.
-    return named || 'from Search';
-  }
-  const source = fact.prop ? sources[fact.prop] : undefined;
-  if (source === 'site') {
-    return 'from Site';
-  }
-  if (source === 'default') {
-    const prop = type.props?.find((one) => one.key === fact.prop);
-    const named = prop?.default && 'fact' in prop.default ? prop.default.fact : '';
-    return named === 'title' ? 'from the page title' : named === 'description' ? 'from the description' : 'from the page';
-  }
-  const field = fact.prop ? linked(fact.prop) : null;
-  return field === null ? here : field.includes('›') ? `from ${field}` : `from the ${field} field`;
-}
-
 /** The stage: what search engines read, the search features, and the page. */
 function Stage(props: { onReveal(key: string): void }) {
   const { state, dispatch, goTo, openSheet, issues, ...app } = useApp();
@@ -1131,9 +1287,11 @@ function Stage(props: { onReveal(key: string): void }) {
   const page = server.target?.scope === 'template' ? `this ${inSentence(server.target.label)}` : 'this page';
   // As the field's aside says it.
   const here = server.target?.scope === 'template' ? `set for every ${server.target.label}` : 'set on this page';
-  const linked = (key: string) => {
-    const stored = app.view!.effective.schema?.props?.[key];
-    return stored && 'source' in stored ? tagOf(stored, app.view!.lookup) : null;
+  // The field a stored value is linked to; with `byDefault`, the field its
+  // default reads (an address's Address field).
+  const linked = (key: string, byDefault: boolean) => {
+    const value = byDefault ? type.props?.find((one) => one.key === key)?.default : app.view!.effective.schema?.props?.[key];
+    return value && 'source' in value ? tagOf(value, app.view!.lookup) : null;
   };
 
   // A linked detail the previewed item has empty: "Ends: empty for this event".
@@ -1224,7 +1382,7 @@ function Stage(props: { onReveal(key: string): void }) {
       className="seo-fact"
       data-fact=""
       tabIndex={at === active ? 0 : -1}
-      aria-label={`${fact.label}, ${fact.full}, ${sourceWords(fact, sources, type, here, linked, app.view?.texts.home ? (server.target?.scope === 'template' ? `from ${page}'s title` : "from the page's name") : '')}`}
+      aria-label={`${fact.label}, ${fact.full}, ${factSource(fact, sources, type, here, linked, app.view?.texts.home ? (server.target?.scope === 'template' ? `from ${page}'s title` : "from the page's name") : '')}`}
       onFocus={() => setActive(at)}
       onKeyDown={(event) => keys(event, at)}
       onClick={() => press(fact)}

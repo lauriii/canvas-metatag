@@ -3,9 +3,14 @@ import { describe, expect, it } from 'vitest';
 
 import textCases from '../../tests/fixtures/text-cases.json';
 import { REGISTRY } from './data.test-helper';
-import type { FactInfo, Part, SourceRow, Value } from './types';
+import type { FactInfo, Part, Registry, SourceRow, Value } from './types';
 import {
   FOLD,
+  addressFields,
+  addressGroupOf,
+  addressPartsSaid,
+  addressSteps,
+  addressValues,
   allEmptySaid,
   braceKey,
   compose,
@@ -13,9 +18,14 @@ import {
   composes,
   detailLookup,
   fold,
+  defaultNameOf,
+  draftRegistry,
   followsDefault,
+  isolate,
+  isolatedPieces,
   keptAsChip,
   keyOf,
+  linkedAddress,
   partsText,
   sentences,
   type Lookup,
@@ -27,6 +37,8 @@ import {
   foldLabel,
   kindOf,
   levelOf,
+  partReading,
+  partText,
   resolve,
   sameValue,
   boxSaid,
@@ -740,6 +752,10 @@ describe('worked-out values in the link menu', () => {
     // The link button's tooltip says the default the same way.
     expect(followsDefault("each post's description", 'Summary')).toBe("Follows the default: each post's description, from Summary");
     expect(followsDefault('the site name')).toBe('Follows the default: the site name');
+    // A fact in a sentence; a field's part as its tag shows it (read-address-fields).
+    expect(defaultNameOf({ fact: 'title' }, 'Title', true, 'venue')).toBe("each venue's title");
+    const city = { source: { sourceType: 'entity-field' as const, expression: 'ℹ︎␜entity:node:venue␝field_address␞␟locality' } };
+    expect(followsDefault(defaultNameOf(city, 'Address › City', true, 'venue'))).toBe('Follows the default: Address › City');
   });
 
   it('a box that follows words says when the previewed item gives none', () => {
@@ -1031,5 +1047,171 @@ describe('worked-out values in a composer', () => {
     expect(startWords(true, false, 'Title', 'Social title')).toBe('Start from Title');
     expect(startWords(true, false, 'Description', 'Description')).toBe('Keep the default and add to it');
     expect(startWords(false, false, 'Description', 'Title')).toBe('Type words and add fields');
+  });
+});
+
+describe('Address fields (read-address-fields)', () => {
+  const VENUE = 'ℹ︎␜entity:node:venue␝field_address␞␟';
+  const HOP = 'ℹ︎␜entity:node:event␝field_venue␞␟entity␜␜entity:node:venue␝field_address␞␟';
+  const part = (base: string, property: string, path: string[], address: SourceRow['address'], value: string): SourceRow => ({
+    source: { sourceType: 'entity-field', expression: `${base}${property}` },
+    label: path.join(' › '),
+    path,
+    field: base === VENUE ? 'field_address' : 'field_venue',
+    hop: base !== VENUE,
+    kinds: ['text'],
+    status: 'ok',
+    value,
+    address,
+  });
+  const parts = (base: string, via: string[]): SourceRow[] => [
+    part(base, 'address_line1', [...via, 'Address', 'Street address'], 'streetAddress', 'Mannerheimintie 13e'),
+    part(base, 'address_line2', [...via, 'Address', 'Street address line 2'], 'line2', ''),
+    part(base, 'postal_code', [...via, 'Address', 'Postal code'], 'postalCode', '00100'),
+    part(base, 'locality', [...via, 'Address', 'City'], 'addressLocality', 'Helsinki'),
+    part(base, 'administrative_area', [...via, 'Address', 'Region'], 'addressRegion', ''),
+    part(base, 'country_code', [...via, 'Address', 'Country'], 'addressCountry', 'FI'),
+  ];
+  const lookup: Lookup = { ...LOOKUP, sources: [...LOOKUP.sources, ...parts(VENUE, []), ...parts(HOP, ['Venue'])] };
+  const link = (expression: string): Value => ({ source: { sourceType: 'entity-field', expression } });
+  const ref = (expression: string) => ({ sourceType: 'entity-field' as const, expression });
+  const KEYS = ['address_streetAddress', 'address_postalCode', 'address_addressLocality', 'address_addressRegion', 'address_addressCountry'];
+
+  it('groups the rows by field, each part by what it fills; line 2 fills none', () => {
+    const fields = addressFields(lookup);
+    expect(fields.map((field) => field.label)).toEqual(['Address', 'Venue › Address']);
+    expect(fields[0].parts).toEqual({
+      streetAddress: ref(`${VENUE}address_line1`),
+      postalCode: ref(`${VENUE}postal_code`),
+      addressLocality: ref(`${VENUE}locality`),
+      addressRegion: ref(`${VENUE}administrative_area`),
+      addressCountry: ref(`${VENUE}country_code`),
+    });
+    expect(addressFields(LOOKUP)).toEqual([]);
+    // A field of several addresses, or behind a reference of several
+    // items, offers no whole address: each part would read its own first
+    // item and could mix two addresses.
+    const many: Lookup = { ...lookup, sources: lookup.sources.map((row) => (row.address && row.hop ? { ...row, many: true as const, count: 2 } : row)) };
+    expect(addressFields(many).map((field) => field.label)).toEqual(['Address']);
+  });
+
+  it("reads a part's link, else the field part it follows", () => {
+    const empty: Lookup = { ...lookup, sources: [...lookup.sources, { ...part(VENUE, 'field_town', ['Town'], undefined, ''), field: 'field_town', status: 'empty' }] };
+    const words = (value: Value) => {
+      const found = resolve(value, 'text', empty);
+      return found.status === 'ok' ? found.text : '';
+    };
+    // Linked to a City field this venue has empty: the Address field's city.
+    expect(partReading([link(`${VENUE}field_town`), link(`${VENUE}locality`)], words)).toBe('Helsinki');
+    // A link that gives something wins; nothing set reads the default.
+    expect(partReading([link(`${VENUE}address_line1`), link(`${VENUE}locality`)], words)).toBe('Mannerheimintie 13e');
+    expect(partReading([undefined, link(`${VENUE}locality`)], words)).toBe('Helsinki');
+    expect(partReading([undefined, undefined], words)).toBe('');
+  });
+
+  it('reads a part in the words its box shows', () => {
+    // As the registry gives it: a street composes.
+    const street = { ...REGISTRY.LocalBusiness.props!.find((prop) => prop.key === 'address_streetAddress')!, compose: true as const };
+    const country = REGISTRY.LocalBusiness.props!.find((prop) => prop.key === 'address_addressCountry')!;
+    // A date fact in a street that composes reads as the server's words for
+    // the date, as its box and the output give it; as a date it is none.
+    const dated: Lookup = { ...lookup, facts: { ...lookup.facts, modified: { ...lookup.facts.modified!, text: '15 November 2026' } } };
+    expect(partText(street, { fact: 'modified' }, dated, 'template', () => undefined)).toBe('15 November 2026');
+    expect(partText({ ...street, compose: undefined }, { fact: 'modified' }, dated, 'template', () => undefined)).toBe('');
+    expect(partText(street, { fact: 'site' }, lookup, 'template', () => undefined)).toBe('Example');
+    // A country by its name; a link that gives nothing, nothing.
+    expect(partText(country, link(`${VENUE}country_code`), lookup, 'template', (code) => (code === 'FI' ? 'Finland' : undefined))).toBe('Finland');
+    expect(partText(street, link(`${VENUE}address_line2`), lookup, 'template', () => undefined)).toBe('');
+  });
+
+  it('finds the address group of a part, nested in a venue too', () => {
+    const groups = { address: { shape: 'address' }, location: { shape: 'venue' }, location_address: { shape: 'address' } };
+    expect(addressGroupOf({ key: 'address_addressLocality', label: 'City', kind: 'text', group: 'address' }, groups)).toEqual({ group: 'address', part: 'addressLocality' });
+    expect(addressGroupOf({ key: 'location_address_postalCode', label: 'Postal code', kind: 'text', group: 'location', part: 'location_address' }, groups)).toEqual({ group: 'location_address', part: 'postalCode' });
+    expect(addressGroupOf({ key: 'location_name', label: 'Venue', kind: 'text', group: 'location' }, groups)).toBeNull();
+  });
+
+  it('links every part to its counterpart, and reads a group linked only when every part is', () => {
+    const [own, hop] = addressFields(lookup);
+    const values = addressValues('location_address', hop);
+    expect(Object.keys(values)).toEqual(['location_address_streetAddress', 'location_address_postalCode', 'location_address_addressLocality', 'location_address_addressRegion', 'location_address_addressCountry']);
+    expect(values.location_address_addressLocality).toEqual(link(`${HOP}locality`));
+    const linked = addressValues('address', own);
+    expect(linkedAddress('address', KEYS, linked, [own, hop])).toBe(own);
+    // One part linked elsewhere, or typed: not linked as a whole.
+    expect(linkedAddress('address', KEYS, { ...linked, address_addressLocality: link(`${HOP}locality`) }, [own, hop])).toBeNull();
+    expect(linkedAddress('address', KEYS, { ...linked, address_addressRegion: { text: 'Uusimaa' } }, [own, hop])).toBeNull();
+    expect(linkedAddress('address', KEYS, {}, [own, hop])).toBeNull();
+  });
+
+  it('offers each field the group does not already read, set or by default', () => {
+    const [own, hop] = addressFields(lookup);
+    // Following the type's field by default: only the other one.
+    expect(addressSteps('address', KEYS, addressValues('address', own), [own, hop])).toEqual([hop]);
+    // One part set elsewhere: both change something.
+    expect(addressSteps('address', KEYS, { ...addressValues('address', own), address_addressLocality: { text: 'Espoo' } }, [own, hop])).toEqual([own, hop]);
+    expect(addressPartsSaid(own)).toBe('Street address, postal code, city, region and country');
+  });
+
+  it("lets an Address field's country fill a country choice, and nothing else of it", () => {
+    const entries = entriesFor('schema.props.address_addressCountry', 'text', 'template', lookup, 'Venue', ['FI', 'SE']);
+    const by = (label: string) => entries.find((entry) => entry.full === label)!;
+    expect(by('Address › Country').disabled).toBeUndefined();
+    expect(by('Address › City').disabled).toBe('Not one of the options');
+    // Empty for this item (no venue, an empty field): still a country, and
+    // only a country. Every other choice waits for it in the last row.
+    const empty: Lookup = { ...lookup, sources: lookup.sources.map((row) => (row.address ? { ...row, status: 'empty' as const, value: '' } : row)) };
+    const country = entriesFor('schema.props.address_addressCountry', 'text', 'template', empty, 'Venue', ['FI', 'SE']);
+    expect(country.find((entry) => entry.full === 'Address › Country')!.disabled).toBeUndefined();
+    const status = entriesFor('schema.props.eventStatus', 'text', 'template', empty, 'Event', ['EventScheduled', 'EventCancelled']);
+    expect(status.find((entry) => entry.full === 'Address › Country')!.disabled).toBe('Not one of the options');
+    expect(status.find((entry) => entry.full === 'Venue › Address › Country')!.disabled).toBe('Not one of the options');
+  });
+
+  it("follows no Address field of the type's own once a part reads one through a reference", () => {
+    const [own, hop] = addressFields(lookup);
+    // The event type's own Address field, as the state's registry gives it.
+    const event = REGISTRY.Event;
+    const registry: Registry = {
+      ...REGISTRY,
+      Event: {
+        ...event,
+        props: event.props?.map((prop) => {
+          const part = addressGroupOf(prop, event.groups);
+          return part?.group === 'location_address' && own.parts[part.part] ? { ...prop, default: { source: own.parts[part.part]! } } : prop;
+        }),
+      },
+    };
+    const city = (registry_: Registry) => registry_.Event.props?.find((prop) => prop.key === 'location_address_addressLocality')?.default;
+    // Nothing set, or set on the type itself: the registry as it is.
+    expect(draftRegistry(registry, 'Event', {}, lookup)).toBe(registry);
+    expect(draftRegistry(registry, 'Event', { location_address_addressLocality: { text: 'Turku' } }, lookup)).toBe(registry);
+    // The venue's street, through Venue: the event's own field no longer
+    // fills the rest of that address.
+    const through = draftRegistry(registry, 'Event', { location_address_streetAddress: { source: hop.parts.streetAddress! } }, lookup);
+    expect(city(registry)).toBeDefined();
+    expect(city(through)).toBeUndefined();
+    // In a composition too; another type is never changed.
+    const composed = draftRegistry(registry, 'Event', { location_address_streetAddress: { parts: [{ source: hop.parts.streetAddress! }, { text: ' B' }] } }, lookup);
+    expect(city(composed)).toBeUndefined();
+    expect(composed.LocalBusiness).toBe(registry.LocalBusiness);
+    // A link through Venue whose field is gone (no row) still reads
+    // through it: the event's own field never fills the rest.
+    const gone = draftRegistry(registry, 'Event', { location_address_streetAddress: link(`${HOP}field_gone`) }, lookup);
+    expect(city(gone)).toBeUndefined();
+  });
+
+  it("keeps each part of a group's line in its own direction", () => {
+    // An Arabic city, a street with a right-to-left override, and a part
+    // holding an isolation mark of its own, which would end its part early.
+    const line = ['Rue 1‮', 'القاهرة', 'Fin⁩land'].map(isolate).join(', ');
+    expect(isolatedPieces(line)).toEqual([
+      { text: 'Rue 1‮', own: true },
+      { text: ', ', own: false },
+      { text: 'القاهرة', own: true },
+      { text: ', ', own: false },
+      { text: 'Finland', own: true },
+    ]);
+    expect(isolate('')).toBe('');
   });
 });

@@ -43,6 +43,14 @@ const OFFSET = 4;
  */
 const ROOM_FOR_THREE = 320;
 
+/**
+ * The room a menu with steps pinned under its filter needs to list two
+ * entries below them, with a heading: less on both sides of its field, and
+ * it takes the frame, as in a short one. Per pinned step, more.
+ */
+const ROOM_FOR_TWO = 200;
+const ROOM_PER_STEP = 60;
+
 /** How high a menu above its field may reach: the header's bottom edge, never through the header. */
 const ceiling = () => document.querySelector('.seo-header')?.getBoundingClientRect().bottom ?? 0;
 
@@ -74,6 +82,8 @@ export interface MenuItem {
    * list scrolls, so it is in sight when the menu opens far below it.
    */
   pin?: boolean;
+  /** The row the menu opens on, before the current entry and the best match. */
+  lead?: boolean;
   run?(): void;
 }
 
@@ -169,8 +179,12 @@ export function LinkMenu(props: {
   const [height, setHeight] = useState<number | null>(null);
   const pickable = (row: MenuItem | undefined) =>
     !!row && !row.disabled && !(props.readOnly && row.key !== '#back' && !row.level);
-  // The first row Enter can use: the best match.
-  const first = (rows: MenuItem[]) => Math.max(0, rows.findIndex((row) => pickable(row) || !!row.level));
+  // The first row Enter can use: the best match, a field before a step on
+  // the whole value that a filter found too ("Address" finds both).
+  const first = (rows: MenuItem[]) => {
+    const field = rows.findIndex((row) => !row.pin && (pickable(row) || !!row.level));
+    return field >= 0 ? field : Math.max(0, rows.findIndex((row) => pickable(row) || !!row.level));
+  };
 
   // Placed once per opening, before it paints and before a key reaches it:
   // filtering never flips the menu over the field, and no key typed at once
@@ -189,8 +203,10 @@ export function LinkMenu(props: {
     const rows = props.items(seed, start);
     // Without a current entry, the first row that can be picked after the
     // pinned steps: Enter at once picks a field, never a step on the whole
-    // value, nor a row that only says why it can't be picked.
-    const current = rows.findIndex((row) => row.current);
+    // value, nor a row that only says why it can't be picked. A row that
+    // leads (the whole address, for a part nobody set) comes first.
+    const lead = rows.findIndex((row) => row.lead && pickable(row));
+    const current = lead >= 0 ? lead : rows.findIndex((row) => row.current);
     const pick = rows.findIndex((row) => !row.pin && (pickable(row) || !!row.level));
     const after = pick >= 0 ? pick : Math.max(0, rows.findIndex((row) => !row.pin));
     setActive(seed ? first(rows) : (current >= 0 ? current : after) + (start === null ? 0 : 1));
@@ -205,7 +221,12 @@ export function LinkMenu(props: {
     let width = Math.min(MENU_WIDTH, window.innerWidth - 16);
     shortFrame.current = !fits;
     frameTop.current = null;
-    if (!fits) {
+    // Steps pinned under the filter leave no room for a field on either
+    // side ("Link all parts to Venue › Address" in a low frame): the menu
+    // takes the frame, as in a short one.
+    const steps = rows.filter((row) => row.pin).length;
+    const cramped = fits && steps > 0 && Math.max(below, above) < ROOM_FOR_TWO + steps * ROOM_PER_STEP;
+    if (!fits || cramped) {
       // From the column's left edge, also for a field in the right-hand
       // column, so that the menu never covers the field's own buttons, and as
       // wide as the column, so that no word of the header shows beside it.
@@ -229,10 +250,10 @@ export function LinkMenu(props: {
     }
     // Below, unless three entries do not fit there and there is more room
     // above.
-    const side = !fits || below >= ROOM_FOR_THREE || below >= above ? 'bottom' : 'top';
+    const side = !fits || cramped || below >= ROOM_FOR_THREE || below >= above ? 'bottom' : 'top';
     const start_ = !rect || rect.left + width <= window.innerWidth - 8;
     const end_ = !!rect && rect.right - width >= 8;
-    if (fits && rect && !start_ && !end_) {
+    if (fits && !cramped && rect && !start_ && !end_) {
       // Neither edge of the field keeps it in the frame (a narrow frame, at
       // 200 % zoom): it hangs from the field's side, inside the frame.
       const edge = DOMRect.fromRect({
@@ -245,12 +266,12 @@ export function LinkMenu(props: {
     }
     setPlaced({
       side,
-      align: !fits || start_ || !end_ ? 'start' : 'end',
-      short: !fits ? width : null,
+      align: !fits || cramped || start_ || !end_ ? 'start' : 'end',
+      short: !fits || cramped ? width : null,
       bottom,
       seeded: seed !== '',
     });
-    fit(side === 'top' && fits && !seed ? above - OFFSET - 8 : null);
+    fit(side === 'top' && fits && !cramped && !seed ? above - OFFSET - 8 : null);
     // The filter takes the keys typed after opening, every time it opens.
     wantFocus.current = true;
     moved.current = false;
@@ -516,6 +537,8 @@ export function LinkMenu(props: {
         // the filter stays put. Above it, and in a short frame, it keeps the
         // room it has: filtering never moves the filter.
         data-fixed={placed.short !== null || (placed.side === 'top' && placed.seeded) || undefined}
+        // Taking the frame: as tall as it, without the key hints.
+        data-frame={placed.short !== null || undefined}
         style={{
           ...(placed.short !== null ? { width: placed.short } : {}),
           ...(height !== null ? { height } : {}),
@@ -638,7 +661,16 @@ export function LinkMenu(props: {
                 >
                   <span>
                     {row.key === '#back' && <ChevronLeftIcon aria-hidden />}
-                    <span dir="auto">{row.label}</span>
+                    {!row.pin && row.label.includes(' › ') ? (
+                      // A path gives way before the field it ends at:
+                      // "Add… › Street address line 2".
+                      <>
+                        <span className="seo-menu-path" dir="auto">{row.label.slice(0, row.label.lastIndexOf(' › '))}</span>
+                        <span className="seo-menu-leaf" dir="auto">{row.label.slice(row.label.lastIndexOf(' › ') + 1)}</span>
+                      </>
+                    ) : (
+                      <span dir="auto">{row.label}</span>
+                    )}
                     {row.hint && <span className="seo-menu-via">· {row.hint}</span>}
                     {row.current && <CheckIcon aria-hidden data-check="" />}
                     {row.level && <ChevronRightIcon aria-hidden />}

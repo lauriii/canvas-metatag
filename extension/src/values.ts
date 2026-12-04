@@ -3,11 +3,13 @@
 // comes from, and what a link menu offers. The PHP side is Values, Resolver
 // and Sources; tests/fixtures/text-cases.json pins the text rules of both.
 import type {
+  AddressPart,
   BrokenLink,
   Fact,
   FactInfo,
   Kind,
   Part,
+  Registry,
   SchemaProp,
   SourceRef,
   SourceRow,
@@ -729,7 +731,7 @@ export function factsFor(
  * come first (tree()).
  *
  * `choices`: the options of a choice detail; only a list field whose value
- * is one of them fits it.
+ * is one of them fits it, and an address's country an Address field's.
  */
 export function entriesFor(
   path: string,
@@ -804,7 +806,9 @@ export function entriesFor(
       ...(form === 'line' && row.long && own === kind ? { long: true as const } : {}),
       disabled:
         // A choice is filled by one of its options only, whatever the kind.
-        choices && (own !== kind || !row.list || (row.status === 'ok' && !choices.includes(row.value)))
+        // An Address field's country gives a code, as a list of codes does:
+        // it fits an address's country only, whatever the item holds.
+        choices && (own !== kind || !(row.list || (row.address === 'addressCountry' && path.endsWith('_addressCountry'))) || (row.status === 'ok' && !choices.includes(row.value)))
           ? NOT_AN_OPTION
           : own !== kind
             ? kindReason(own, kind)
@@ -1020,6 +1024,19 @@ export function boxSaid(box: {
     : `Linked to ${box.group}${box.source}${from}. ${box.said}`;
 }
 
+/**
+ * What a default is, in words: "each event's title", "the site name"; a
+ * field's part as its tag names it on screen: "Address › City".
+ */
+export const defaultNameOf = (value: Value | undefined, source: string, template: boolean, type: string): string =>
+  value && 'fact' in value
+    ? value.fact === 'site'
+      ? 'the site name'
+      : `${template ? `each ${type}'s` : `the ${type}'s`} ${source.toLowerCase()}`
+    : value && 'source' in value
+      ? source
+      : `the ${source.toLowerCase()}`;
+
 /** A default and the field it reads: the box's description and the link button's tooltip. */
 export const followsDefault = (defaultName: string, from?: string) => `Follows the default: ${defaultName}${from ? `, from ${from}` : ''}`;
 
@@ -1210,7 +1227,7 @@ export function tagOf(
   const broken = path ? lookup.broken?.[path] : undefined;
   const row = rowOf(lookup, value);
   return (
-    (broken && broken.field === field ? broken.field : undefined) ??
+    (broken && (broken.host ?? broken.field) === field ? broken.field : undefined) ??
     (kind === 'ref' && row?.names ? row.path[0] : undefined) ??
     row?.label ??
     field ??
@@ -1260,3 +1277,168 @@ export function compositionSaid(
  */
 export const chipTitle = (own: string, from?: string, without?: string): string =>
   `${own}${from ? ` · from ${from}` : ''}${without ? `\n${without}` : ''}`;
+
+/** The parts of the address shape, in its order, and their names in a sentence. */
+export const ADDRESS_PARTS: Record<AddressPart, string> = {
+  streetAddress: 'street address',
+  postalCode: 'postal code',
+  addressLocality: 'city',
+  addressRegion: 'region',
+  addressCountry: 'country',
+};
+
+/** An Address field the type offers: its parts' links, by the part each fills. */
+export interface AddressField {
+  /** Its parts' expressions, less the property: one per field. */
+  key: string;
+  /** "Address", "Venue › Address". */
+  label: string;
+  parts: Partial<Record<AddressPart, SourceRef>>;
+}
+
+/**
+ * The Address fields the link menu offers to link a whole address to, on
+ * the type and through a reference, in the menu's order (Sources::ADDRESS).
+ * Line 2 fills no part. Never a field of several addresses, nor one behind
+ * a reference of several items: each part would read its own first item,
+ * and one address could take another's city (Sources::addressDefault()).
+ */
+export function addressFields(lookup: Lookup): AddressField[] {
+  const fields = new Map<string, AddressField>();
+  for (const row of lookup.sources) {
+    if (!row.address || row.many) {
+      continue;
+    }
+    const key = row.source.expression.slice(0, row.source.expression.lastIndexOf('␟'));
+    const field = fields.get(key) ?? { key, label: row.path.slice(0, -1).join(' › '), parts: {} };
+    fields.set(key, field);
+    if (row.address !== 'line2') {
+      field.parts[row.address] = row.source;
+    }
+  }
+  return [...fields.values()];
+}
+
+/**
+ * The address group a detail is a part of, and the part: `address` and
+ * `addressLocality` for a place's City, `location_address` for a venue's.
+ */
+export function addressGroupOf(prop: SchemaProp, groups: Record<string, { shape: string }> | undefined): { group: string; part: AddressPart } | null {
+  const group = prop.part ?? prop.group;
+  if (!group || groups?.[group]?.shape !== 'address') {
+    return null;
+  }
+  const part = prop.key.slice(group.length + 1);
+  return part in ADDRESS_PARTS ? { group, part: part as AddressPart } : null;
+}
+
+/** What linking a group to an Address field stores: each part its counterpart. */
+export const addressValues = (group: string, field: AddressField): Record<string, Value> =>
+  Object.fromEntries(Object.entries(field.parts).map(([part, source]) => [`${group}_${part}`, { source }]));
+
+/**
+ * The Address field a group is linked to: every part it shows is linked,
+ * each to its counterpart in that one field. Null when a part is unset,
+ * typed or linked elsewhere.
+ */
+export function linkedAddress(group: string, shown: string[], props: Record<string, Value | undefined>, fields: AddressField[]): AddressField | null {
+  return (
+    fields.find((field) => {
+      const values = addressValues(group, field);
+      return shown.length > 0 && shown.every((key) => values[key] !== undefined && sameValue(props[key], values[key]));
+    }) ?? null
+  );
+}
+
+/**
+ * The Address fields a group's "Link all parts to ‹Field›" offers: each but
+ * the one every part already reads, set or by default (linking it would
+ * change nothing).
+ */
+export const addressSteps = (group: string, keys: string[], reads: Record<string, Value | undefined>, fields: AddressField[]): AddressField[] =>
+  fields.filter((field) => linkedAddress(group, keys, reads, [field]) === null);
+
+/**
+ * What a value of a group's part gives in the line's words, as its box reads
+ * it: where the part composes, a field read as words (a date fact in a
+ * street: "15 November 2026"); a choice by `named` ("Finland" for FI).
+ */
+export function partText(prop: SchemaProp, value: Value, lookup: Lookup, scope: 'page' | 'template', named: (value: string) => string | undefined): string {
+  const path = `schema.props.${prop.key}`;
+  const found = resolve(value, composes(prop, path, scope) ? formOf(path) : propKind(prop), lookup);
+  if (found.status !== 'ok') {
+    return '';
+  }
+  return (prop.kind === 'enum' ? named(found.value) : undefined) ?? found.text;
+}
+
+/**
+ * What a part reads as in its group's line, as the head reads it: the first
+ * of its values that gives something (its own, then the field part it
+ * follows: a city linked to an empty City field reads the Address field's).
+ */
+export const partReading = (values: (Value | undefined)[], words: (value: Value) => string): string =>
+  values.reduce<string>((found, value) => found || (value ? words(value) : ''), '');
+
+/** The parts a field fills, in a sentence: "Street address, postal code, city, region and country". */
+export function addressPartsSaid(field: AddressField): string {
+  const said = andWords((Object.keys(ADDRESS_PARTS) as AddressPart[]).filter((part) => field.parts[part]).map((part) => ADDRESS_PARTS[part]));
+  return said.charAt(0).toUpperCase() + said.slice(1);
+}
+
+/**
+ * Whether a value reads another item: a link, or a field of a composition,
+ * through a reference; by its expression when the field it reads is gone.
+ */
+const readsThrough = (value: Value | undefined, lookup: Lookup) =>
+  !!value &&
+  ('parts' in value ? value.parts : [value]).some(
+    (part) => 'source' in part && (!!rowOf(lookup, part)?.hop || part.source.expression.includes('␞␟entity␜␜')),
+  );
+
+/**
+ * The registry as a draft reads it. An address group with a part linked
+ * through a reference ("Venue › Address › City") follows no Address field
+ * of the type's own: one address never mixes the venue's street with the
+ * event's own city (Sources::addressDefault()). The registry itself when
+ * nothing changes.
+ */
+export function draftRegistry(registry: Registry, typeId: string | undefined, props: Record<string, Value | undefined>, lookup: Lookup): Registry {
+  const type = typeId === undefined ? undefined : registry[typeId];
+  const groups = Object.keys(type?.groups ?? {}).filter((key) => type!.groups![key].shape === 'address');
+  const through = groups.length > 0 && Object.entries(props).some(([key, value]) => groups.some((group) => key.startsWith(`${group}_`)) && readsThrough(value, lookup));
+  if (!type || !through) {
+    return registry;
+  }
+  return {
+    ...registry,
+    [typeId!]: {
+      ...type,
+      props: type.props?.map((prop) =>
+        addressGroupOf(prop, type.groups) && prop.default && 'source' in prop.default ? { ...prop, default: undefined } : prop,
+      ),
+    },
+  };
+}
+
+const FSI = '⁨';
+const PDI = '⁩';
+
+/**
+ * Text marked as one part of a line, its direction its own. Isolation marks
+ * of its own are left out: one would end the part early.
+ */
+export const isolate = (text: string) => {
+  const own = text.replace(/[⁦-⁩]/g, '');
+  return own ? `${FSI}${own}${PDI}` : '';
+};
+
+/** A line without the marks of its parts (isolate()). */
+export const unmarked = (text: string) => text.replace(/[⁨⁩]/g, '');
+
+/** A line's pieces: the parts isolate() marked are `own`, each in its own <bdi>. */
+export const isolatedPieces = (text: string): { text: string; own: boolean }[] =>
+  text
+    .split(/⁨([^⁩]*)⁩/)
+    .map((piece, at) => ({ text: piece, own: at % 2 === 1 }))
+    .filter((piece) => piece.text !== '');

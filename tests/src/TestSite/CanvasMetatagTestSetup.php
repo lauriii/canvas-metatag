@@ -57,6 +57,10 @@ if (!\class_exists(TestSetupInterface::class)) {
  *   base site: its nodes are 4 to 24, in the order of COMPLEX_NODES.
  * - CANVAS_METATAG_E2E_COURSES=1, with the complex fixture, adds courses and
  *   a page that lists them (installCourses()): nodes 25 to 30.
+ * - CANVAS_METATAG_E2E_ADDRESS=1, with the complex fixture, enables the
+ *   Address module when the codebase has it, so that Venue gets its Address
+ *   field, and adds a Venue template that is not published yet and a venue
+ *   with no address, node 31 with the courses (schema-address.spec.ts).
  *
  * The values here are repeated in tests/e2e/constants.ts. Entities are created
  * in a fixed order, so their ids are stable: pages 1 to 5, nodes 1 to 3.
@@ -204,9 +208,28 @@ class CanvasMetatagTestSetup implements TestSetupInterface {
       $this->configureHeadless();
     }
     if ($complex) {
+      // Before the fixture: it adds Venue's Address field when the module is
+      // enabled.
+      if (\getenv('CANVAS_METATAG_E2E_ADDRESS') === '1' && \Drupal::service('extension.list.module')->exists('address')) {
+        \Drupal::service('module_installer')->install(['address']);
+      }
       $this->installComplexContent();
+      if (\getenv('CANVAS_METATAG_E2E_ADDRESS') === '1') {
+        ContentTemplate::create([
+          'content_entity_type_id' => 'node',
+          'content_entity_type_bundle' => 'venue',
+          'content_entity_type_view_mode' => 'full',
+          'component_tree' => [],
+          'status' => FALSE,
+        ])->save();
+      }
       if (\getenv('CANVAS_METATAG_E2E_COURSES') === '1') {
         $this->installCourses();
+      }
+      // A venue with no address at all, previewed as such: node 31 after
+      // the courses.
+      if (\getenv('CANVAS_METATAG_E2E_ADDRESS') === '1') {
+        Node::create(['type' => 'venue', 'title' => 'Pop-up stage', 'status' => 1])->save();
       }
     }
     if ($ai) {

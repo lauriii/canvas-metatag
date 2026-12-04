@@ -16,7 +16,8 @@ import { defineConfig, devices } from '@playwright/test';
  * breaks the editor integration fails once, loudly, instead of in every spec.
  * `schema-kinds` is the coupled seed: the newer kinds' sheets and controls.
  * `schema-templates` is the complex seed plus courses and a page that lists
- * them: recipes, job postings and the list page, set up on content types.
+ * them: recipes, job postings and the list page, set up on content types,
+ * with the Address module's field on Venue where the codebase has it.
  * Use `--no-deps` to run one project without it.
  */
 const use = {
@@ -65,7 +66,7 @@ export default defineConfig({
     { name: 'publisher', testMatch: 'publisher.spec.ts', dependencies: ['host-contract'], use },
     {
       name: 'schema-templates',
-      testMatch: ['schema-recipe.spec.ts', 'schema-job.spec.ts', 'schema-list-page.spec.ts'],
+      testMatch: ['schema-recipe.spec.ts', 'schema-job.spec.ts', 'schema-list-page.spec.ts', 'schema-address.spec.ts'],
       dependencies: ['host-contract'],
       use,
     },

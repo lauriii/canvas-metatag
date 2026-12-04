@@ -185,10 +185,38 @@ final class SchemaGraph {
    * the type then lists it under `groups` and each nested node's type under
    * `nested`.
    *
+   * @param array<string, array> $address
+   *   What an address follows when nobody set it, by the address shape's
+   *   part (Sources::addressDefault()): the `default` of every part of an
+   *   address group that has none. Empty: the registry as it is.
+   *
    * @return array<string, array>
    *   Type id => entry.
    */
-  public static function types(): array {
+  public static function types(array $address = []): array {
+    if ($address !== []) {
+      // Once per default: a head reads it for itself and for every page it
+      // names.
+      static $defaulted = [];
+      $memo = serialize($address);
+      if (isset($defaulted[$memo])) {
+        return $defaulted[$memo];
+      }
+      $with = self::types();
+      foreach ($with as &$type) {
+        foreach ($type['props'] ?? [] as $at => $prop) {
+          // A part of an address group: its own group, or the nested one it
+          // is a part of (a venue's address).
+          $group = $prop['part'] ?? $prop['group'] ?? NULL;
+          $part = $group === NULL ? NULL : substr($prop['key'], strlen($group) + 1);
+          if ($part !== NULL && ($type['groups'][$group]['shape'] ?? '') === 'address' && !isset($prop['default']) && isset($address[$part])) {
+            $type['props'][$at]['default'] = $address[$part];
+          }
+        }
+      }
+      unset($type);
+      return $defaulted[$memo] = $with;
+    }
     static $types;
     if ($types === NULL) {
       $data = self::data('schema-types');
@@ -660,8 +688,9 @@ final class SchemaGraph {
    *   breadcrumb? (the trail a breadcrumb on the page shows: {name, url},
    *   the last one's url possibly ''; none when no breadcrumb renders),
    *   facts (name => text, the fixed names custom JSON-LD strings may use),
-   *   scope ('page', the default, or 'template') and today (Y-m-d, for the
-   *   dates of opening hours that have passed; '' keeps them).
+   *   scope ('page', the default, or 'template'), today (Y-m-d, for the
+   *   dates of opening hours that have passed; '' keeps them) and address
+   *   (on a template, what an address nobody set follows: types()).
    *   `url` is the entity's own public URL, never a canonical override.
    * @param array $schema
    *   The effective `schema` value, cleaned.
@@ -702,7 +731,9 @@ final class SchemaGraph {
    *   page lists ({url, type, complete}).
    */
   public static function build(array $ctx, array $schema, callable $value): array {
-    $types = self::types();
+    // On a template, an address nobody set follows the type's one Address
+    // field (read-address-fields).
+    $types = self::types($ctx['address'] ?? []);
     $stored_type = (string) ($schema['type'] ?? '');
     $scope = $ctx['scope'] ?? 'page';
     $type_id = isset($types[$stored_type]) && self::offered($stored_type, NULL, $scope) ? $stored_type : 'WebPage';

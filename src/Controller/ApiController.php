@@ -253,7 +253,8 @@ final class ApiController implements ContainerInjectionInterface {
       // Administrators: the image the Metatag module's global defaults
       // share, which owned pages no longer carry.
       'metatag_image' => $this->currentUser->hasPermission('administer canvas metatag') ? $this->metatagImage() : NULL,
-      'registry' => self::shown(SchemaGraph::types(), $strings, $translated, $ui),
+      // A template's addresses follow its type's one Address field by default.
+      'registry' => self::shown(SchemaGraph::types($template ? $this->sources->addressDefault($bundle) : []), $strings, $translated, $ui),
       'codes' => ['country' => SchemaGraph::codes('country')],
       // The ids the module emits, by name, with what each is anchored on:
       // hand-added items never take one, and a short id points at it.
@@ -932,10 +933,17 @@ final class ApiController implements ContainerInjectionInterface {
         $reason = is_array($source) ? $this->sources->problem($bundle, $source, $kind) : NULL;
         if ($reason !== NULL) {
           $part = isset($value['parts']) ? ['part' => $at] : [];
+          // Named by the field that is gone: through a reference, the
+          // referenced item's ("Venue › field_address"), with the host
+          // field the link starts from. problem() has asked gone() already;
+          // asked again only for a broken link, a few lookups the entity
+          // field manager keeps.
+          $host = (string) Sources::machineName($source);
+          $field = $reason === 'missing' ? (string) $this->sources->gone($bundle, $source) : $host;
           $broken[$part ? "$path.parts.$at" : $path] = ['path' => $path] + $part + [
-            'field' => (string) Sources::machineName($source),
+            'field' => $field,
             'reason' => $reason,
-          ];
+          ] + ($field !== $host ? ['host' => $host] : []);
         }
       }
     }

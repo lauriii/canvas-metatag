@@ -255,12 +255,23 @@ export interface Choice {
 }
 
 /** The choices of an enum: options with their words, or a code list's names. */
+const regionNames = new Map<string, Intl.DisplayNames>();
+
+/** A country code by its name, everywhere the dialog names one: "Finland" for FI. */
+export function countryName(code: string, ui: string): string {
+  try {
+    const names = regionNames.get(ui) ?? new Intl.DisplayNames([ui], { type: 'region' });
+    regionNames.set(ui, names);
+    return names.of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
 export function choicesOf(prop: Pick<SchemaProp, 'options' | 'option_labels' | 'codes'>, codes: string[], ui: string): Choice[] {
   if (prop.codes) {
-    const names = new Intl.DisplayNames([ui], { type: 'region' });
-    const english = new Intl.DisplayNames(['en'], { type: 'region' });
     return codes
-      .map((code) => ({ value: code, label: names.of(code) ?? code, also: [code, english.of(code) ?? code] }))
+      .map((code) => ({ value: code, label: countryName(code, ui), also: [code, countryName(code, 'en')] }))
       .sort((a, b) => a.label.localeCompare(b.label, ui));
   }
   return (prop.options ?? []).map((option) => {
@@ -308,13 +319,19 @@ export const toggleSaid = (label: string, on: boolean, count: number) =>
  * A group's value in one line, from its parts' shown values in the shape's
  * order: "Riverside Hall, Helsinki", "€4,200–5,000 a month".
  */
-export function groupLine(key: string, group: SchemaGroup, shown: (key: string) => string, ui = 'en'): string {
+export function groupLine(key: string, group: SchemaGroup, shown: (key: string) => string, ui = 'en', full = false): string {
   const of = (part: string) => shown(`${key}_${part}`);
   switch (group.shape) {
     case 'address':
+      // One neutral order for every country, the postal code before the
+      // city: a summary, never the postal form (the output has no order).
       return [of('streetAddress'), [of('postalCode'), of('addressLocality')].filter(Boolean).join(' '), of('addressRegion'), of('addressCountry')].filter(Boolean).join(', ');
     case 'venue':
-      // Its name and city; without a name, its street and city.
+      // Its name and city; without a name, its street and city. `full`: its
+      // name and whole address.
+      if (full) {
+        return [of('name'), groupLine(`${key}_address`, { ...group, shape: 'address' }, shown, ui)].filter(Boolean).join(', ');
+      }
       return (of('name')
         ? [of('name'), of('address_addressLocality') || of('address_streetAddress')]
         : [of('address_streetAddress'), of('address_addressLocality')]

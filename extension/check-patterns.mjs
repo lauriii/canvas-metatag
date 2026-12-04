@@ -67,8 +67,10 @@ readFileSync('index.html', 'utf8')
 // describe-the-publisher (+2.5 %: the publisher's sentence and verdict lines,
 // its kind, contact and address fields, the menu that follows a component's
 // links, the site's opening hours sheet and the profile drift row), plus
+// 3 KB; 294,178 after read-address-fields (the Address fields of the link
+// menu, "Link all parts to" and the linked address's tag), plus
 // 3 KB. Raise it on purpose, never by accident.
-const BUDGET = 290953 + 3 * 1024;
+const BUDGET = 294178 + 3 * 1024;
 const size = (file) => gzipSync(readFileSync(`dist/${file}`), { level: 9 }).length;
 const main = readFileSync('dist/main.js', 'utf8');
 const imported = [...main.matchAll(/from"\.\/([\w-]+\.js)"/g)].map((match) => match[1]);

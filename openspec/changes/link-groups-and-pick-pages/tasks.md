@@ -5,6 +5,16 @@ Playwright one spec at a time, one worker.
 
 ## 1. Link all parts to
 
+The Address field case of 1.1 and 1.2 (the fields of an Address field as
+rows, "Link all parts to ‹Field›" in a part's link menu, one write with
+Undo, a group linked to it reads as linked) is delivered by
+`read-address-fields`. What is left here is a reference whose target keeps
+its address in separate fields, matched by type and label, with the
+mapping shown first. 1.3 also covers the Address field case: where the type
+offers an Address field through the reference, the guidance's fix ("Add the
+city and the country for event listings.") is the whole-address step, "Link
+to Venue › Address", not Add on an empty part (read-address-fields review).
+
 - [ ] 1.1 `Sources::fillRows()`: the fields that fill a whole group (an address field; a reference whose target has the parts as separate fields, matched by field type and label). Verify with kernel `SourcesTest` (an address field; the complex fixture's venue: street, postal code, city and country matched; an unmatched part named).
 - [ ] 1.2 "Link all parts to" from the group label's link icon and the sheet's first row: the mapping shown first, one draft write, the bar "All ‹n› parts of ‹Group› linked to ‹Source›" with Undo. Verify with Playwright `schema-kinds.spec.ts` on Every Event (Venue linked in one action; Undo restores).
 - [ ] 1.3 "Link to ‹Reference› › ‹Field›" in a missing part's guidance and its Checks row. Verify with `checks.test.ts` and Playwright `schema-kinds.spec.ts` (Street address linked alone).

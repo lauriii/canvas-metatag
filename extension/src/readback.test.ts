@@ -2,8 +2,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { REGISTRY, RULES } from './data.test-helper';
-import { type Part, dateWords, itemKind, itemName, judged, readback, setDateLocale, valueAt } from './readback';
-import type { GraphNode } from './types';
+import { groupLine } from './controls';
+import { type Part, type ReadFact, dateWords, factSource, itemKind, itemName, judged, pagePlace, placePart, readback, setDateLocale, valueAt } from './readback';
+import type { GraphNode, SchemaType } from './types';
 
 const HOME = 'https://example.com/';
 const URL = 'https://example.com/lamp';
@@ -186,5 +187,52 @@ describe('readback()', () => {
     } finally {
       setDateLocale(undefined);
     }
+  });
+});
+
+describe('where a fact of the sentence comes from', () => {
+  const type = {
+    label: 'Place',
+    props: [
+      { key: 'name', label: 'Name', kind: 'text', default: { fact: 'title' } },
+      { key: 'address_addressLocality', label: 'City', kind: 'text', default: { source: { sourceType: 'entity-field', expression: 'city' } } },
+    ],
+  } as unknown as SchemaType;
+  const fact = (prop: string): ReadFact => ({ slot: prop, label: prop, text: 'x', full: 'x', prop });
+  // Name is linked to Subtitle; City's default reads Address › City.
+  const linked = (key: string, byDefault: boolean) =>
+    byDefault ? (key === 'address_addressLocality' ? 'Address › City' : null) : key === 'name' ? 'Subtitle' : null;
+  const here = 'set for every Venue';
+
+  it('names the field a set value is linked to', () => {
+    expect(factSource(fact('name'), { name: 'set' }, type, here, linked)).toBe('from the Subtitle field');
+  });
+
+  it('names the default when a link reads empty and the default gave the value', () => {
+    // Linked to Subtitle, which this item has empty: the page title is used.
+    expect(factSource(fact('name'), { name: 'default' }, type, here, linked)).toBe('from the page title');
+  });
+
+  it('names the Address field an address part follows by default (read-address-fields)', () => {
+    expect(factSource(fact('address_addressLocality'), { address_addressLocality: 'default' }, type, here, linked)).toBe('from Address › City');
+    // Typed: set here.
+    expect(factSource(fact('address_addressLocality'), { address_addressLocality: 'set' }, type, here, () => null)).toBe(here);
+  });
+
+  it("names the page a venue's address comes from, read from that page's place (read-address-fields)", () => {
+    const venue = { '@type': 'Place', '@id': 'https://example.com/lakeside#primary', name: 'Lakeside Hall', address: { '@type': 'PostalAddress', addressLocality: 'Helsinki' } };
+    const event = { '@type': 'Event', name: 'Spring fair', startDate: '2027-04-05', location: { '@id': venue['@id'] } };
+    const city = read('Event', graph(event, {}, [venue])).facts.find((one) => one.prop === 'location_address_addressLocality')!;
+    expect(city.page).toBe('Lakeside Hall');
+    expect(factSource(city, { location_address_addressLocality: 'default' }, REGISTRY.Event, 'set for every Event', () => 'Address › City')).toBe('from Lakeside Hall');
+    // The event's own place: no page to name.
+    const own = { ...event, location: { '@type': 'Place', name: 'The New Mill', address: { '@type': 'PostalAddress', addressLocality: 'Leeds' } } };
+    expect(read('Event', graph(own)).facts.find((one) => one.prop === 'location_address_addressLocality')!.page).toBeUndefined();
+    // The venue box reads that place: its name and address, a country by
+    // its name; the event's own place is no other page's.
+    const place = pagePlace(graph(event, {}, [{ ...venue, address: { ...venue.address, addressCountry: 'FI' } }]), URL, 'location')!;
+    const line = groupLine('location', REGISTRY.Event.groups!.location, (key) => placePart(place, 'location', key, (code) => (code === 'FI' ? 'Finland' : code)), 'en', true);
+    expect(line).toBe('Lakeside Hall, Helsinki, Finland');
+    expect(pagePlace(graph(own), URL, 'location')).toBeUndefined();
   });
 });

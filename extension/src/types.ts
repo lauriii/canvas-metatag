@@ -507,14 +507,25 @@ export interface SourceRow {
   part?: string;
   /** A whole text field named for these values (Values::isNamedFor()). */
   named?: ('description' | 'title')[];
+  /**
+   * A part of an Address field, by the address shape's name of what it
+   * fills; `line2` fills none (Sources::ADDRESS).
+   */
+  address?: AddressPart | 'line2';
 }
+
+/** The parts of the address shape, in its order. */
+export type AddressPart = 'streetAddress' | 'postalCode' | 'addressLocality' | 'addressRegion' | 'addressCountry';
 
 /** A stored link that cannot be read, and why. */
 export interface BrokenLink {
   /** The value's path; for a part of a composition, its index. */
   path?: string;
   part?: number;
+  /** The field that is gone; through a reference, "Venue › field_address". */
   field: string;
+  /** The host field the link starts from, when `field` is not it. */
+  host?: string;
   reason: 'missing' | 'kind' | 'error';
 }
 
