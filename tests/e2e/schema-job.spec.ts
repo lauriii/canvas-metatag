@@ -134,7 +134,7 @@ test('every job posting: the employer answered once, and where the work is as on
   await expect(own).toHaveAttribute('aria-expanded', 'false');
   await expect(own).toContainText('Not set');
   await page.keyboard.press('Escape');
-  await expect(workplace.locator('.seo-linked-tag')).toHaveText('Location');
+  await expect(workplace.locator('.seo-linked-tag')).toHaveText('Linked to Location');
 });
 
 test("a workplace at the publisher's address, once the site has one (describe-the-publisher)", async ({ page, drupal }) => {
@@ -162,7 +162,10 @@ test("a workplace at the publisher's address, once the site has one (describe-th
   await frame.getByRole('option', { name: 'On site', exact: true }).click();
   const workplace = frame.locator('.seo-under > .seo-group[data-path="schema.props.jobLocation"]');
   await workplace.locator('.seo-group-box').click();
-  await sheet(frame, 'Workplace').getByRole('button', { name: 'Workplace page', exact: true }).click();
+  // Empty, or linked to Location when the test before saved its last pick
+  // in time: either box opens the same menu.
+  const workplaceSheet = sheet(frame, 'Workplace');
+  await workplaceSheet.getByRole('button', { name: 'Workplace page', exact: true }).or(workplaceSheet.getByRole('combobox', { name: 'Workplace page', exact: true })).click();
   const menu = frame.getByRole('dialog', { name: 'Link Workplace page' });
   // Under the choice: the address it uses, not the name again.
   await expect(menu.getByRole('option', { name: new RegExp(`^At ${SITE_NAME}'s address`) })).toContainText('Tampere, Finland');

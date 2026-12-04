@@ -22,6 +22,7 @@ import type {
   SkippedPart,
   SourceRow,
   StatePayload,
+  Value,
 } from './types';
 import { FACT_KINDS, type Lookup, textOf } from './values';
 
@@ -893,6 +894,113 @@ describe('rules that need the page preview', () => {
         id.startsWith('schema-not-on-page'),
       ),
     ).toEqual([]);
+  });
+
+  it('schema-not-on-page judges an address linked to its Address field as the default it matches (read-address-fields)', () => {
+    const own = (property: string, label: string, address: SourceRow['address'], value: string) =>
+      field('field_address', `Address › ${label}`, {
+        value,
+        address,
+        path: ['Address', label],
+        source: { sourceType: 'entity-field', expression: `ℹ︎␜entity:node:article␝field_address␞␟${property}` },
+      });
+    const parts = {
+      streetAddress: own('address_line1', 'Street address', 'streetAddress', 'Rantakatu 1'),
+      postalCode: own('postal_code', 'Postal code', 'postalCode', '00100'),
+      addressLocality: own('locality', 'City', 'addressLocality', 'Helsinki'),
+      addressRegion: own('administrative_area', 'Region', 'addressRegion', 'Uusimaa'),
+      addressCountry: own('country_code', 'Country', 'addressCountry', 'FI'),
+    };
+    const { addressLocality: city, streetAddress: street } = parts;
+    const other = field('field_town', 'Town', { value: 'Helsinki' });
+    // The registry of a template whose type has one Address field: every
+    // part follows its counterpart by default.
+    const place = REGISTRY.LocalBusiness;
+    const registry = {
+      ...REGISTRY,
+      LocalBusiness: {
+        ...place,
+        props: place.props?.map((prop) => {
+          const part = prop.key.startsWith('address_') ? parts[prop.key.slice(8) as keyof typeof parts] : undefined;
+          return part ? { ...prop, default: { source: part.source } } : prop;
+        }),
+      },
+    };
+    const setup = (props: Record<string, Value>, text = ''): Setup => ({
+      target: { schema: { type: 'LocalBusiness', props } },
+      sources: [...Object.values(parts), other],
+      input: { scope: 'template', registry, facts: { h1: [], imagesWithoutAlt: [], text } },
+    });
+    const all = (setup_: Setup) => ids(checks(input(setup_)));
+    const notOnPage = (setup_: Setup) => all(setup_).filter((id) => id.startsWith('schema-not-on-page'));
+    // Following the Address field by default, or every part linked to it:
+    // the same issues, as many, none about the address.
+    const linked = Object.fromEntries(Object.entries(parts).map(([part, row]) => [`address_${part}`, { source: row.source }]));
+    expect(all(setup(linked))).toEqual(all(setup({})));
+    expect(all(setup(linked)).length).toBe(all(setup({})).length);
+    expect(notOnPage(setup({ address_addressLocality: { source: city.source } }))).toEqual(notOnPage(setup({})));
+    expect(notOnPage(setup({}))).toEqual([]);
+    // Another field holding the city, which the page never shows: one
+    // issue for the address, named as a whole.
+    const town = checks(input(setup({ address_addressLocality: { source: other.source } })));
+    expect(town.filter((issue) => issue.id.startsWith('schema-not-on-page')).map((issue) => [issue.id, issue.message])).toEqual([
+      ['schema-not-on-page:address', "Couldn't find the address on this page"],
+    ]);
+    // Its street on the page: the address is there.
+    expect(notOnPage(setup({ address_addressLocality: { source: other.source } }, 'Visit us at Rantakatu 1.'))).toEqual([]);
+    // So is a part of the Address field that is not the default's own; a
+    // postal code or a country alone is never looked for; a detail that is
+    // no part of the address is judged as every link is.
+    expect(notOnPage(setup({ address_addressLocality: { source: street.source } }))).toEqual(['schema-not-on-page:address']);
+    expect(notOnPage(setup({ address_postalCode: { source: other.source }, address_addressCountry: { text: 'SE' } }))).toEqual([]);
+    expect(notOnPage(setup({ name: { source: city.source } }))).toEqual(['schema-not-on-page:name']);
+    // A venue's parts linked through Venue › Address on an event: no
+    // default of its own to match, judged as a link, once for the address.
+    const hop = (property: string, label: string, address: SourceRow['address'], value: string) =>
+      field('field_venue', `Venue › Address › ${label}`, {
+        value,
+        address,
+        hop: true,
+        path: ['Venue', 'Address', label],
+        source: { sourceType: 'entity-field', expression: `ℹ︎␜entity:node:article␝field_venue␞␟entity␜␜entity:node:venue␝field_address␞␟${property}` },
+      });
+    const venue = [
+      hop('address_line1', 'Street address', 'streetAddress', 'Mannerheimintie 13e'),
+      hop('postal_code', 'Postal code', 'postalCode', '00100'),
+      hop('locality', 'City', 'addressLocality', 'Helsinki'),
+      hop('country_code', 'Country', 'addressCountry', 'FI'),
+    ];
+    const keys = ['streetAddress', 'postalCode', 'addressLocality', 'addressCountry'];
+    const event = (text: string) =>
+      checks(input({
+        target: { schema: { type: 'Event', props: { startDate: { text: '2026-05-01' }, ...Object.fromEntries(venue.map((row, at) => [`location_address_${keys[at]}`, { source: row.source }])) } } },
+        sources: venue,
+        input: { scope: 'template', facts: { h1: [], imagesWithoutAlt: [], text } },
+      })).filter((issue) => issue.id.startsWith('schema-not-on-page:location'));
+    expect(event('').map((issue) => [issue.id, issue.message, issue.jump?.field])).toEqual([
+      ['schema-not-on-page:location_address', "Couldn't find the venue's address on this page", 'schema.props.location_address_streetAddress'],
+    ]);
+    // An event page that shows the venue's street: no issue, though it
+    // never prints the postal code, the city or the country.
+    expect(event('At Mannerheimintie 13e tonight.')).toEqual([]);
+  });
+
+  it('link-broken says once that the parts of an address lost their field (read-address-fields)', () => {
+    const gone = (part: string) => ({ source: { sourceType: 'entity-field' as const, expression: `ℹ︎␜entity:node:article␝field_address␞␟${part}` } });
+    const props = {
+      address_streetAddress: gone('address_line1'),
+      address_addressLocality: gone('locality'),
+      address_addressCountry: gone('country_code'),
+      name: { source: { sourceType: 'entity-field' as const, expression: 'ℹ︎␜entity:node:article␝field_brand␞␟value' } },
+    };
+    const broken = Object.fromEntries(Object.keys(props).map((key) => [`schema.props.${key}`, { field: key === 'name' ? 'field_brand' : 'field_address', reason: 'missing' as const }]));
+    const found = checks(input({ target: { schema: { type: 'LocalBusiness', props } }, broken, input: { scope: 'template', typeLabel: 'Venue' } })).filter((issue) => issue.id.startsWith('link-broken'));
+    // One for the address, on its first part, and one for the name.
+    expect(found.map((issue) => [issue.id, issue.message])).toEqual([
+      ['link-broken:schema.props.address_streetAddress', 'Link the address again'],
+      ['link-broken:schema.props.name', 'Link the name again'],
+    ]);
+    expect(found[0].detail).toBe('Its parts were linked to field_address, which no longer exists. Each venue uses their defaults until another field is linked.');
   });
 
   it("schema-not-on-page reads a detail's Description as the head gives it", () => {
@@ -2861,7 +2969,7 @@ describe('profile drift (describe-the-publisher)', () => {
     // "Use the footer's profiles" links Profiles to the two profile links.
     expect(issue?.fix).toEqual({
       label: "Use the footer's profiles",
-      site: { path: 'identity.links', value: { same_as: { source: 'front_page', uuid: footer.uuid, props: ['first', 'second'] } } },
+      site: { path: 'identity.links.same_as', value: { source: 'front_page', uuid: footer.uuid, props: ['first', 'second'] } },
     });
   });
 

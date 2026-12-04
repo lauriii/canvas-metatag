@@ -13,6 +13,7 @@ use Drupal\Core\Config\ConfigCrudEvent;
 use Drupal\Core\Config\ConfigEvents;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Language\LanguageManagerInterface;
 use Drupal\Core\Session\AnonymousUserSession;
@@ -40,6 +41,11 @@ final class Publisher implements EventSubscriberInterface {
    * The tag heads with linked identity values carry.
    */
   public const TAG = 'canvas_metatag:identity';
+
+  /**
+   * The cache entry of the cache tags the linked values were read from.
+   */
+  private const DEPENDS = 'canvas_metatag:publisher:depends';
 
   /**
    * Field types whose props are links.
@@ -78,7 +84,7 @@ final class Publisher implements EventSubscriberInterface {
    *   mailto: link, and the legal name its copyright line names.
    */
   public function components(string $langcode): array {
-    return $this->read($langcode, $this->siteHosts(TRUE));
+    return $this->read($langcode, $this->siteHosts(TRUE), new CacheableMetadata());
   }
 
   /**
@@ -88,16 +94,17 @@ final class Publisher implements EventSubscriberInterface {
    *   The language to read the front page in.
    * @param list<string> $hosts
    *   The site's hosts (siteHosts()).
+   * @param \Drupal\Core\Cache\CacheableMetadata $cacheability
+   *   Gets what the components and their links were read from.
    *
    * @return list<array>
    *   As components() gives them.
    */
-  private function read(string $langcode, array $hosts): array {
+  private function read(string $langcode, array $hosts, CacheableMetadata $cacheability): array {
     $entity = $this->front($langcode);
     if ($entity === NULL) {
       return [];
     }
-    $cacheability = new CacheableMetadata();
     try {
       [$instances] = $this->sources->instances($this->sources->tree($entity, FALSE, $cacheability));
     }
@@ -162,6 +169,43 @@ final class Publisher implements EventSubscriberInterface {
   }
 
   /**
+   * The components as an editor who may not change Site reads them.
+   *
+   * Only the components the identity follows, each with only the links it
+   * follows and no legal name: enough to read a followed value as it ships,
+   * nothing to choose from.
+   *
+   * @param list<array> $components
+   *   As components() gives them.
+   * @param array $links
+   *   The identity's links (Values::cleanIdentity()).
+   *
+   * @return list<array>
+   *   The followed components, as components() gives them.
+   */
+  public static function followed(array $components, array $links): array {
+    $out = [];
+    foreach ($components as $component) {
+      $props = [];
+      $follows = FALSE;
+      foreach (['same_as' => 'props', 'email' => 'prop'] as $kind => $key) {
+        $link = $links[$kind] ?? NULL;
+        if (is_array($link) && ($link['source'] ?? NULL) === $component['source'] && ($link['uuid'] ?? NULL) === $component['uuid']) {
+          $follows = TRUE;
+          $props = [...$props, ...(array) ($link[$key] ?? [])];
+        }
+      }
+      if ($follows) {
+        $out[] = [
+          'links' => array_values(array_filter($component['links'], fn (array $one): bool => in_array($one['prop'], $props, TRUE))),
+          'legal' => NULL,
+        ] + $component;
+      }
+    }
+    return $out;
+  }
+
+  /**
    * What linked identity values give in a language.
    *
    * @param array{same_as?: array{source: string, uuid: string, props: list<string>}, email?: array{source: string, uuid: string, prop: string}} $links
@@ -184,8 +228,11 @@ final class Publisher implements EventSubscriberInterface {
     if ($hit !== FALSE) {
       return $hit->data;
     }
-    $data = $this->compute($links, $langcode);
+    $read = new CacheableMetadata();
+    $data = $this->compute($links, $langcode, $read);
     $this->cache->set($key, $data, Cache::PERMANENT, [self::TAG]);
+    $kept = $this->cache->get(self::DEPENDS);
+    $this->cache->set(self::DEPENDS, Cache::mergeTags($kept ? $kept->data : [], $read->getCacheTags()), Cache::PERMANENT);
     return $data;
   }
 
@@ -203,9 +250,10 @@ final class Publisher implements EventSubscriberInterface {
     }
     $fresh = [];
     $changed = FALSE;
+    $read = new CacheableMetadata();
     foreach (array_keys($this->languageManager->getLanguages()) as $langcode) {
       $key = $this->key($links, (string) $langcode);
-      $fresh[$key] = $this->compute($links, (string) $langcode);
+      $fresh[$key] = $this->compute($links, (string) $langcode, $read);
       $kept = $this->cache->get($key);
       $changed = $changed || ($kept !== FALSE && $kept->data !== $fresh[$key]);
     }
@@ -215,6 +263,18 @@ final class Publisher implements EventSubscriberInterface {
     foreach ($fresh as $key => $data) {
       $this->cache->set($key, $data, Cache::PERMANENT, [self::TAG]);
     }
+    $this->cache->set(self::DEPENDS, $read->getCacheTags(), Cache::PERMANENT);
+  }
+
+  /**
+   * Whether the linked values were read from an entity.
+   *
+   * A link a component follows from another entity (a referenced one): its
+   * save or unpublishing may change what the values give.
+   */
+  public function readFrom(EntityInterface $entity): bool {
+    $kept = $this->cache->get(self::DEPENDS);
+    return $kept !== FALSE && array_intersect($entity->getCacheTagsToInvalidate(), $kept->data) !== [];
   }
 
   /**
@@ -466,9 +526,9 @@ final class Publisher implements EventSubscriberInterface {
    * @return array{same_as?: list<string>, email?: string}
    *   As linked() gives them.
    */
-  private function compute(array $links, string $langcode): array {
+  private function compute(array $links, string $langcode, CacheableMetadata $read): array {
     $by = [];
-    foreach ($this->read($langcode, $this->siteHosts(FALSE)) as $component) {
+    foreach ($this->read($langcode, $this->siteHosts(FALSE), $read) as $component) {
       $by[$component['source'] . ':' . $component['uuid']] = array_column($component['links'], NULL, 'prop');
     }
     $out = [];

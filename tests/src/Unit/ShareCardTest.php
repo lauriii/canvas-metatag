@@ -429,6 +429,12 @@ final class ShareCardTest extends UnitTestCase {
     // An abbreviation before a word in lower case ends no sentence.
     self::assertSame('Acme Inc. builds tools for teams', ShareCard::siteLine('', 'Acme Inc. builds tools for teams. Since 1999.'));
     self::assertSame('Tools for teams, e.g. studios', ShareCard::siteLine('', 'Tools for teams, e.g. studios'));
+    // A colon in a time or an address ends no clause; one before a space
+    // does.
+    self::assertSame('Open 09:00 to 17:00 every day', ShareCard::siteLine('', 'Open 09:00 to 17:00 every day'));
+    self::assertSame('Visit https://example.com for our services', ShareCard::siteLine('', 'Visit https://example.com for our services'));
+    self::assertSame('Bakery', ShareCard::siteLine('', 'Bakery: rye bread since 1952'));
+    self::assertSame('Bakery', ShareCard::siteLine('', 'Bakery; rye bread since 1952'));
   }
 
   /**
