@@ -153,8 +153,8 @@ final class SourcesTreeTest extends CanvasKernelTestBase implements LoggerInterf
    * @return array<string, array>
    *   UUID => instance, without the item and host objects.
    */
-  private function read(ContentEntityInterface $entity, ?array &$skipped = NULL, ?CacheableMetadata $cacheability = NULL, bool $draft = FALSE): array {
-    $tree = $this->sources()->tree($entity, $draft, $cacheability ?? new CacheableMetadata());
+  private function read(ContentEntityInterface $entity, ?array &$skipped = NULL, ?CacheableMetadata $cacheability = NULL, bool $draft = FALSE, bool $chrome = FALSE): array {
+    $tree = $this->sources()->tree($entity, $draft, $cacheability ?? new CacheableMetadata(), $chrome);
     [$instances, $skipped] = $this->sources()->instances($tree);
     $read = [];
     foreach ($instances as $instance) {
@@ -191,9 +191,11 @@ final class SourcesTreeTest extends CanvasKernelTestBase implements LoggerInterf
       'owner' => 'template',
       'version' => $template->getActiveVersion(),
     ], $read[self::SLOTTED]);
-    // What the article placed in its own slot is its own.
+    // What the article placed in its own slot is its own. The chrome is
+    // read only when asked for (the site's identity links follow it).
     self::assertSame('item', $read[self::IN_SLOT]['owner']);
-    self::assertSame('region', $read[self::BREADCRUMB]['owner']);
+    self::assertArrayNotHasKey(self::BREADCRUMB, $read);
+    self::assertSame('region', $this->read($one, chrome: TRUE)[self::BREADCRUMB]['owner']);
     self::assertArrayNotHasKey(self::IN_SLOT, $this->read($two));
     self::assertSame('template', $this->read($two)[self::SLOTTED]['owner']);
     // Canvas renders no disabled template: its components are read in its
@@ -205,27 +207,31 @@ final class SourcesTreeTest extends CanvasKernelTestBase implements LoggerInterf
     $stored->setStatus(TRUE)->save();
 
     $page = $this->createPage(['components' => [self::placed(self::ON_PAGE, self::HEADING, ['heading' => 'Plans'])]]);
+    // The page's own tree only, which depends on no chrome.
     $cacheability = new CacheableMetadata();
-    $read = $this->read($page, $skipped, $cacheability);
+    self::assertSame([self::ON_PAGE], array_keys($this->read($page, $skipped, $cacheability)));
+    self::assertNotContains('config:canvas.settings', $cacheability->getCacheTags());
+    self::assertNotContains('config:canvas.page_variant.chrome', $cacheability->getCacheTags());
+    // With the chrome: choosing another chrome rebuilds what was read.
+    $cacheability = new CacheableMetadata();
+    $read = $this->read($page, $skipped, $cacheability, chrome: TRUE);
     self::assertSame('page', $read[self::ON_PAGE]['owner']);
     self::assertSame('region', $read[self::BREADCRUMB]['owner']);
     self::assertSame([], $skipped);
-    // Choosing another chrome rebuilds the head.
     self::assertContains('config:canvas.settings', $cacheability->getCacheTags());
     self::assertContains('config:canvas.page_variant.chrome', $cacheability->getCacheTags());
 
     // Without a page variant: the default theme's legacy regions.
     $this->config('canvas.settings')->set('default_page_variant', NULL)->save();
-    self::assertSame([self::ON_PAGE], array_keys($this->read($page)));
+    self::assertSame([self::ON_PAGE], array_keys($this->read($page, chrome: TRUE)));
   }
 
   /**
-   * The page's chrome and the template: their drafts are read in previews.
+   * The page's chrome is read as published; the template's draft in previews.
    */
   public function testChrome(): void {
     $auto_save = $this->container->get(AutoSaveManager::class);
     $page = $this->createPage(['components' => [self::placed(self::ON_PAGE, self::HEADING, ['heading' => 'Plans'])]]);
-    $labels = fn (ContentEntityInterface $entity): array => array_column($this->sources()->tree($entity, TRUE, new CacheableMetadata()), 'draft');
 
     // Without a page variant: the default theme's legacy regions.
     $this->config('system.theme')->set('default', 'stark')->save();
@@ -235,28 +241,23 @@ final class SourcesTreeTest extends CanvasKernelTestBase implements LoggerInterf
       'component_tree' => [self::breadcrumb(self::BREADCRUMB)],
     ])->save();
     $cacheability = new CacheableMetadata();
-    $read = $this->read($page, $skipped, $cacheability);
+    $read = $this->read($page, $skipped, $cacheability, chrome: TRUE);
     self::assertSame([self::ON_PAGE, self::BREADCRUMB], array_keys($read));
     self::assertSame('region', $read[self::BREADCRUMB]['owner']);
     self::assertSame([], $skipped);
-    // A region added, changed or removed rebuilds the head.
+    // A region added, changed or removed changes what was read.
     self::assertSame([], array_diff($this->container->get('entity_type.manager')->getDefinition('page_region')->getListCacheTags(), $cacheability->getCacheTags()));
     self::assertContains('config:system.theme', $cacheability->getCacheTags());
-    // A region's draft: read in previews only.
+    // A region's draft is never read: nothing a preview shows comes from it.
     $region = PageRegion::load('stark.sidebar_first');
     $region->setComponentTree([
       self::breadcrumb(self::BREADCRUMB),
       self::placed(self::NEW, self::HEADING, ['heading' => 'Region draft']),
     ]);
     $auto_save->saveEntity($region);
-    self::assertArrayNotHasKey(self::NEW, $this->read($page));
-    $cacheability = new CacheableMetadata();
-    self::assertSame('region', $this->read($page, cacheability: $cacheability, draft: TRUE)[self::NEW]['owner']);
-    self::assertSame([], array_diff($auto_save->getAutoSaveEntity($region)->getCacheTags(), $cacheability->getCacheTags()));
-    self::assertSame(['', (string) $region->label()], $labels($page));
+    self::assertArrayNotHasKey(self::NEW, $this->read($page, draft: TRUE, chrome: TRUE));
 
-    // A page variant: its draft is read in previews only, and a change to
-    // the draft rebuilds the preview.
+    // A page variant: its draft is never read either.
     $this->createChrome();
     $variant = PageVariant::load('chrome');
     $variant->setComponentTree([
@@ -264,11 +265,7 @@ final class SourcesTreeTest extends CanvasKernelTestBase implements LoggerInterf
       self::placed('cccccccc-0000-4000-8000-000000000001', Marker::PAGE_CONTENT_COMPONENT_ID),
     ]);
     $auto_save->saveEntity($variant);
-    self::assertArrayNotHasKey(self::OLD, $this->read($page));
-    $cacheability = new CacheableMetadata();
-    self::assertSame('region', $this->read($page, cacheability: $cacheability, draft: TRUE)[self::OLD]['owner']);
-    self::assertSame([], array_diff($auto_save->getAutoSaveEntity($variant)->getCacheTags(), $cacheability->getCacheTags()));
-    self::assertSame(['', 'Chrome'], $labels($page));
+    self::assertArrayNotHasKey(self::OLD, $this->read($page, draft: TRUE, chrome: TRUE));
 
     // The template's draft, in its preview only.
     $template = $this->createSlotTemplate();
@@ -283,7 +280,6 @@ final class SourcesTreeTest extends CanvasKernelTestBase implements LoggerInterf
     $cacheability = new CacheableMetadata();
     self::assertSame('template', $this->read($article, cacheability: $cacheability, draft: TRUE)[self::LINKED]['owner']);
     self::assertSame([], array_diff($auto_save->getAutoSaveEntity($template)->getCacheTags(), $cacheability->getCacheTags()));
-    self::assertSame([(string) $template->label(), 'Chrome'], $labels($article));
   }
 
   /**
@@ -651,33 +647,6 @@ final class SourcesTreeTest extends CanvasKernelTestBase implements LoggerInterf
     $this->container->get('state')->delete('canvas_metatag_count_test.varies');
     $this->forgetAccess();
     self::assertSame(['heading' => ['ok', 'Ours']], $this->props($public, ['heading' => 'text'])[0]);
-  }
-
-  /**
-   * A breadcrumb in a case visitors in no segment never get gives no trail.
-   */
-  public function testPersonalizedBreadcrumb(): void {
-    $this->createPage(['title' => 'Shop', 'path' => ['alias' => '/shop']]);
-    $this->createPage(['title' => 'Lamps', 'path' => ['alias' => '/shop/lamps']]);
-    $switch = static fn (string $case): array => [
-      self::placed(self::SWITCH, 'p13n.switch', ['variants' => ['default', 'halloween']]),
-      self::placed(self::DEFAULT_CASE, 'p13n.case', ['variant_id' => 'default', 'segments' => [Segment::DEFAULT_ID]], self::SWITCH, 'content'),
-      self::placed(self::OTHER_CASE, 'p13n.case', ['variant_id' => 'halloween', 'segments' => ['halloween']], self::SWITCH, 'content'),
-      self::placed(self::BREADCRUMB, 'block.system_breadcrumb_block', ['label' => '', 'label_display' => '0'], $case, 'content'),
-    ];
-    $halloween = $this->createPage([
-      'title' => 'Oak',
-      'path' => ['alias' => '/shop/lamps/oak'],
-      'components' => $switch(self::OTHER_CASE),
-    ]);
-    $default = $this->createPage([
-      'title' => 'Brass',
-      'path' => ['alias' => '/shop/lamps/brass'],
-      'components' => $switch(self::DEFAULT_CASE),
-    ]);
-    $resolver = $this->container->get(Resolver::class);
-    self::assertArrayNotHasKey('breadcrumb', self::graph($resolver->resolve($halloween)['head']));
-    self::assertSame(['Home', 'Shop', 'Lamps'], array_column(self::graph($resolver->resolve($default)['head'])['breadcrumb']['itemListElement'], 'name'));
   }
 
   /**

@@ -28,7 +28,7 @@ export interface Readback {
   sentence: Part[] | null;
   /** Every fact that resolves, in slot order: the list without a sentence. */
   facts: ReadFact[];
-  /** The hand-added items that ship, by name. */
+  /** The hand-added items that ship, by name; one name said once, counted: "Breadcrumb (2)". */
   hand: string[];
 }
 
@@ -87,18 +87,21 @@ function indexOf(graph: ReadbackInput['graph']): Map<string, Node> {
 }
 
 /**
- * The nodes of the graph by `@id`, and the node a verdict is about. A
+ * The nodes of the graph by `@id`, and the node a verdict is about: by its
+ * `@id`, else, for an item without one, by its place in `@graph` (`at`). A
  * withheld main node is not in the graph but is judged all the same
  * (SchemaGraph::features()): its own values are read from the report.
  */
 export function judged(
   graph: ReadbackInput['graph'],
-  id: string | null,
+  verdict: { node: string | null; at?: number },
   main: string,
   withheld: Node | null | undefined,
 ): { node: Node | undefined; index: Map<string, Node> } {
   const index = indexOf(graph);
-  const node = id === null ? undefined : (index.get(id) ?? (id === main && isNode(withheld) ? withheld : undefined));
+  const id = verdict.node;
+  const placed = verdict.at === undefined ? undefined : graph?.['@graph']?.[verdict.at];
+  const node = id === null ? (isNode(placed) ? placed : undefined) : (index.get(id) ?? (id === main && isNode(withheld) ? withheld : undefined));
   return { node, index };
 }
 
@@ -252,14 +255,29 @@ export function itemKind(node: Node, rules: SearchFeatures): string {
   return feature?.label ?? (label ? `${/^[aeiou]/.test(label) ? 'an' : 'a'} ${label}` : undefined) ?? ITEMS.find(([pattern]) => pattern.test(type))?.[1] ?? 'an item';
 }
 
-/** The name of a hand-added item: its own, else what it is. */
+/**
+ * A breadcrumb trail by its crumbs, "Jobs › Open roles", at most 40
+ * characters, cut between words; '' when no crumb has a name. Every view
+ * names a hand-added trail so.
+ */
+export function trailName(node: unknown): string {
+  const items = isNode(node) ? ([] as unknown[]).concat(node.itemListElement ?? []) : [];
+  const text = items
+    .map((one) => (isNode(one) && typeof one.name === 'string' ? one.name.trim() : ''))
+    .filter(Boolean)
+    .join(' › ');
+  return text.length > 40 ? `${text.slice(0, 40).replace(/\s+\S*$/, '')}…` : text;
+}
+
+/** The name of a hand-added item: its own, else what it is ("Breadcrumb “Jobs › Open roles”"). */
 export function itemName(node: Node, rules: SearchFeatures): string {
   for (const key of ['name', 'headline']) {
     if (typeof node[key] === 'string' && (node[key] as string).trim() !== '') {
       return node[key] as string;
     }
   }
-  return itemKind(node, rules);
+  const crumbs = ([] as unknown[]).concat(node['@type']).includes('BreadcrumbList') ? trailName(node) : '';
+  return crumbs ? `${itemKind(node, rules)} “${crumbs}”` : itemKind(node, rules);
 }
 
 /**
@@ -344,7 +362,9 @@ export function readback(input: ReadbackInput): Readback {
   const hand = input.nodes
     .filter((node) => node.origin === 'hand' && node.at !== undefined && isNode(list[node.at]))
     .map((node) => itemName(list[node.at!], input.rules));
-  return { sentence, facts, hand };
+  // Items of one name are counted: "Breadcrumb (2)".
+  const count = (name: string) => hand.filter((one) => one === name).length;
+  return { sentence, facts, hand: [...new Set(hand)].map((name) => (count(name) > 1 ? `${name} (${count(name)})` : name)) };
 }
 
 /**

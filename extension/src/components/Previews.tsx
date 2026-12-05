@@ -15,6 +15,7 @@ import {
   previewNote,
   homeCaption,
   homeSentence,
+  ownTrail,
   previewText,
   resultDescription,
   resultName,
@@ -201,8 +202,11 @@ export function SearchPreview() {
   const shownDescription = resultDescription(texts.description, view.effective.robots, server.headless, measurer);
   const { text: description, muted } = shownDescription;
   // The page's own breadcrumb trail, when it has one, as a result shows it.
+  // Found by its place in the graph, not by its address: a draft's trail
+  // follows an alias not saved yet, and must not fall back to the path.
   const graph = (server.resolved?.head.script.find((script) => script.type === 'application/ld+json')?.textContent as { '@graph'?: Record<string, unknown>[] } | undefined)?.['@graph'] ?? [];
-  const trail = graph.find((node) => node['@id'] === `${server.preview?.url}#breadcrumb`)?.itemListElement;
+  const own = ownTrail(server.resolved?.schema);
+  const trail = own ? graph[own.at!]?.itemListElement : undefined;
   const crumbs = breadcrumb(address, Array.isArray(trail) ? trail.map((crumb) => String((crumb as { name?: unknown }).name ?? '')) : [], !!server.resolved?.schema.trail_home);
   const name = useSettled(resultName({ hidden: !!view.hidden, site, crumbs, title, description: shownDescription }), 1000);
   const template = target.scope === 'template';
@@ -320,10 +324,12 @@ export function SearchPreview() {
   );
 }
 
-/** While loading: the address and the description are real, the rest waits. */
+/**
+ * While loading: the host and the description are real, the rest waits. The
+ * address's path waits too: the result may show the page's trail there.
+ */
 export function SearchSkeleton(props: {
   host: string;
-  alias?: string;
   description?: string;
 }) {
   return (
@@ -337,9 +343,8 @@ export function SearchSkeleton(props: {
           <div>
             <Sk w={120} h={12} />
             <div className="seo-result-address">
-              {props.host && props.alias
-                ? breadcrumb(`https://${props.host}${props.alias}`).join(' › ')
-                : ' '}
+              {props.host || ' '}
+              {props.host && <Sk w={96} h={12} />}
             </div>
           </div>
         </div>

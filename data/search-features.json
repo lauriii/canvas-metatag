@@ -379,7 +379,7 @@
     },
     "itemListElement.name": {
       "label": "Trail",
-      "need": "items with a name"
+      "need": "named items"
     }
   },
   "features": {

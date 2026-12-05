@@ -234,3 +234,10 @@ The SEO dialog's visual rules (tokens, components, review checklist) are in
       add-advanced-meta-tags, add-home-page-defaults,
       make-the-module-agent-ready, set-up-types-from-templates and
       test-in-every-engine-and-language are in those changes.
+18. build-breadcrumbs-from-the-api (owner: "can we not make things like
+    breadcrumb more solid by not relying on the block being rendered but by
+    having a direct call to the APIs to get the data?"; approved: "do it",
+    "implement it"): every page but the front page describes its trail from
+    Drupal's breadcrumb builder, whatever renders on it, and the headless
+    content API carries the same crumbs as `breadcrumb`. No detection and no
+    setting. Supersedes item 3's "only where a breadcrumb block shows".

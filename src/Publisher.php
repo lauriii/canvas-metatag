@@ -106,7 +106,7 @@ final class Publisher implements EventSubscriberInterface {
       return [];
     }
     try {
-      [$instances] = $this->sources->instances($this->sources->tree($entity, FALSE, $cacheability));
+      [$instances] = $this->sources->instances($this->sources->tree($entity, FALSE, $cacheability, chrome: TRUE));
     }
     catch (\Throwable) {
       return [];

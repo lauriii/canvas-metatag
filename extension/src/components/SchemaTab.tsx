@@ -20,7 +20,7 @@ import {
 } from 'react';
 
 import { useApp } from '../App';
-import { QUIET, groupGap, isOwnNode, lineName, notYetText, retiredText, stageMatch, verdictText } from '../checks';
+import { QUIET, groupGap, isOwnNode, lineName, notYetText, proofWords, retiredText, stageMatch, verdictText } from '../checks';
 import {
   andList,
   catchingUp,
@@ -37,13 +37,14 @@ import {
   optionText,
   removed,
   setPath,
+  nothingCompared,
   stageVerdicts,
   typeOf,
   unsentSchema,
   withKind,
 } from '../model';
 import { at as valuesAt } from '../features';
-import { type ReadFact, dateWords, factSource, judged, pagePlace, placePart, readback, valueAt } from '../readback';
+import { type ReadFact, dateWords, factSource, judged, pagePlace, placePart, readback, trailName, valueAt } from '../readback';
 import { choicesOf, controlFor, countryName, durationText, groupLine, hoursLine, missingParts, parseHours, partNoun, plainText, siteHours } from '../controls';
 import { addressComplete, addressLine } from '../publisher';
 import type { SchemaProp, SchemaType, Value, Verdict } from '../types';
@@ -1430,9 +1431,7 @@ function Stage(props: { onReveal(key: string): void }) {
     }
     return { label: 'Add', name: `Add ${what}`, run: () => goTo({ scope: 'target', tab: 'schema', field: `schema.props.${first.prop}` }) };
   };
-  // Nothing set here: nothing of the editor's to compare with the page.
-  const own = state.edits.target.schema;
-  const nothingSet = !Object.keys(own?.props ?? {}).length && !own?.custom;
+  const nothingSet = nothingCompared(state.edits.target.schema, report);
   // The line takes focus once a fix took its button away.
   const matchLine = useRef<HTMLParagraphElement>(null);
   // Named after where it goes: "Show Currency" for the same amount in
@@ -1541,12 +1540,14 @@ function Stage(props: { onReveal(key: string): void }) {
           // A feature said twice: the line of a hand-added item says so.
           const twice = verdicts.filter((one) => one.feature === verdict.feature).length > 1;
           const hand = twice && !isOwnNode(report?.nodes, verdict.node);
-          const label = `${featureLabel(rules, verdict.feature)}${hand ? ' (added by hand)' : ''}`;
+          // Trails added by hand are told apart by their crumbs, as Checks does.
+          const crumbs = hand && verdict.feature === 'breadcrumb' ? trailName(judged(graph, verdict, '', null).node) : '';
+          const label = `${featureLabel(rules, verdict.feature)}${crumbs ? ` “${crumbs}”` : ''}${hand ? ' (added by hand)' : ''}`;
           const words = verdictText(server, verdict, emptyFor);
           const action = fix(verdict);
           const quiet = QUIET.includes(verdict.verdict);
           return (
-            <li key={`${verdict.feature}|${verdict.node}`} className="seo-feature" data-line={`${verdict.feature}|${verdict.node}`} data-verdict={verdict.verdict} data-quiet={quiet || undefined}>
+            <li key={`${verdict.feature}|${verdict.node ?? verdict.at}`} className="seo-feature" data-line={`${verdict.feature}|${verdict.node ?? verdict.at}`} data-verdict={verdict.verdict} data-quiet={quiet || undefined}>
               {verdict.feature === null ? (
                 <span className="seo-feature-line">
                   <span className="seo-feature-words">{words}</span>
@@ -1618,7 +1619,7 @@ function Proof(props: { verdict: Verdict; label: string; words: string }) {
   const graph = server.resolved?.head.script.find((script) => script.type === 'application/ld+json')?.textContent as { '@graph'?: Record<string, unknown>[] } | undefined;
   const main = `${server.preview?.url}#primary`;
   // A withheld main node is judged all the same: its proof reads its values.
-  const { node, index } = judged(graph, verdict.node, main, server.resolved?.schema.withheld?.node);
+  const { node, index } = judged(graph, verdict, main, server.resolved?.schema.withheld?.node);
   const isMain = verdict.node === main;
   // A part of a group left out until it is complete: it is set, and held
   // back. "Mannerheimintie 13e · left out until the address is complete".
@@ -1734,6 +1735,8 @@ function Proof(props: { verdict: Verdict; label: string; words: string }) {
   // The module's own items and the hand-added ones.
   const ownNode = isOwnNode(report?.nodes, verdict.node);
   const ownTrail = ownNode && verdict.feature === 'breadcrumb';
+  // The article previewed, in a template's view: the page is the article.
+  const said = proofWords(server, feature.where);
   const kindLabel = typeof node?.['@type'] === 'string' ? rules.labels?.[node['@type']]?.toLowerCase() : undefined;
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
@@ -1763,11 +1766,15 @@ function Proof(props: { verdict: Verdict; label: string; words: string }) {
         }}
       >
         {/* Scrolls inside the popover's padding, so its edges stay framed. */}
-        <div className="seo-proof-scroll">
+        <div
+          className="seo-proof-scroll"
+          // A control Tab reaches is shown whole, also in a short frame.
+          onFocus={(event) => event.target.matches('button, a') && event.target.scrollIntoView({ block: 'nearest' })}
+        >
           <h3 className="seo-proof-title" ref={title} tabIndex={-1}>
             {props.label}
           </h3>
-          <p className="seo-proof-where">{feature.where}</p>
+          <p className="seo-proof-where">{said.where}</p>
           {verdict.verdict === 'retired' ? (
             <p>{retiredText(feature.since, server.ui)}. Search engines no longer show it, whatever the page says.</p>
           ) : not ? (
@@ -1851,7 +1858,7 @@ function Proof(props: { verdict: Verdict; label: string; words: string }) {
           )}
           <p className="seo-proof-foot">
             {ownTrail
-              ? "It is the site's own breadcrumb, as visitors see it on the published page, and changes when the page moves in the site."
+              ? said.trail
               : ruled.length
                 ? `With ${ruled.join(' and ')}, it can show in results.`
                 : verdict.verdict === 'ready' || verdict.verdict === 'complete'
