@@ -2257,16 +2257,20 @@ function structured(
     if (!judged.length) {
       continue;
     }
-    // Each as the head reads it: set here, else the field it follows.
+    // A composed street ("{line 1}, {line 2}") is looked for by its fields.
+    const texts = (value: Value | undefined) =>
+      !value
+        ? []
+        : ('parts' in value ? fieldsIn(value.parts) : [value]).map((piece) => resolve(piece as Value, 'text', lookup)).filter((one) => one.status === 'ok' && normal(one.text)).map((one) => one.text);
+    // Each as the head reads it: set here, else (unset, or linked to a field
+    // that is empty) the field it follows.
     const words = (['streetAddress', 'addressLocality'] as const).flatMap((part) => {
       const item = props.find((one) => one.key === `${group}_${part}`);
-      const value = schema.props?.[`${group}_${part}`] ?? item?.default;
-      if (!item || !value) {
+      if (!item) {
         return [];
       }
-      // A composed street ("{line 1}, {line 2}") is looked for by its fields.
-      const pieces = 'parts' in value ? fieldsIn(value.parts) : [value];
-      return pieces.map((piece) => resolve(piece as Value, 'text', lookup)).filter((one) => one.status === 'ok' && normal(one.text)).map((one) => one.text);
+      const stored = texts(schema.props?.[`${group}_${part}`]);
+      return stored.length ? stored : texts(item.default);
     });
     if (!words.length || words.some(onThePage)) {
       continue;

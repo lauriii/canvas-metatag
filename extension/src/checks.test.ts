@@ -954,6 +954,16 @@ describe('rules that need the page preview', () => {
     expect(notOnPage(setup({ address_addressLocality: { source: street.source } }))).toEqual(['schema-not-on-page:address']);
     expect(notOnPage(setup({ address_postalCode: { source: other.source }, address_addressCountry: { text: 'SE' } }))).toEqual([]);
     expect(notOnPage(setup({ name: { source: city.source } }))).toEqual(['schema-not-on-page:name']);
+    // A street linked to a field that is empty gives the head its default,
+    // the Address field's street: the page showing that street holds the
+    // address, though the city typed here is not on it.
+    const empty = field('field_line', 'Line', { value: '' });
+    const blank = (text: string): Setup => {
+      const one = setup({ address_streetAddress: { source: empty.source }, address_addressLocality: { text: 'Espoo' } }, text);
+      return { ...one, sources: [...(one.sources ?? []), empty] };
+    };
+    expect(notOnPage(blank('Visit us at Rantakatu 1.'))).toEqual([]);
+    expect(notOnPage(blank(''))).toEqual(['schema-not-on-page:address']);
     // A venue's parts linked through Venue › Address on an event: no
     // default of its own to match, judged as a link, once for the address.
     const hop = (property: string, label: string, address: SourceRow['address'], value: string) =>
