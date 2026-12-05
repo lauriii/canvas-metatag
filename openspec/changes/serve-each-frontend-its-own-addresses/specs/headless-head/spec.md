@@ -23,6 +23,45 @@ editor's share preview: an image made from the draft MUST be left out.
 - **WHEN** the frontend's image address is `{base}{path}` and it fetches a Canvas page without an image
 - **THEN** `og:image` MUST be the card's path on the frontend's address, and the coupled head built for that frontend MUST carry the same address
 
+### Requirement: The content API carries the page's breadcrumb trail
+
+Where the module gives the head of owned content, the content API response
+MUST also carry a `breadcrumb` member, right after `head`: the crumbs of the
+`BreadcrumbList` that ships in `head.script`, in order, each with exactly the
+keys `name` and `url`, `url` on the frontend's address as the head's other
+addresses are (public-addresses). Without that list it MUST be an empty list.
+Where the response keeps Canvas's own head it MUST NOT carry the member.
+
+#### Scenario: A page two levels down
+
+- **WHEN** a frontend requests `/shop/lamps` through the content API, a page under `/shop`
+- **THEN** `breadcrumb` MUST be `[{"name": "Home", "url": "{base}/"}, {"name": "Shop", "url": "{base}/shop"}]` on the frontend's address, the same crumbs as the `BreadcrumbList` in `head.script`
+
+#### Scenario: A top-level page
+
+- **WHEN** a frontend requests a page whose trail is only "Home"
+- **THEN** `breadcrumb` MUST be an empty list
+
+#### Scenario: A last crumb without an address
+
+- **WHEN** a breadcrumb builder gives the current page as a last crumb without a link
+- **THEN** that crumb's `url` MUST be null
+
+#### Scenario: A crumb to another site
+
+- **WHEN** a contributed breadcrumb builder gives a crumb that links to another site
+- **THEN** that crumb's `url` MUST be its own address, as in the `BreadcrumbList`
+
+#### Scenario: Structured data left out
+
+- **WHEN** a page's structured data cannot be written out as JSON and is left out of `head.script`
+- **THEN** `breadcrumb` MUST be an empty list
+
+#### Scenario: A response that keeps Canvas's head
+
+- **WHEN** a frontend requests the login page through the content API
+- **THEN** the response MUST NOT carry `breadcrumb`
+
 ## REMOVED Requirements
 
 ### Requirement: Addresses use the public base

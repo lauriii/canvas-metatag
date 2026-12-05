@@ -89,6 +89,7 @@ const VERDICT_ICON: Record<string, ReactNode> = {
   ready: <CheckCircledIcon aria-hidden />,
   complete: <CheckCircledIcon aria-hidden />,
   needs: <ExclamationTriangleIcon aria-hidden />,
+  not_needed: <ExclamationTriangleIcon aria-hidden />,
 };
 
 /**
@@ -271,10 +272,17 @@ export function ItemForm(props: ItemFormProps) {
     for (const key of extra) item[key] = undefined;
     return item;
   }, [props.item, pending]);
+  // What a feature this item is not needed for would need is not asked: its
+  // details are only details.
+  const unneeded = props.verdicts
+    .filter((one) => one.verdict === 'not_needed')
+    .map((one) => `Needed for ${props.rules.features[one.feature ?? '']?.label}`)
+    .join('\n');
   const projection = useMemo(() => {
     const made = project(shownItem, props.rules, props.vocabulary, props.duplicate, needs, !props.fixed);
-    return props.needsTitle ? { ...made, bands: made.bands.map((one) => (one.title === 'Needed' ? { ...one, title: props.needsTitle! } : one)) } : made;
-  }, [shownItem, props.rules, props.vocabulary, props.duplicate, needs, props.fixed, props.needsTitle]);
+    const title = (one: string) => (one === 'Needed' && props.needsTitle) || (unneeded.split('\n').includes(one) ? 'Details' : one);
+    return { ...made, bands: made.bands.map((one) => ({ ...one, title: title(one.title) })) };
+  }, [shownItem, props.rules, props.vocabulary, props.duplicate, needs, props.fixed, props.needsTitle, unneeded]);
   const type = projection.types[0] ?? '';
   const id = typeof props.item['@id'] === 'string' ? props.item['@id'] : null;
   const [added, setAdded] = useState<string | null>(null);
@@ -474,7 +482,8 @@ export function ItemForm(props: ItemFormProps) {
           <p className="seo-citem-type">
             <code>{projection.types.join(', ') || 'No type'}</code>
             {id && <code> · {id}</code>}
-            {props.verdicts[0] && (
+            {/* A short frame keeps a verdict with a fix in its box: said once. */}
+            {props.verdicts[0] && !(!props.nested && !props.fixed && props.verdicts.some((verdict) => props.verdictFix?.(verdict))) && (
               <span className="seo-citem-short" data-verdict={props.verdicts[0].verdict}>
                 {' '}
                 · {props.verdictText(props.verdicts[0])}

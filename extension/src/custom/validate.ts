@@ -235,8 +235,8 @@ export function check(input: string, mode: Mode = {}, ids: string[] = MODULE_IDS
     const id = node['@id'];
     if (!mode.extend && typeof id === 'string') {
       if (reserved(id, mode.origin, ids)) {
-        // The breadcrumb trail's id is kept even where no breadcrumb shows,
-        // and has no details to add.
+        // The breadcrumb trail's id is kept on every page, also where the
+        // page has no trail (front page, top-level), and has no details to add.
         return fail(
           id.endsWith('#breadcrumb') ? `“${id}” is kept for the breadcrumb trail of the page. Give the item another @id.` : `“${id}” is made by this page. Use Add details, or give the item another @id.`,
           index,

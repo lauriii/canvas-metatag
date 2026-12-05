@@ -534,7 +534,7 @@ does not move when its canonical does.
 | WebPage (or the type's `page_type`) | `{url}#webpage` | always |
 | ImageObject (page image) | `{url}#primaryimage` | an image resolved |
 | primary node (Article, Event, Product, ...) | `{url}#primary` | the type has a `primary_type` and every required property resolved |
-| BreadcrumbList | `{url}#breadcrumb` | a breadcrumb renders on the page (below) |
+| BreadcrumbList | `{url}#breadcrumb` | the page is not the front page and its trail has two crumbs or more, whatever renders on it (below) |
 
 The identity and the website carry the identity's other names as
 `alternateName`, in their order, on every owned page, each without the name
@@ -717,14 +717,14 @@ the entity's page, as Canvas builds them: a Canvas page's own tree (owner
 `page`); a node's template tree with the node's content in each exposed slot,
 merged by Canvas's own `ContentTemplate::getMergedComponentTree()` (owners
 `template` and `item`; a slot field visitors may not view keeps the template's
-default, decided by the account rule as values are); then the
-page's chrome, the page variant `PageVariantResolver` resolves, else the
-default theme's legacy page regions (owner `region`), each with its valid
-draft in previews as `CanvasPageVariant` builds them; a disabled template is
-read in its own preview only, as Canvas renders it nowhere else. The dialog
-reads a page's chrome as a draft for whoever may edit the page, and its
-status says when what it shows includes such a draft (`chrome_drafts`: the
-labels of the parts read from their drafts).
+default, decided by the account rule as values are), its valid draft in
+previews; a disabled template is read in its own preview only, as Canvas
+renders it nowhere else. Nothing in the head comes from the page's chrome,
+so the head never reads it and never carries its cache tags: only
+`tree(chrome: TRUE)` adds it, the page variant `PageVariantResolver`
+resolves, else the default theme's legacy page regions (owner `region`), as
+published, for `Publisher` (the site's identity links follow a footer
+there). A draft of the chrome changes nothing the dialog shows.
 `Sources::instances()` lists what renders: each instance with its component,
 its owner and the version it was placed with; a personalization case other
 than the one Canvas renders for a visitor in no segment (its `segments` hold
@@ -733,8 +733,11 @@ and what is inside it left out with it, and an instance whose component or
 version cannot be loaded is reported and logged (`error`), what is inside it
 left out with it. A failure of the whole reading (Canvas cannot build the
 tree) is caught in `Resolver::trail()`: the head is built without component
-values and reports one `error` with an empty uuid; a breadcrumb builder that
-fails costs the trail only, reported as the breadcrumb's `error`. What was
+values and reports one `error` with an empty uuid and component; a
+breadcrumb builder that fails costs the trail only, reported as one `error`
+with an empty uuid and the component `breadcrumb` (never a component id,
+which is `{source}.{name}`). The trail does not read the tree, so a tree
+that cannot be read keeps it. What was
 left out is the report's `skipped_parts` ({uuid, component, label, owner,
 reason, prop?, version?}); the dialog lists all but `personalized` under Good
 to know, for site builders only, one row per component, reason and prop with
@@ -760,18 +763,24 @@ instance only (`error`, logged). `Resolver::parts()` makes addresses
 absolute on the public base and images public files with their size
 (`uriImage()`). `Sources::usage()` counts the content items (default
 revisions, each once) and templates that place a component. The head reads
-the instance list (for the breadcrumb, and through `PageContent` for a Canvas
-page's heading, text and first image); values are read through `props()` by
-their consumers.
+the instance list (for a paged listing, the skipped parts, and through
+`PageContent` for a Canvas page's heading, text and first image); values are
+read through `props()` by their consumers.
 
-The breadcrumb: when `block.system_breadcrumb_block` renders on a page that
-is not the front page, `Resolver::breadcrumb()` asks Drupal's breadcrumb
-builder (`breadcrumb`, the block's own) for the entity's canonical route,
+The breadcrumb trail is the page's place in the site, described on every
+page that is not the front page, whatever renders on it (a breadcrumb in
+Canvas, one placed through Block layout, a component of the site's own, a
+headless frontend's, or none): `Resolver::trail()` asks
+`Resolver::breadcrumb()`, apart from reading the tree. It asks Drupal's
+breadcrumb builder (`breadcrumb`, the breadcrumb block's own) for the
+entity's canonical route,
 with the request context's path set to the entity's own path (the path of
 its generated address only, since a language served on its own domain is
 linked with its host; a path-based trail follows its aliases; a draft's own
 alias, not saved yet, as the dialog's address line shows it, compared
-decoded and set encoded) and as an anonymous visitor. When the
+decoded and set encoded), with the request context's method GET (the
+dialog's draft save is a PUT, and a path-based builder matches the parents'
+routes by method) and as an anonymous visitor. When the
 request is in another language than the entity, a request for the entity's
 own address, with the current session (session-based negotiation reads it),
 is pushed and the language manager renegotiated, with the translation's and
@@ -782,13 +791,36 @@ address on the public base in the entity's language; only the last may have
 none. A trail of fewer than two crumbs (a top-level page's "Home") gives no
 list: it says nothing about where the page sits. `SchemaGraph` emits the
 `BreadcrumbList` (origin `page`; Output names it by its crumbs) and the page
-node's `breadcrumb`; the search preview shows the crumbs after the host in
+node's `breadcrumb`; `resolve()` returns the same crumbs as `breadcrumb`
+({name, url}, `url` null for a last crumb without one; empty on a page
+without an address, `addressed()`, and where the graph could not be encoded:
+the crumbs go only with the `BreadcrumbList` that ships), which the headless
+response carries (§12). The search preview shows the crumbs after the host in
 the result's address line, each isolated (`<bdi>`), less the first when the
 builder linked it to the front page (the report's `trail_home`). The
 `breadcrumb` search feature needs two named items (`rules[].min` on
 `itemListElement.name`, mirrored in `features.ts`), which only a hand-added
 trail can miss; the module's own trail is judged in the Schema view only,
-never as a Checks row, since nothing in the dialog sets it.
+never as a Checks row, since nothing in the dialog sets it. Its proof says
+it is built from where the page sits in the site, not that visitors see it:
+search engines' breadcrumb documentation describes the trail as the page's
+position in the site hierarchy and requires no visible trail
+(`build-breadcrumbs-from-the-api`, which reversed `read-page-components`'
+"only where a breadcrumb renders"). For the same reason the names of a
+hand-added `BreadcrumbList` are never looked for on the page (so a trail
+alone gives the Schema view no "match the page" line, `nothingCompared()`).
+One beside the page's own trail is not needed (`model.ts` `secondTrail()`):
+the Schema view shows no line for it, Checks asks to remove it
+(`hand-trail`, "Remove it" through `removeHand()`, with Undo) and never what
+it would need, and the hand-added JSON-LD sheet reads it "Not needed" (the
+client-only verdict `not_needed`) with "Remove this trail". A verdict on an
+item without an `@id` has no node: `SchemaGraph::features()` gives a
+top-level one its place in `@graph` (`at`), which the proof (`judged()`) and
+Checks read, so two pasted trails each show their own crumbs. The search
+preview finds the module's trail by its report node (origin `page`,
+`ownTrail()`), not by its address, so a draft's unsaved alias never drops it
+back to the path; its loading skeleton shows the host alone, never path
+segments the trail would replace.
 
 ### Search features and the report (dialog only)
 
@@ -1003,7 +1035,7 @@ the upright one.
   `no-store`; a
   draft head (`resolve(draft: TRUE)`) points at the preview, so no public
   address is computed from draft values. A page read as a draft without a
-  draft of its own (the dialog reads every page's chrome as a draft) shares
+  draft of its own (an editor's preview of a page with no unsaved changes) shares
   what is live, at its public address, as Output shows it.
 - **A Canvas page's own content**: `PageContent::read()` gives its first
   heading (the Title fact of a placeholder-named page), its text candidates
@@ -1232,7 +1264,7 @@ loudly.
 | Route option `_canvas_use_template_draft`, set by `CanvasContentController::get()` | `HeadlessContentController` | drafts not shown in headless previews (fails closed to published) | `HeadlessHeadTest::testDrafts` |
 | `canvas_headless\Controller\CanvasContentController` (final) reached through `CanvasContentRouteEnhancer`'s `_controller` string and the class resolver | `canvas_metatag.services.yml` decorator | headless heads silently lose our tags (and Metatag's); the status report shows an error | `HeadlessHeadTest` (incl. the runtime requirement), `InstallTest::testContainerBuildsWithoutHeadless` |
 | `CanvasContentRoute::resolve()` (`entity`, `isPreview`, `viewMode`), `PreviewTokenInspector::hasPreviewScope()`, `CanvasContentApiRequest` query constants | decorator | caught; Canvas's head is kept | `HeadlessHeadTest` |
-| Response JSON `head`, `route.entity.{entityType,id,langcode}` | decorator | caught; Canvas's head is kept | `HeadlessHeadTest::testPublishedPage`, `headless.spec.ts` |
+| Response JSON `head`, `route.entity.{entityType,id,langcode}`; no top-level `breadcrumb` member of Canvas's own (the module adds one after `head`; Canvas's trail is `context.page.breadcrumbs`) | decorator | caught; Canvas's head is kept. A top-level `breadcrumb` Canvas adds clashes with the module's: the key list and crumbs `testPublishedPage` and `testBreadcrumb` assert fail | `HeadlessHeadTest::testPublishedPage`, `testBreadcrumb`, `testLastCrumb`, `headless.spec.ts` |
 | `FrontendUrl::fromConfig()`, `canvas_headless.settings:frontends.0.url` | `Resolver::origin()` | public base falls back to the request host | `ResolverTest::testFrontendBase` |
 | `hook_canvas_extension_info_alter`, extension `type: canvas`, `api_version: 1.0` | `canvasExtensionInfoAlter()`, `canvas_metatag.canvas_extension.yml` | the dialog does not open, or a stale build is served | every Playwright spec |
 | `ContentTemplate::getExposedSlots()` keyed by the `component_tree` field that backs each slot; `getMergedComponentTree($entity, $cacheability)` (Canvas 1.x after 1.13.0): a field the entity lacks or the viewer may not `view` keeps the template's default, an empty field too, else the field's own tree (root rows) replaces the slot's default, a slot emptied on purpose by its one `marker.empty_slot` row (read as the node's own instance, no value); its access check runs as the current user, switched to an anonymous visitor on a public page. On releases without it, one guarded branch (`ponytail:`, deleted when composer.json requires the first release that has it): `getComponentTree($entity)`, `ComponentTreeItemList::injectSubTreeItemList()`, `ComponentTreeLoader::load()` | `Sources::tree()` | a slot's content is missed or read from the wrong field, an item's own instances are wrong, or the tree cannot be built (the head is built without component values, one `error`) | `SourcesTreeTest::testTree`, `testExposedSlots` (also: no deprecation raised), `ResolverTest::testUnreadableComponents` |
@@ -1241,8 +1273,7 @@ loudly.
 | The image prop's expression on a media reference, ending in `{src↠src_with_alternate_widths,alt↠alt,width↠width,height↠height}` | `Sources::props()` (rewritten to the file's URI, as a linked image is) | images give nothing | `SourcesTreeTest::testValues` |
 | `hook_ENTITY_TYPE_update()` (through `hook_entity_insert/update/delete`) for the front page entity, `page_region`, `page_variant` and `content_template`, and `ConfigEvents::SAVE` for `system.theme` and `canvas.settings` (which chrome renders): a Canvas publish saves the entity; a link prop is a `link` field type whose `url` property gives the address (`mailto:` included) | `PublisherHooks::save()`, `Publisher::onConfigSave()` → `Publisher::refresh()`; `Publisher::components()` | linked profiles and email go stale until the next save, or read nothing | `IdentityLinkTest::testInvalidation` (a hero edit keeps `/pricing` cached; a footer link edit invalidates it), `IdentityLinkTest::testRegionLinks` (a page variant and a page region save, and a default theme switch alone: the tag moves only when a followed link does), `IdentityLinkTest::testTemplateLinks` (a node front page's content template save), `IdentityLinkTest::testFooterLinks` |
 | `ComponentSourceWithSwitchCasesInterface::isCase()` and a case's input `segments` holding `default`, the case `Personalization::isNegotiatedCase()` renders for a visitor in no segment (highly experimental) | `Sources::instances()` | without the input every case is left out (fails closed) | `SourcesTreeTest::testGuards` |
-| `PageVariantResolver::resolve($entity, $template)`, `resolvePreviewVariant()`, `PageVariant::getComponentTree()`, `canvas.settings:default_page_variant`, legacy `PageRegion::loadForTheme()`; the auto-saves of the template, the variant and a region in previews (`AutoSaveManager::getAutoSaveEntity()`) | `Sources::tree()` | the chrome's components (its breadcrumb) are not seen, or a preview misses a draft | `SourcesTreeTest::testTree`, `testChrome`, `ApiTest::testChromeDraft`, `ResolverTest::testBreadcrumb` |
-| The block component `block.system_breadcrumb_block` | `Resolver::trail()` | no breadcrumb list | `ResolverTest::testBreadcrumb`, `testBrokenTrail`, `CoupledHeadTest::testComponents`, `HeadlessHeadTest::testBreadcrumb` |
+| `PageVariantResolver::resolve($entity, $template)`, `PageVariant::getComponentTree()`, `canvas.settings:default_page_variant`, legacy `PageRegion::loadForTheme()` (the site's identity links only); the template's auto-save in previews (`AutoSaveManager::getAutoSaveEntity()`) | `Sources::tree()` | the footer's links are not seen, or a template preview misses its draft | `SourcesTreeTest::testTree`, `testChrome`, `IdentityLinkTest::testRegionLinks` |
 | The `component_tree` field type's `component_id` column | `Sources::usage()` | usage counts nothing | `SourcesTreeTest::testUsage` |
 | The staged configuration update `canvas_set_homepage` (`StagedConfigUpdate`, loaded through its storage, which reads the auto-save store; its first `simpleConfigUpdate` action's `input['page.front']`), as Canvas's `HomePageHelper` reads it; it updates the stored setting only, so a language's override of `page.front` stays after the publish | `FrontPage::staged()`, `next()`, `state()` | the dialog never says "Becomes the home page"; public output is unaffected | `FrontPageTest::testStaged`, `ApiTest::testHomePage`, `ResolverTest::testFrontPage` |
 | A Views block's component id `block.views_block.{view}-{display}` in a page's or a template's tree, and the Views display option `pager.type` (`full` or `mini`), else the default display's | `Resolver::paged()` | a paged listing's canonical folds its page away again (as before) | `CoupledHeadTest::testPagedListing`, `HeadlessHeadTest::testFrontPage` |
@@ -1339,6 +1370,14 @@ guessed write.
     Drafted in
     `openspec/changes/read-address-fields/upstream/canvas-string-semantics.md`;
     it replaces the module's address rows in `Sources::build()`.
+12. `PageAccessControlHandler` should keep the page's cacheability on a
+    `view` result for an unpublished page (its `orIf()` of two neutral
+    results drops it), and the content API's `CodeComponentDataProvider::
+    getCanvasDataBreadcrumbsV0()` should accept a crumb on another site and
+    a breadcrumb builder that throws (both answer 500 today, and so does the
+    template preview for a builder that throws). The first replaces the
+    parents' tags `Resolver::breadcrumb()` reads from their aliases; the second
+    needs no change here.
 
 ## 12. Headless delivery
 
@@ -1365,6 +1404,7 @@ patching Canvas.
      entity = the translation route.entity.langcode names
      owns(entity, draft)? else return response untouched
      body.head = resolve(entity, draft).head    (replaced wholesale)
+     body.breadcrumb = resolve().breadcrumb     (right after head)
      response += resolver cacheability
    catch Throwable: log, return Canvas's response untouched
 ```
@@ -1420,9 +1460,8 @@ account; both page caches stay effective.
 | image URLs (built on the request host) | context `url.site` | `usable()` |
 | anonymous access results | their tags and max-age, `config:user.role.anonymous` | `allowed()` |
 | public base | `config:canvas_headless.settings` unless the setting is used; `url.site` when it is the request, or on a host no visitor reaches | `origin()`, `addressed()` |
-| the page's chrome | `config:canvas.settings`, the page variant (or `config:system.theme` and the page region list tag) | `Sources::tree()` |
 | a component's values | what was read, by the account rule; on a page anonymous visitors may view, an instance that would add a `user` or `session` context or a max-age is left out instead | `Sources::props()` |
-| the breadcrumb trail | its tags and max-age only: built as an anonymous visitor for the entity's own path, so not its `url.path.*` and `user.*` contexts | `Resolver::breadcrumb()` |
+| the breadcrumb trail | its tags only: built as an anonymous visitor for the entity's own path, so not its `url.path.*` and `user.*` contexts; a trail with a max-age is left out (skipped part `breadcrumb`, `cacheability`), as a component value would be; for each parent address that is an entity's alias, that entity's own tag (access may have hid it); a parent address with no alias adds nothing | `Resolver::breadcrumb()` |
 | share images: the default theme and its settings (logo, favicon), the logo media and file, the bundle (its name is the small line), a page's own text | `config:system.theme`, `config:<theme>.settings`, their tags, the bundle's config, the `PageText` tag of each candidate | `brand()`, `card()`, `icons()`, `PageText::description()` |
 | the identity's logo while it has none: the default theme's own | `config:system.theme`, `config:system.theme.global`, `config:<theme>.settings` | `Resolver::logo()` |
 | profiles and email that follow a component on the front page or a page region | `canvas_metatag:identity` only, never the front page's or a region's tags: the values are kept per language in `cache.default` under that tag, recomputed on a save of the front page, a page region, a page variant or the content template a node front page renders with, and on a switch of the default theme or the default page variant, and the tag is invalidated only when they changed | `Publisher::linked()`, `refresh()` |
@@ -1447,11 +1486,17 @@ breadcrumb trail of a page two levels down (on a CI runner a run over the
 budget is reported incomplete rather than failed); the cold one is this
 recorded measurement.
 
-Known gap: the trail is as fresh as core's visible breadcrumb. Unpublish a
-parent page, request a child, publish the parent again: both the visible
-trail and the JSON-LD leave the parent out until the child's caches are
-invalidated, because the access result the path-based builder caches does
-not carry the parent's tag. The JSON-LD stays equal to what visitors see.
+A parent that access hid: Canvas's page access result for an unpublished
+page does not carry the page's cache tag (`UPSTREAM(canvas)` ask 12), so the
+path-based builder's trail cannot say which parent it left out. So each
+parent address of the page's alias is looked up: one that is an entity's
+alias adds that entity's own tag, and publishing that parent rebuilds the
+head (`ResolverTest::testBreadcrumb`). A parent address with no alias
+(`/node` of `/node/5`, a prefix no page has) adds nothing: no other page's
+save rebuilds those heads. A page created later at a parent address shows
+in the trail once the child's caches are invalidated, as with core's
+breadcrumb block, and a visible breadcrumb block keeps a hidden parent's gap
+until then.
 
 ## 14. Translations
 
@@ -1644,7 +1689,7 @@ each row names the test that fails when it changes.
 | `LegacyTest`, `PostUpdateTest` | the conversion of token strings, each loss logged; the post_update on site, templates, drafts, page revisions and page drafts; the site kept as the organizer of event templates; venue countries stored as codes | PHPUnit (unit, kernel) |
 | `PageDraftTest`, `TemplateDraftTest` | the draft transport against real Canvas: editor saves carry our value, the conflict rule, publish, translations (incl. draft-only, the details of a published type, a new translation equal to the default), refusals, duplicate | PHPUnit (kernel) |
 | `CoupledHeadTest` | the HTML head an anonymous visitor gets, with both page caches; non-owned routes untouched; a failing build serves core's head | PHPUnit (kernel) |
-| `HeadlessHeadTest` | the content API head, preview drafts, routes left alone, the runtime requirement | PHPUnit (kernel) |
+| `HeadlessHeadTest` | the content API head and its `breadcrumb`, preview drafts, routes left alone, the runtime requirement | PHPUnit (kernel) |
 | `MetatagCoexistenceTest` | Metatag silent where the head is ours, widgets hidden; its other tags passed through once, its sharing and header-like tags left out, the site's code winning, a per-user default or a failure dropping the layer, its defaults invalidating cached pages | PHPUnit (kernel) |
 | `TagPolicyTest`, `HeadAlterTest` | the tag policy file and the floor it cannot lift; `hook_canvas_metatag_head_alter()` (rows in every consumer, attribution, the structural check and its log, scripts restored, cacheability) | PHPUnit (unit, kernel; `tests/modules/canvas_metatag_head_test`) |
 | `extension/src/tags.test.ts`, `paste.test.ts` (vitest) | the dialog's side of the tag policy, AI use, the stop date, the Advanced summary, Output's source words; a paste's verdicts and the Services input | `npm run verify` |
@@ -1656,7 +1701,7 @@ each row names the test that fails when it changes.
 | `InstallTest` | install, uninstall (drafts written back), reinstall, container without canvas_headless | PHPUnit (kernel) |
 | `AiControllerTest`, `AssistantTest`, `RequirementsTest`, `PromptsTest` | access, caps, mixed fields, flood, error codes, the failure record, nothing written; provider resolution, prompts from the Prompt Library with the fixed tail, routing and tags, missing prompts, guardrail stops, answer reading, timeout, output cleaning; the status report entry; install, uninstall and reinstall with prompts added in the Prompt Library, default prompts that cannot be deleted | PHPUnit (kernel, submodule) |
 | `ShippedConfigTest` (submodule) | the shipped prompt types, prompts and permission text | PHPUnit (unit) |
-| `SourcesTreeTest` (`canvas_metatag_canvas_contract`), `ComponentBudgetTest` | what renders on a page (template, an item's own slots, each from its own field, a page, its chrome: a variant or legacy regions, their drafts in previews, no disabled template), versions, values by the account rule, images through their file, personalization, a component that throws, a per-user value, usage; 20 instances read warm within the budget | PHPUnit (kernel) |
+| `SourcesTreeTest` (`canvas_metatag_canvas_contract`), `ComponentBudgetTest` | what renders on a page (template, an item's own slots, each from its own field, a page, the template's draft in previews, its chrome only when asked for (a variant or legacy regions, as published), no disabled template), versions, values by the account rule, images through their file, personalization, a component that throws, a per-user value, usage; 20 instances read warm within the budget | PHPUnit (kernel) |
 | `ExtendMergeTest`, `ModuleIdsTest`, `CustomFillTest`, `VocabularyTest`, `VocabularyRouteTest` | added details merged per leaf with clashes and selectors, the hand-added main thing; the module id list and short ids; whole-value fills and what an empty one leaves out; the trimmed schema.org vocabulary, its command, route and status line; `ValuesTest::testSharedFixtures` and `SearchFeaturesTest::testSharedFixtures` run `tests/fixtures/custom/` and `tests/fixtures/features/` | PHPUnit (unit, kernel) |
 | `extension/src/custom/*.test.ts`, `features.test.ts` (vitest) | the same red set as the server, one text edited by Form without moving other bytes (a property test), paste clean-up, problems with their line, path and fix, the same verdicts as the server; the sheet's pure parts: Back's names and tab memory, type search and its steering, rows (numbers while typed, zone offsets, positions), the reference menu and moving an item to its own, the item list, the caret line, the vocabulary | `npm run verify` |
 | `tests/e2e/custom-form.spec.ts` | an employer rating built with the keyboard only, Form ⇄ JSON with no byte change, the sheet's levels and Back to Output, Undo of a removal, a paste in Form; axe at 600 and 350 px tall and in a narrow frame | Playwright (`coupled`) |
@@ -1700,8 +1745,7 @@ limitations of the implementation:
 - Only files in the `public` scheme are emitted; a remote wrapper serving
   public files is treated as missing.
 - The breadcrumb trail is the builder's, not what a theme's preprocess makes
-  of it, and only a breadcrumb placed as a Canvas component is seen (not one
-  in the block layout a theme page template renders). A parent page's new
+  of it. A parent page's new
   alias reaches the trail when the page's head is rebuilt, as for core's
   block.
 - Custom JSON-LD is decoded as arrays on output, so an empty object or an

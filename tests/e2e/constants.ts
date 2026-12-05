@@ -32,7 +32,7 @@ export const PAGES = {
   stored: { id: 5, title: 'Stored', path: './stored', seoTitle: 'Published title' },
   /** Described as a Movie, which the registry does not have. */
   unknownKind: { id: 6, title: 'Night at the cinema', path: './night-at-the-cinema' },
-  /** Shows Drupal's breadcrumb: Home › About us. */
+  /** Under "About us", with no breadcrumb placed: its trail is Home › About us. */
   trail: { id: 7, title: 'Our team', path: './about/team' },
   /** No description: described by its own text after its heading. */
   story: { id: 8, title: 'Our story', path: './our-story' },

@@ -141,13 +141,42 @@ export const featureLabel = (rules: SearchFeatures, feature: string | null) =>
 export const descriptionSource = (fact: Pick<FactInfo, 'derived' | 'site'> | undefined): string | undefined =>
   fact?.derived ? (fact.site ? "From the site's description" : "From the page's text") : undefined;
 
+/** The page's own breadcrumb trail, as it ships: its report node, found by its origin, never by its address. */
+export const ownTrail = (report: Resolved['schema'] | null | undefined) =>
+  report?.nodes.find((node) => node.origin === 'page' && node.type === 'BreadcrumbList' && node.at !== undefined);
+
+/**
+ * A breadcrumb verdict of a trail added by hand beside the page's own, as a
+ * top-level item: not needed, and to remove (checks.ts `hand-trail`). A
+ * trail inside another hand-added item keeps its verdict.
+ */
+export const secondTrail = (report: Resolved['schema'] | null | undefined, verdict: Pick<Verdict, 'feature' | 'node' | 'at'>) =>
+  verdict.feature === 'breadcrumb' &&
+  !!ownTrail(report) &&
+  report!.nodes.some(
+    (node) =>
+      node.origin === 'hand' &&
+      node.type === 'BreadcrumbList' &&
+      (verdict.node !== null ? node.id === verdict.node : verdict.at !== undefined && node.at === verdict.at),
+  );
+
+/**
+ * Nothing the editor set here is compared with the page: no detail, and no
+ * hand-added item that ships but a breadcrumb trail, whose names are never
+ * looked for (checks.ts `handTexts()`). The Schema view then claims no match.
+ */
+export const nothingCompared = (schema: SeoValues['schema'], report: Resolved['schema'] | null | undefined) =>
+  !Object.keys(schema?.props ?? {}).length && !report?.nodes.some((node) => node.origin === 'hand' && node.at !== undefined && node.type !== 'BreadcrumbList');
+
 /**
  * The stage's feature lines: the server's verdicts in their order, then,
  * when the main node has no feature of its own, "No search feature" last.
- * A verdict on the page node (a profile's) is the main node's. At most four.
+ * A verdict on the page node (a profile's) is the main node's. A trail
+ * added by hand beside the page's own has no line: Checks asks to remove it.
+ * At most four.
  */
 export function stageVerdicts(report: Resolved['schema'] | undefined, main: string, page: string): Verdict[] {
-  const features = report?.features ?? [];
+  const features = (report?.features ?? []).filter((verdict) => !secondTrail(report, verdict));
   const none =
     !!report?.nodes.some((node) => node.origin === 'main') &&
     !features.some((one) => one.node === main || one.node === page) &&
@@ -322,6 +351,37 @@ export function withKind(server: StatePayload, values: SeoValues, to: string, er
   };
 }
 
+/** The place in the custom JSON-LD of the item a report entry names: by its `@id`, else by its place and type; -1 when gone. */
+function handIndex(list: unknown[], entry: { item?: number; id: string | null; type: string }, base: string): number {
+  const written = (one: unknown) =>
+    isObj(one) && typeof one['@id'] === 'string' ? (one['@id'].startsWith('#') ? base + one['@id'] : one['@id']) : null;
+  return entry.id !== null
+    ? list.findIndex((one) => written(one) === entry.id)
+    : isObj(list[entry.item ?? -1]) && written(list[entry.item!]) === null && (list[entry.item!] as Record<string, unknown>)['@type'] === entry.type
+      ? entry.item!
+      : -1;
+}
+
+/**
+ * Removes hand-added items the report names (handIndex()), keeping the rest
+ * of the JSON-LD, as the sheet's "Remove item" does. NULL when it no longer
+ * holds one of them.
+ */
+export function removeHand(values: SeoValues, entries: { item?: number; id: string | null; type: string }[], base: string): SeoValues | null {
+  const text = values.schema?.custom ?? '';
+  const data = readJson(text);
+  const list = Array.isArray(data) ? data : [data];
+  const items = entries.map((entry) => handIndex(list, entry, base));
+  if (data === undefined || items.includes(-1)) {
+    return null;
+  }
+  let next = text;
+  for (const item of [...items].sort((a, b) => b - a)) {
+    next = Array.isArray(data) ? setJson(next, [item], undefined) : '';
+  }
+  return { ...values, schema: { ...values.schema, custom: items.length === list.length ? '' : next } };
+}
+
 /**
  * Leaves out a hand-added item until it is on the page.
  *
@@ -343,14 +403,7 @@ export function leaveOut(
     return null;
   }
   const list = Array.isArray(data) ? [...data] : [data];
-  const written = (one: unknown) =>
-    isObj(one) && typeof one['@id'] === 'string' ? (one['@id'].startsWith('#') ? base + one['@id'] : one['@id']) : null;
-  const item =
-    entry.id !== null
-      ? list.findIndex((one) => written(one) === entry.id)
-      : isObj(list[entry.item ?? -1]) && written(list[entry.item!]) === null && (list[entry.item!] as Record<string, unknown>)['@type'] === entry.type
-        ? entry.item!
-        : -1;
+  const item = handIndex(list, entry, base);
   const node = list[item];
   if (!isObj(node)) {
     return null;
@@ -2328,16 +2381,6 @@ export function footer(state: State): Footer {
             ? // The dash of Canvas's label never starts a line.
               `Draft · listed under Unpublished changes as “${target.canvas_label.replace(/ (?=[—–])/gu, '\u00a0')}”`
             : `Draft · goes live when you publish the ${what}`,
-      actions: ['output'],
-    };
-  }
-  // What the dialog shows includes a draft around the page: a breadcrumb in
-  // a page variant not published yet is not live either.
-  const around = server.resolved?.schema.chrome_drafts ?? [];
-  if (target.published && around.length) {
-    return {
-      dot: 'blue',
-      text: `Includes unpublished changes to ${around.map((label) => `“${label}”`).join(' and ')} · live once ${around.length === 1 ? 'it is' : 'they are'} published`,
       actions: ['output'],
     };
   }

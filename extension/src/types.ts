@@ -339,12 +339,16 @@ export type VerdictName =
   | 'closed'
   | 'elsewhere'
   | 'retired'
-  | 'none';
+  | 'none'
+  /** Never from the server: a trail added by hand beside the page's own (model.ts `secondTrail()`). */
+  | 'not_needed';
 
 export interface Verdict {
   feature: string | null;
   /** The `@id` of the node it is about. */
   node: string | null;
+  /** An item without an `@id`: its place in `@graph`. */
+  at?: number;
   verdict: VerdictName;
   missing?: FeatureFact[];
   helps?: FeatureFact[];
@@ -546,13 +550,14 @@ export interface Head {
 
 /** A component instance whose values were left out. */
 export interface SkippedPart {
-  /** Empty when the page's components could not be read at all. */
+  /** Empty when the page's components, or its breadcrumb trail, could not be read at all. */
   uuid: string;
+  /** `breadcrumb` (no uuid): the page's breadcrumb trail could not be built. */
   component: string;
   /** The component's name, as the editor lists it. */
   label: string;
-  /** Where it is placed: the page, the template, the item's own slot, or around the page (the page variant or regions). */
-  owner?: 'page' | 'template' | 'item' | 'region';
+  /** Where it is placed: the page, the template or the item's own slot. */
+  owner?: 'page' | 'template' | 'item';
   reason: 'personalized' | 'error' | 'prop-missing' | 'access' | 'cacheability';
   prop?: string;
   version?: string;
@@ -591,8 +596,6 @@ export interface Resolved {
     from_components?: Record<string, { label: string; value: string }>;
     /** The components that were not read, and why (Sources::instances(), props()). */
     skipped_parts?: SkippedPart[];
-    /** The labels of the parts around the page read from their unpublished drafts (an editor's preview). */
-    chrome_drafts?: string[];
     /** The page's breadcrumb trail starts at the home page: a result's address says it with the host. */
     trail_home?: boolean;
     /** The values of the details that decide, never emitted. */

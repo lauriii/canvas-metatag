@@ -14,7 +14,11 @@ use Drupal\canvas_headless\PreviewAssertionFactory;
 use Drupal\canvas_headless\PreviewLanguageRedirectResponse;
 use Drupal\canvas_headless\StackMiddleware\CanvasContentApiRequest;
 use Drupal\canvas_metatag\Controller\HeadlessContentController;
+use Drupal\canvas_metatag\Resolver;
 use Drupal\canvas_metatag\Values;
+use Drupal\Core\Breadcrumb\Breadcrumb;
+use Drupal\Core\Breadcrumb\ChainBreadcrumbBuilderInterface;
+use Drupal\Core\Link;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\consumers\Entity\Consumer;
 use Drupal\Core\Cache\Cache;
@@ -383,6 +387,15 @@ final class HeadlessHeadTest extends CanvasKernelTestBase {
       $head = self::decodeResponse($this->content('/pricing', drupal: 'https://cms.example.test'))['head'];
       self::assertSame(['rel' => 'canonical', 'href' => "$base/pricing"], $head['link'][0], $base);
     }
+
+    // A page under another: no crumbs without an address, the frontend's
+    // where it has one.
+    $this->createPage(['title' => 'Plans', 'path' => ['alias' => '/pricing/plans']]);
+    self::assertSame([], self::decodeResponse($this->content('/pricing/plans', drupal: 'https://cms.example.com'))['breadcrumb']);
+    self::assertSame([
+      ['name' => 'Home', 'url' => 'http://0177.0.0.1:3000/'],
+      ['name' => 'Pricing', 'url' => 'http://0177.0.0.1:3000/pricing'],
+    ], self::decodeResponse($this->content('/pricing/plans', drupal: 'https://cms.example.test'))['breadcrumb']);
   }
 
   /**
@@ -476,7 +489,10 @@ final class HeadlessHeadTest extends CanvasKernelTestBase {
     $response = $this->content('/pricing');
     self::assertSame('MISS', $response->headers->get('X-Drupal-Dynamic-Cache'));
     $data = self::decodeResponse($response);
-    self::assertSame(['content', 'head', 'route', 'context'], array_keys($data));
+    // The page's breadcrumb trail follows the head: none for a top-level
+    // page.
+    self::assertSame(['content', 'head', 'breadcrumb', 'route', 'context'], array_keys($data));
+    self::assertSame([], $data['breadcrumb']);
     $head = $data['head'];
     // Exactly what the resolver says, and only the four keys of the API.
     $expected = $this->resolver()->resolve(Page::load($page->id()))['head'];
@@ -555,8 +571,10 @@ final class HeadlessHeadTest extends CanvasKernelTestBase {
     unset($GLOBALS['config']['system.date']);
     $this->container->get('config.factory')->clearStaticCache();
 
-    // Everything but `head` is byte for byte what Canvas answers without
-    // us, including the `{}` of a component without props.
+    // Everything but `head` and the `breadcrumb` after it is byte for byte
+    // what Canvas answers without us, including the `{}` of a component
+    // without props.
+    self::assertStringNotContainsString('"breadcrumb":', $without);
     $before = static fn (string $json): string => (string) strstr($json, ',"head":', TRUE);
     $after = static fn (string $json): string => substr($json, (int) strrpos($json, ',"route":'));
     self::assertNotSame('', $before($without));
@@ -790,16 +808,18 @@ final class HeadlessHeadTest extends CanvasKernelTestBase {
   }
 
   /**
-   * The content API's structured data carries the page's breadcrumb trail.
+   * The content API carries the page's trail, in its graph and as crumbs.
    */
   public function testBreadcrumb(): void {
-    $this->createChrome([self::breadcrumb()]);
+    // No breadcrumb placed: the frontend draws its own.
     $this->createPage(['title' => 'Shop', 'path' => ['alias' => '/shop']]);
     $page = $this->createPage(['title' => 'Lamps', 'path' => ['alias' => '/shop/lamps']]);
-    $head = self::decodeResponse($this->content('/shop/lamps'))['head'];
+    $data = self::decodeResponse($this->content('/shop/lamps'));
+    $head = $data['head'];
     // The same trail as the coupled page, on the frontend.
     $expected = $this->resolver()->resolve(Page::load($page->id()))['head'];
     self::assertSame(json_decode((string) json_encode($expected), TRUE), $head);
+    $list = self::graph($head)['breadcrumb'];
     self::assertSame([
       '@type' => 'BreadcrumbList',
       '@id' => self::FRONTEND . '/shop/lamps#breadcrumb',
@@ -807,7 +827,42 @@ final class HeadlessHeadTest extends CanvasKernelTestBase {
         ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => self::FRONTEND . '/'],
         ['@type' => 'ListItem', 'position' => 2, 'name' => 'Shop', 'item' => self::FRONTEND . '/shop'],
       ],
-    ], self::graph($head)['breadcrumb']);
+    ], $list);
+    // Its crumbs, for the frontend to draw: the same names and addresses.
+    self::assertSame([
+      ['name' => 'Home', 'url' => self::FRONTEND . '/'],
+      ['name' => 'Shop', 'url' => self::FRONTEND . '/shop'],
+    ], $data['breadcrumb']);
+    self::assertSame(array_map(static fn (array $item): array => ['name' => $item['name'], 'url' => $item['item']], $list['itemListElement']), $data['breadcrumb']);
+    // A top-level page has none.
+    self::assertSame([], self::decodeResponse($this->content('/shop'))['breadcrumb']);
+    // A route that keeps Canvas's head gets no member.
+    self::assertArrayNotHasKey('breadcrumb', self::decodeResponse($this->content('/user/login')));
+  }
+
+  /**
+   * A last crumb without an address reaches the frontend as null.
+   */
+  public function testLastCrumb(): void {
+    $this->createPage(['title' => 'Oak desk lamp', 'path' => ['alias' => '/shop/oak']]);
+    // A contributed builder that does not link the page itself.
+    $builder = $this->createMock(ChainBreadcrumbBuilderInterface::class);
+    $builder->method('build')->willReturn((new Breadcrumb())->setLinks([
+      Link::createFromRoute('Home', '<front>'),
+      Link::createFromRoute('Oak desk lamp', '<none>'),
+    ]));
+    $this->container->set('breadcrumb', $builder);
+    $this->container->set(Resolver::class, NULL);
+    $this->container->set(CanvasContentController::class, NULL);
+    $data = self::decodeResponse($this->content('/shop/oak'));
+    self::assertSame([
+      ['name' => 'Home', 'url' => self::FRONTEND . '/'],
+      ['name' => 'Oak desk lamp', 'url' => NULL],
+    ], $data['breadcrumb']);
+    self::assertSame([
+      ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => self::FRONTEND . '/'],
+      ['@type' => 'ListItem', 'position' => 2, 'name' => 'Oak desk lamp'],
+    ], self::graph($data['head'])['breadcrumb']['itemListElement']);
   }
 
   /**

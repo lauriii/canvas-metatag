@@ -204,16 +204,21 @@ value whose link gives nothing, or text that could not be typed there (such as
 an address starting with `javascript:`), is left out. Inside other text these names stay
 as written.
 
-**Breadcrumbs.** Where Drupal's breadcrumb block is placed on a page, in the
-page itself, its content template or the page's chrome (page variant), the
-structured data carries the same trail as a `BreadcrumbList` (`#breadcrumb`
-on the page's address), built by Drupal's breadcrumb for that page as an
-anonymous visitor gets it, in the page's language, with every address on the
-public base. A page that shows no breadcrumb has none, the front page shows
+**Breadcrumbs.** Every page's structured data carries its place in the site
+as a `BreadcrumbList` (`#breadcrumb` on the page's address), built by
+Drupal's breadcrumb for that page as an anonymous visitor gets it, in the
+page's language, with every address on the public base. It does not depend
+on what the page shows: a breadcrumb placed in Canvas, through Block layout,
+drawn by a component of your own, by a headless frontend (which gets the
+same crumbs, see "Headless delivery"), or nowhere at all. The front page has
 none, and neither does a top-level page whose trail is only "Home": a trail
 needs two items to say where a page sits. The Schema tab's **Breadcrumb**
 line and the search preview's address show the trail; it follows the site's
-structure, so there is nothing to set in the dialog.
+structure, so there is nothing to set in the dialog. Search engines describe
+the trail as the page's position in the site, not as something the page must
+show; placing a visible breadcrumb that gives the same trail keeps both in
+step. A trail added by hand on a page that has its own is not needed: Checks
+offers to remove it in one click.
 A hand-added item can no longer take `#breadcrumb`; one stored before keeps
 its output as `#breadcrumb-2` (`drush updatedb` stores the new name).
 
@@ -638,6 +643,32 @@ Drupal at an address visitors cannot reach (`http://cms:8080`), Checks tell
 site administrators so, on a site whose `trusted_host_patterns` checked that
 host; without them any visitor could name a host, so none is recorded.
 
+Beside `head`, the response carries the page's breadcrumb trail as
+`breadcrumb`: the crumbs of its `BreadcrumbList`, in order, each a `name` and
+a `url` on the public address for the site's own pages (a crumb a contributed
+builder links to another site keeps its address; `null` for a last crumb
+without one). It is an empty list for the front page, a top-level page, a
+trail that could not be built, a page whose structured data was left out, and
+a page without addresses (a public address no visitor can reach, see
+Deployment). Draw the visible trail from it, and it matches the page's own
+`BreadcrumbList`. It is always the page's own trail: a trail an editor added
+by hand to the structured data is not in it (Checks asks them to remove one
+beside the page's own). Canvas's own `context.page.breadcrumbs` is built for
+whoever asks, with Drupal's paths: for an editor it can list a parent
+visitors cannot see.
+`breadcrumb` is the trail visitors and search engines get, on the frontend's
+addresses:
+
+```json
+"breadcrumb": [
+  { "name": "Home", "url": "https://www.example.com/" },
+  { "name": "Shop", "url": "https://www.example.com/shop" }
+]
+```
+
+The member is there only where the module gives the head; everything else in
+the response is Canvas's own.
+
 The public address is, in this order: the `canvas_metatag_public_base` setting,
 the first configured headless frontend, else the address of the request. The
 first frontend is where the editor previews; when visitors use another address
@@ -945,8 +976,8 @@ the type's name, the values the module works out under "Automatic".
 XML sitemaps, redirects, `robots.txt` or `llms.txt`; keyword or readability
 scoring, or any score; bulk editing; overrides for a single node (a node uses
 its content type's settings); import of Metatag data; search console
-integrations; head output on routes it does not own; breadcrumb structured
-data where no breadcrumb shows; repeating structured data typed line by line,
+integrations; head output on routes it does not own; repeating structured
+data typed line by line,
 such as FAQs (lists come
 only from multi-value fields and one text's list items; add your own JSON-LD
 for the rest); robots rules for single crawlers, except the two AI use
@@ -977,10 +1008,13 @@ locked while someone edits them: the last save wins.
 - Images count only when their file is in the public file system.
 - The breadcrumb trail is Drupal's own for the page. A theme that alters
   the trail it prints (with a preprocess function) shows a trail the
-  structured data does not have, and a breadcrumb placed through the block
-  layout instead of Canvas is not seen. Like the visible breadcrumb, the
-  trail can leave out a parent page that was unpublished and published
-  again until the child page's caches are cleared.
+  structured data does not have. A breadcrumb builder that gives its trail
+  a cache lifetime gets no trail in the structured data, so pages stay
+  cached; Checks tells site builders.
+- On Canvas's content API, a contributed breadcrumb builder that links a
+  crumb to another site, or that fails, currently makes Canvas's own response
+  fail (and its template preview, for a builder that fails). The module's
+  head handles both; the fault is in Canvas's own trail.
 - A title in a script other than Latin, Greek, Cyrillic, Arabic or Hebrew gets
   no card: the page shares the site's image, or none.
 - Apps that already show a link's preview keep it for a while after the page

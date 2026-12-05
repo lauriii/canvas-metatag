@@ -100,9 +100,18 @@ final class HeadlessContentController {
       if (!$draft) {
         $this->noteHost($request);
       }
-      // Owned: replaced wholesale. Nothing above this line changes the body.
+      // Owned: replaced wholesale, and followed by the page's breadcrumb
+      // trail for the frontend to draw. Canvas answers no member of that
+      // name (ARCHITECTURE §11). Nothing above this line changes the body.
       $data->head = $resolved['head'];
-      $response->setData($data);
+      $body = new \stdClass();
+      foreach ($data as $key => $member) {
+        $body->{$key} = $member;
+        if ($key === 'head') {
+          $body->breadcrumb = $resolved['breadcrumb'];
+        }
+      }
+      $response->setData($body);
       $response->addCacheableDependency($resolved['cacheability']);
     }
     catch (\Throwable $e) {

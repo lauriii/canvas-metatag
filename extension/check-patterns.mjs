@@ -69,8 +69,11 @@ readFileSync('index.html', 'utf8')
 // links, the site's opening hours sheet and the profile drift row), plus
 // 3 KB; 294,178 after read-address-fields (the Address fields of the link
 // menu, "Link all parts to" and the linked address's tag), plus
-// 3 KB. Raise it on purpose, never by accident.
-const BUDGET = 294178 + 3 * 1024;
+// 3 KB; 297,490 after build-breadcrumbs-from-the-api (the trail's proof and
+// rows, a hand-added trail beside the page's own as "Not needed" with its
+// one-click removal, the host-only loading address), plus 3 KB. Raise it on
+// purpose, never by accident.
+const BUDGET = 297490 + 3 * 1024;
 const size = (file) => gzipSync(readFileSync(`dist/${file}`), { level: 9 }).length;
 const main = readFileSync('dist/main.js', 'utf8');
 const imported = [...main.matchAll(/from"\.\/([\w-]+\.js)"/g)].map((match) => match[1]);

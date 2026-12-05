@@ -228,7 +228,7 @@ can't describe. A page without its own address MUST carry no canonical,
 #### Scenario: A development frontend in production
 
 - **WHEN** a page is fetched at `https://cms.example.com` and the frontend's public address is `http://localhost:3000`
-- **THEN** the head MUST carry no canonical, `og:url`, hreflang or JSON-LD script
+- **THEN** the head MUST carry no canonical, `og:url`, hreflang or JSON-LD script, and the content API's `breadcrumb` MUST be an empty list
 
 #### Scenario: An image address that needs a size
 

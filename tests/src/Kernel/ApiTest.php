@@ -502,6 +502,8 @@ final class ApiTest extends CanvasKernelTestBase {
     // Read as a draft, as the editor previews it: made images at the preview
     // address, never a public one.
     $resolved = $this->resolver()->report($draft, TRUE);
+    // The content API's crumbs are not the dialog's.
+    $server_only = ['cacheability' => TRUE, 'share' => TRUE, 'breadcrumb' => TRUE];
     $expected = [
       'ui' => 'en',
       'langcode' => 'en',
@@ -615,7 +617,7 @@ final class ApiTest extends CanvasKernelTestBase {
       ],
       // The image the draft shares, previewed from the draft; the draft's
       // title is not what links already shared show.
-      'resolved' => json_decode((string) json_encode(array_diff_key($resolved, ['cacheability' => TRUE, 'share' => TRUE]) + [
+      'resolved' => json_decode((string) json_encode(array_diff_key($resolved, $server_only) + [
         // No module adds rows here.
         'modules' => [],
         'share' => [
@@ -1723,13 +1725,30 @@ final class ApiTest extends CanvasKernelTestBase {
   }
 
   /**
-   * An editor's report reads the page's chrome as a draft, and says so.
+   * The page's chrome, and a draft of it, change nothing in the head.
+   *
+   * Page-components "What renders is what is read" and "Previews read
+   * drafts; a disabled template is not read" (scenario "A draft of the
+   * chrome").
    */
   public function testChromeDraft(): void {
-    $this->createChrome();
+    // A published chrome with an instance on a version that is gone: no
+    // head reads it, so none lists it as skipped. Canvas refuses to save
+    // one, so it is stored straight into the active configuration.
+    $chrome = $this->createChrome()->toArray();
+    $chrome['component_tree'] = [
+      self::placed('cccccccc-0000-4000-8000-000000000002', 'sdc.canvas_test_sdc.props-no-slots', ['heading' => 'Chrome'], version: 'deadbeefdeadbeef'),
+      ...$chrome['component_tree'],
+    ];
+    $name = PageVariant::load('chrome')->getConfigDependencyName();
+    $this->container->get('config.storage')->write($name, $chrome);
+    $this->container->get('config.factory')->reset($name);
+    $this->container->get('entity_type.manager')->getStorage('page_variant')->resetCache();
+    self::assertSame('deadbeefdeadbeef', PageVariant::load('chrome')->get('component_tree')[0]['component_version']);
     $this->createPage(['title' => 'Shop', 'path' => ['alias' => '/shop']]);
     $page = $this->createPage(['title' => 'Lamps', 'path' => ['alias' => '/shop/lamps']]);
-    // A breadcrumb placed in the variant's draft only.
+    // A component placed in the variant's draft only (a breadcrumb block;
+    // the trail does not depend on it).
     $variant = PageVariant::load('chrome');
     $variant->setComponentTree([
       self::breadcrumb(),
@@ -1738,12 +1757,16 @@ final class ApiTest extends CanvasKernelTestBase {
     $this->container->get(AutoSaveManager::class)->saveEntity($variant);
     $this->setUpCurrentUser(permissions: [...self::VISITOR, Page::EDIT_PERMISSION, 'edit canvas metatag']);
     $state = self::decodeResponse($this->request(Request::create(self::STATE . '?entity_type=canvas_page&id=' . $page->id())));
-    self::assertSame(['Home', 'Shop'], array_column(self::graph($state['resolved']['head'])['breadcrumb']['itemListElement'], 'name'));
-    self::assertSame(['Chrome'], $state['resolved']['schema']['chrome_drafts']);
-    // The published page has none.
+    // Nothing says what the dialog shows includes unpublished changes to it.
+    self::assertArrayNotHasKey('chrome_drafts', $state['resolved']['schema']);
+    self::assertSame([], $state['resolved']['schema']['skipped_parts']);
     $published = $this->resolver()->resolve(Page::load($page->id()));
-    self::assertArrayNotHasKey('breadcrumb', self::graph($published['head']));
-    self::assertSame([], $published['schema']['chrome_drafts']);
+    self::assertSame(self::graph($published['head']), self::graph($state['resolved']['head']));
+    self::assertSame(['Home', 'Shop'], array_column(self::graph($published['head'])['breadcrumb']['itemListElement'], 'name'));
+    self::assertSame([], $published['schema']['skipped_parts']);
+    // Saving the chrome rebuilds no head.
+    self::assertNotContains('config:canvas.page_variant.chrome', $published['cacheability']->getCacheTags());
+    self::assertNotContains('config:canvas.settings', $published['cacheability']->getCacheTags());
   }
 
   /**

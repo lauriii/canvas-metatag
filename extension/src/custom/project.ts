@@ -9,7 +9,7 @@
  */
 import { specOf } from '../features';
 import { article } from '../model';
-import { dateWords } from '../readback';
+import { dateWords, trailName } from '../readback';
 import type { ExpectsSpec, SearchFeatures } from '../types';
 import { ancestors, detailsOf, typeWith, type Vocabulary } from './vocab';
 
@@ -296,6 +296,9 @@ export function sentence(item: Item, rules: SearchFeatures, find: (id: string) =
   const name = value('name') ?? value('headline');
   const type = types[0] ?? 'Thing';
   if (name) return `${name}, ${aType(type, rules)}.`;
+  // A trail by its crumbs, as Checks names it.
+  const crumbs = types.includes('BreadcrumbList') ? trailName(item) : '';
+  if (crumbs) return `A breadcrumb trail: ${crumbs}.`;
   // A list says how long it is: "A list of 3 items."
   const elements = item.itemListElement;
   if (Array.isArray(elements)) return `A list of ${elements.length} ${elements.length === 1 ? 'item' : 'items'}.`;

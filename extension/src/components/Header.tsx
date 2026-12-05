@@ -459,7 +459,7 @@ export function Header(props: {
   );
 }
 
-const STOPS = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]';
+const STOPS = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), details > summary, [tabindex]';
 
 /** Tab (or Shift+Tab) from this element would take focus out of the frame. */
 function leavesFrame(from: EventTarget, back: boolean): boolean {

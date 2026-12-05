@@ -365,7 +365,7 @@ final class RegistryStrings {
       'Video' => new TranslatableMarkup('Video', [], ['context' => 'canvas_metatag:schema']),
       'a video' => new TranslatableMarkup('a video', [], ['context' => 'canvas_metatag:schema']),
       'Trail' => new TranslatableMarkup('Trail', [], ['context' => 'canvas_metatag:schema']),
-      'items with a name' => new TranslatableMarkup('items with a name', [], ['context' => 'canvas_metatag:schema']),
+      'named items' => new TranslatableMarkup('named items', [], ['context' => 'canvas_metatag:schema']),
       'A company\'s rating by the people who work there.' => new TranslatableMarkup('A company\'s rating by the people who work there.', [], ['context' => 'canvas_metatag:schema']),
       'One person\'s review of a product, a place or a work.' => new TranslatableMarkup('One person\'s review of a product, a place or a work.', [], ['context' => 'canvas_metatag:schema']),
       'The average of many ratings of one thing.' => new TranslatableMarkup('The average of many ratings of one thing.', [], ['context' => 'canvas_metatag:schema']),

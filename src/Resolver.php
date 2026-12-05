@@ -68,11 +68,6 @@ final class Resolver {
   private const LARGE_CARD = ['width' => 600, 'height' => 157];
 
   /**
-   * The component that shows Drupal's breadcrumb trail.
-   */
-  private const BREADCRUMB = 'block.system_breadcrumb_block';
-
-  /**
    * The highest zero-based page a paged listing's canonical keeps.
    */
   private const MAX_PAGE = 9999;
@@ -940,9 +935,10 @@ final class Resolver {
    * @param bool $draft
    *   Read the content template's Canvas draft for the type layer.
    *
-   * @return array{head: array{title: string, meta: list<array<string, string>>, link: list<array<string, string>>, script: list<array{type: string, textContent: array}>}, image: ?array, share: ?array, schema: array, cacheability: \Drupal\Core\Cache\CacheableMetadata}
-   *   The head in emission order, the effective social image, what the
-   *   module makes of it (share()), what building
+   * @return array{head: array{title: string, meta: list<array<string, string>>, link: list<array<string, string>>, script: list<array{type: string, textContent: array}>}, breadcrumb: list<array{name: string, url: ?string}>, image: ?array, share: ?array, schema: array, cacheability: \Drupal\Core\Cache\CacheableMetadata}
+   *   The head in emission order, the page's breadcrumb trail as a frontend
+   *   draws it (its BreadcrumbList's crumbs), the effective social image,
+   *   what the module makes of it (share()), what building
    *   the structured data reported (SchemaGraph::build(), without the graph)
    *   and everything the result depends on. Nothing only the dialog shows is
    *   computed here: see report().
@@ -1082,7 +1078,7 @@ final class Resolver {
     if (preg_match('/\b\d{4}-\d{2}-\d{2} /', json_encode($effective['schema']['props']['openingHoursSpecification'] ?? []))) {
       $cacheability->mergeCacheMaxAge(max(60, $today->modify('tomorrow')->getTimestamp() - $today->getTimestamp()));
     }
-    [$trail, $skipped, $drafts, $paged] = $this->trail($entity, $draft, $front, $cacheability);
+    [$trail, $skipped, $paged] = $this->trail($entity, $draft, $front, $cacheability);
     $report = SchemaGraph::build([
       'scope' => $entity->getEntityTypeId() === 'canvas_page' ? 'page' : 'template',
       'today' => $today->format('Y-m-d'),
@@ -1129,8 +1125,6 @@ final class Resolver {
     // addresses report() judges them with.
     $report['front'] = $front;
     $report['skipped_parts'] = $skipped;
-    // The parts of the page's chrome a preview read from their drafts.
-    $report['chrome_drafts'] = $drafts;
     // The trail starts at the home page (in the page's language).
     $report['trail_home'] = !empty($trail[0]['home']);
     $report['home'] = $origin['url'] . '/';
@@ -1274,6 +1268,9 @@ final class Resolver {
 
     $result = [
       'head' => $head,
+      // The trail's crumbs, for a frontend to draw (the content API's
+      // `breadcrumb`).
+      'breadcrumb' => self::crumbs($trail, $script !== []),
       // Where each added row of the head comes from (the dialog's Output).
       'sources' => $positions,
       // The Metatag module's tags this entity would get, before the site's
@@ -1384,6 +1381,28 @@ final class Resolver {
       $error = $e->getMessage();
       return [];
     }
+  }
+
+  /**
+   * The crumbs a frontend draws: the content API's `breadcrumb`.
+   *
+   * Only those of the BreadcrumbList that ships: none where the head carries
+   * no structured data (a page without an address, or a graph script() could
+   * not encode), so the drawn trail never differs from the described one.
+   *
+   * @param list<array{name: string, url: string}>|null $trail
+   *   The trail (breadcrumb()).
+   * @param bool $ships
+   *   Whether the head carries the graph.
+   *
+   * @return list<array{name: string, url: ?string}>
+   *   Each crumb's name and address, NULL for a last crumb without one.
+   */
+  public static function crumbs(?array $trail, bool $ships): array {
+    return $ships ? array_map(static fn (array $crumb): array => [
+      'name' => $crumb['name'],
+      'url' => $crumb['url'] === '' ? NULL : $crumb['url'],
+    ], $trail ?? []) : [];
   }
 
   /**
@@ -1510,18 +1529,21 @@ final class Resolver {
   }
 
   /**
-   * The breadcrumb trail the page shows, and the components not read.
+   * The page's breadcrumb trail, and the components not read.
    *
-   * A failure of the whole reading costs the component values only: the
-   * head is built without them. A trail that cannot be built costs the
-   * trail only, reported as its breadcrumb's error.
+   * The trail is the page's place in the site, built for every page but the
+   * front page, whatever renders on it. A trail that cannot be built costs
+   * the trail only; a failure of the whole reading costs the component
+   * values only: the head is built without them.
    *
-   * @return array{0: list<array{name: string, url: string, home: bool}>|null, 1: list<array>, 2: list<string>, 3: bool}
-   *   The trail when a breadcrumb renders on the page, else NULL; what was
-   *   skipped (Sources::instances()); the labels of the parts of the
-   *   page's chrome read from their drafts (Sources::tree()); and whether
-   *   the page's or its template's tree holds a listing with a pager
-   *   (paged()).
+   * @return array{0: list<array{name: string, url: string, home: bool}>|null, 1: list<array>, 2: bool}
+   *   The trail (breadcrumb()): NULL on the front page, for fewer than two
+   *   crumbs, or when the builder failed or gave a trail that expires; what
+   *   was skipped of the page's own parts (Sources::instances(), and the
+   *   trail when it was left out); and
+   *   whether the page's or its template's tree holds a listing with a
+   *   pager (paged()). The page's chrome is not read: nothing in the head
+   *   comes from it.
    */
   private function trail(ContentEntityInterface $entity, bool $draft, bool $front, CacheableMetadata $cacheability): array {
     $log = fn (string $what, \Throwable $e) => $this->loggers->get('canvas_metatag')->warning('@what of @type @id could not be read: @message', [
@@ -1530,45 +1552,48 @@ final class Resolver {
       '@id' => $entity->id(),
       '@message' => $e->getMessage(),
     ]);
+    $paged = FALSE;
     try {
-      $tree = $this->sources->tree($entity, $draft, $cacheability);
-      [$instances, $skipped] = $this->sources->instances($tree);
+      [$instances, $skipped] = $this->sources->instances($this->sources->tree($entity, $draft, $cacheability));
+      try {
+        $paged = $this->paged($instances, $cacheability);
+      }
+      catch (\Throwable $e) {
+        // The page folds its page parameter away, as without a listing.
+        $log('The listings', $e);
+      }
     }
     catch (\Throwable $e) {
       $log('The components', $e);
-      return [NULL, [['uuid' => '', 'component' => '', 'label' => '', 'reason' => 'error']], [], FALSE];
+      $skipped = [['uuid' => '', 'component' => '', 'label' => '', 'reason' => 'error']];
     }
-    $drafts = array_values(array_filter(array_map(static fn (array $part): string => $part['owner'] === 'region' ? $part['draft'] : '', $tree)));
-    try {
-      $paged = $this->paged($instances, $cacheability);
+    // The front page has no trail. The trail never reads the tree, so it is
+    // built when the tree cannot be read too.
+    $trail = NULL;
+    if (!$front) {
+      try {
+        $trail = $this->breadcrumb($entity, $cacheability);
+        if ($trail === FALSE) {
+          $trail = NULL;
+          // No component: the dialog names the trail (skippedRows()).
+          $skipped[] = ['uuid' => '', 'component' => 'breadcrumb', 'label' => '', 'reason' => 'cacheability'];
+        }
+      }
+      catch (\Throwable $e) {
+        $log('The breadcrumb trail', $e);
+        $skipped[] = ['uuid' => '', 'component' => 'breadcrumb', 'label' => '', 'reason' => 'error'];
+      }
     }
-    catch (\Throwable $e) {
-      // The page folds its page parameter away, as without a listing.
-      $log('The listings', $e);
-      $paged = FALSE;
-    }
-    // The front page shows no trail.
-    $shown = $front ? [] : array_filter($instances, static fn (array $instance): bool => $instance['component'] === self::BREADCRUMB);
-    if ($shown === []) {
-      return [NULL, $skipped, $drafts, $paged];
-    }
-    try {
-      return [$this->breadcrumb($entity, $cacheability), $skipped, $drafts, $paged];
-    }
-    catch (\Throwable $e) {
-      $log('The breadcrumb trail', $e);
-      $part = array_intersect_key(reset($shown), array_flip(['uuid', 'component', 'label', 'owner']));
-      return [NULL, [...$skipped, $part + ['reason' => 'error']], $drafts, $paged];
-    }
+    return [$trail, $skipped, $paged];
   }
 
   /**
    * Whether the page's own tree, or its template's, holds a paged listing.
    *
    * A Views block (Canvas's `block.views_block.{view}-{display}` component)
-   * whose display has a pager that pages: full or mini. Not the page's
-   * chrome, which every page shares. UPSTREAM(canvas): the component id
-   * format and the Views pager option (ARCHITECTURE §11,
+   * whose display has a pager that pages: full or mini. The page's chrome,
+   * which every page shares, is never read. UPSTREAM(canvas): the component
+   * id format and the Views pager option (ARCHITECTURE §11,
    * CoupledHeadTest::testPagedListing).
    *
    * @param list<array{component: string, owner: string}> $instances
@@ -1578,7 +1603,7 @@ final class Resolver {
    */
   private function paged(array $instances, CacheableMetadata $cacheability): bool {
     foreach ($instances as $instance) {
-      if ($instance['owner'] === 'region' || !preg_match('/^block\.views_block\.([a-z0-9_]+)-([a-z0-9_]+)$/', $instance['component'], $match)) {
+      if (!preg_match('/^block\.views_block\.([a-z0-9_]+)-([a-z0-9_]+)$/', $instance['component'], $match)) {
         continue;
       }
       $view = $this->entityTypeManager->getStorage('view')->load($match[1]);
@@ -1627,19 +1652,21 @@ final class Resolver {
   /**
    * Drupal's breadcrumb trail for an entity's page, as a visitor gets it.
    *
-   * Built by the breadcrumb block's own builder, for the entity's route and
-   * the path visitors request (a path-based trail follows its aliases), as
-   * an anonymous visitor, in the entity's language: only tags and max-age
-   * are kept.
+   * Built by Drupal's breadcrumb manager (the breadcrumb block's builder),
+   * whatever renders on the page, for the entity's route and the path
+   * visitors request (a path-based trail follows its aliases), as an
+   * anonymous visitor, in the entity's language: only tags and max-age are
+   * kept.
    *
-   * @return list<array{name: string, url: string, home: bool}>|null
+   * @return list<array{name: string, url: string, home: bool}>|null|false
    *   Each crumb's name and absolute address on the public base, and whether
    *   it is the home page. Only the last may have no address; a crumb
    *   without a name is left out. NULL
    *   for fewer than two crumbs (a top-level page's "Home"): a trail of one
-   *   says nothing about where the page sits.
+   *   says nothing about where the page sits. FALSE for a trail that
+   *   expires: the builder's max-age is not permanent.
    */
-  private function breadcrumb(ContentEntityInterface $entity, CacheableMetadata $cacheability): ?array {
+  private function breadcrumb(ContentEntityInterface $entity, CacheableMetadata $cacheability): array|null|false {
     $language = $entity->language();
     $url = $entity->toUrl('canonical', ['language' => $language]);
     $name = $url->getRouteName();
@@ -1647,6 +1674,7 @@ final class Resolver {
     $request = $this->requestStack->getCurrentRequest();
     $base = (string) $request?->getBaseUrl();
     $path = $this->requestContext->getPathInfo();
+    $method = $this->requestContext->getMethod();
     // Another language than the request's: its aliases, its titles and its
     // "Home", negotiated from a request for the entity's own address.
     $other = $this->languageManager->isMultilingual() && array_filter(
@@ -1688,6 +1716,9 @@ final class Resolver {
         }
       }
       $this->requestContext->setPathInfo($own);
+      // As a visitor requests a page: the dialog's draft save is a PUT, and
+      // a path-based builder matches the parents' routes by the method.
+      $this->requestContext->setMethod('GET');
       $this->accountSwitcher->switchTo($this->anonymous);
       $switched = TRUE;
       $built = $this->breadcrumbs->build($match);
@@ -1701,6 +1732,7 @@ final class Resolver {
         $this->accountSwitcher->switchBack();
       }
       $this->requestContext->setPathInfo($path);
+      $this->requestContext->setMethod($method);
       if ($pushed) {
         $this->requestStack->pop();
         $this->languageManager->reset();
@@ -1710,8 +1742,29 @@ final class Resolver {
         }
       }
     }
-    $cacheability->addCacheTags($built->getCacheTags())->mergeCacheMaxAge($built->getCacheMaxAge());
+    // A trail that expires would make every page's head expire with it: it
+    // is left out, as a component value is (page-components "Component
+    // values never make the head uncacheable").
+    if ($built->getCacheMaxAge() !== Cache::PERMANENT) {
+      return FALSE;
+    }
+    $cacheability->addCacheTags($built->getCacheTags());
     $links = $built->getLinks();
+    // A parent that access hid. UPSTREAM(canvas): the access result of a
+    // page that is not published lacks the page's cache tag, so the trail
+    // does not depend on it (ARCHITECTURE §11). Each parent address that is
+    // an entity's alias adds that entity's own tag, so publishing it
+    // rebuilds the trail; a parent address with no alias (`/node`, `/page`,
+    // a prefix no page has) adds nothing. Walked on the alias, without a
+    // language prefix.
+    $parent = rtrim(is_string($alias) && str_starts_with($alias, '/') ? $alias : $this->aliasManager->getAliasByPath('/' . $url->getInternalPath(), $language->getId()), '/');
+    while (($parent = substr($parent, 0, (int) strrpos($parent, '/'))) !== '') {
+      $system = $this->aliasManager->getPathByAlias($parent, $language->getId());
+      $target = $system === $parent ? NULL : Url::fromUserInput($system);
+      if ($target?->isRouted() && preg_match('/^entity\.(\w+)\.canonical$/', $target->getRouteName(), $matched) && is_scalar($id = $target->getRouteParameters()[$matched[1]] ?? NULL)) {
+        $cacheability->addCacheTags([$matched[1] . ':' . $id]);
+      }
+    }
     $trail = [];
     foreach ($links as $at => $link) {
       $target = $link->getUrl();
@@ -1966,8 +2019,8 @@ final class Resolver {
       $cacheability->addCacheableDependency($share['file']);
     }
     // Draft values are previewed, never given a public address. A page read
-    // as a draft without one of its own (only its chrome may have one) shares
-    // what is live, at its public address.
+    // as a draft without one of its own (an editor's preview of a page with
+    // no unsaved changes) shares what is live, at its public address.
     $preview = $draft;
     if ($draft && $entity->getEntityTypeId() === 'canvas_page') {
       $own = $this->autoSaveManager->getAutoSaveEntity($entity);

@@ -15,6 +15,7 @@ use Drupal\canvas_metatag\Sources;
 use Drupal\canvas_metatag\Values;
 use Drupal\Core\Breadcrumb\Breadcrumb;
 use Drupal\Core\Breadcrumb\ChainBreadcrumbBuilderInterface;
+use Drupal\Core\Cache\Cache;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Entity\Entity\EntityViewDisplay;
@@ -39,6 +40,7 @@ use Drupal\Tests\canvas_metatag\Traits\PolicyNamesTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Psr\Log\AbstractLogger;
 use Symfony\Component\HttpFoundation\Request;
 
 // cspell:ignore Tarifs tarifs ville amet Canvasville Preise Accueil Résumé
@@ -1292,17 +1294,13 @@ final class ResolverTest extends CanvasKernelTestBase {
     $cacheability = $resolver->resolve($page)['cacheability'];
     $expected = [
       'canvas_page:' . $page->id(),
-      // The page's chrome, where a breadcrumb may show: the site's page
-      // variant setting, else the default theme's legacy regions.
-      'config:canvas.settings',
+      // Never the page's chrome: nothing in the head comes from it.
       'config:canvas_headless.settings',
       'config:canvas_metatag.site',
       // URL language negotiation decides the addresses (front-page).
       'config:language.negotiation',
-      'config:page_region_list',
       'config:system.date',
       'config:system.site',
-      'config:system.theme',
       'config:user.role.anonymous',
       'file:' . $files[0],
       'file:' . $files[1],
@@ -1513,7 +1511,10 @@ final class ResolverTest extends CanvasKernelTestBase {
   }
 
   /**
-   * The breadcrumb trail, where a breadcrumb renders.
+   * Every page's breadcrumb trail, whatever renders on it.
+   *
+   * Structured-data "Every page describes its place in the site";
+   * headless-head "The content API carries the page's breadcrumb trail".
    */
   public function testBreadcrumb(): void {
     $this->setSetting('canvas_metatag_public_base', 'https://www.example.org');
@@ -1525,18 +1526,13 @@ final class ResolverTest extends CanvasKernelTestBase {
       $this->container->get('entity_type.manager')->getStorage(Page::ENTITY_TYPE_ID)->resetCache();
       return Page::load($oak->id());
     };
-    $graph = fn (): array => self::graph($this->resolver()->resolve($load())['head']);
 
-    // No breadcrumb on the page: none in its structured data.
-    self::assertArrayNotHasKey('breadcrumb', $graph());
-    self::assertArrayNotHasKey('breadcrumb', $graph()['webpage']);
-
-    $this->createChrome([self::breadcrumb()]);
+    // No breadcrumb component anywhere: the page's place in the site, built
+    // by Drupal's own breadcrumb, on the public base. It follows the
+    // aliases, and leaves out the page itself.
     $path = $this->container->get('router.request_context')->getPathInfo();
     $result = $this->resolver()->resolve($load());
     $nodes = self::graph($result['head']);
-    // The trail visitors see, built by Drupal's own breadcrumb, on the public
-    // base: it follows the aliases, and leaves out the page itself.
     self::assertSame([
       '@type' => 'BreadcrumbList',
       '@id' => 'https://www.example.org/shop/lamps/oak#breadcrumb',
@@ -1547,21 +1543,38 @@ final class ResolverTest extends CanvasKernelTestBase {
       ],
     ], $nodes['breadcrumb']);
     self::assertSame(['@id' => 'https://www.example.org/shop/lamps/oak#breadcrumb'], $nodes['webpage']['breadcrumb']);
+    // The same crumbs for a frontend to draw, the last one's address null
+    // when it has none.
+    self::assertSame([
+      ['name' => 'Home', 'url' => 'https://www.example.org/'],
+      ['name' => 'Shop', 'url' => 'https://www.example.org/shop'],
+      ['name' => 'Lamps', 'url' => 'https://www.example.org/shop/lamps'],
+    ], $result['breadcrumb']);
     // It starts at the home page, which a result's address says with its
     // host.
     self::assertTrue($result['schema']['trail_home']);
-    // The head is rebuilt when the chrome changes, and never varies by user.
+    // The head is rebuilt when a page of the trail changes, and never varies
+    // by user or by path.
     $tags = $result['cacheability']->getCacheTags();
-    self::assertContains('config:canvas.page_variant.chrome', $tags);
-    self::assertContains('config:canvas.settings', $tags);
+    self::assertContains('canvas_page:' . $shop->id(), $tags);
+    self::assertContains('canvas_page:' . $lamps->id(), $tags);
+    // Every parent is in the trail: no page's save but theirs rebuilds it.
+    self::assertNotContains('canvas_page_list', $tags);
+    self::assertSame(Cache::PERMANENT, $result['cacheability']->getCacheMaxAge());
     self::assertSame([], array_filter($result['cacheability']->getCacheContexts(), static fn (string $context): bool => str_starts_with($context, 'user') || str_starts_with($context, 'url.path')));
     self::assertSame([], $result['schema']['skipped_parts']);
     // The request's own path is left as it was.
     self::assertSame($path, $this->container->get('router.request_context')->getPathInfo());
+    // The dialog's draft save is a PUT: the trail is the one a visitor's
+    // request gets, and the request's method is left as it was.
+    $this->container->get('router.request_context')->setMethod('PUT');
+    self::assertSame(['Home', 'Shop', 'Lamps'], array_column($this->resolver()->resolve($load())['breadcrumb'], 'name'));
+    self::assertSame('PUT', $this->container->get('router.request_context')->getMethod());
+    $this->container->get('router.request_context')->setMethod('GET');
 
     // A draft's trail follows the alias it will be published with, as the
     // dialog's address line does.
-    $brass = $this->createPage(['title' => 'Brass lamp', 'path' => ['alias' => '']]);
+    $brass = $this->createPage(['title' => 'Brass lamp', 'status' => FALSE, 'path' => ['alias' => '']]);
     $brass->set('path', ['alias' => '/shop/lamps/brass']);
     self::assertSame(['Home', 'Shop', 'Lamps'], array_column(self::graph($this->resolver()->resolve($brass, TRUE)['head'])['breadcrumb']['itemListElement'], 'name'));
     // Also when the stored alias is in other letters: aliases are stored
@@ -1571,9 +1584,24 @@ final class ResolverTest extends CanvasKernelTestBase {
     self::assertSame(['Home', 'Shop', 'Lamps'], array_column(self::graph($this->resolver()->resolve($valo, TRUE)['head'])['breadcrumb']['itemListElement'] ?? [], 'name'));
 
     // A top-level page's trail is "Home" alone: it says nothing, so there is
-    // none.
+    // none, and no crumbs for a frontend.
     $this->container->get('entity_type.manager')->getStorage(Page::ENTITY_TYPE_ID)->resetCache();
-    self::assertArrayNotHasKey('breadcrumb', self::graph($this->resolver()->resolve(Page::load($shop->id()))['head']));
+    $top = $this->resolver()->resolve(Page::load($shop->id()));
+    self::assertArrayNotHasKey('breadcrumb', self::graph($top['head']));
+    self::assertArrayNotHasKey('breadcrumb', self::graph($top['head'])['webpage']);
+    self::assertSame([], $top['breadcrumb']);
+    // A path whose parents are no pages: a page without an alias (`/page`
+    // has no route) and one under a prefix no page has. No page's save but
+    // its own rebuilds their heads.
+    foreach (['', '/complex/products/oak-desk-lamp'] as $alias) {
+      $loose = $this->resolver()->resolve($this->createPage(['title' => 'Loose', 'path' => ['alias' => $alias]]));
+      self::assertSame([], $loose['breadcrumb']);
+      $tags = $loose['cacheability']->getCacheTags();
+      self::assertSame([], array_intersect(['canvas_page_list', 'node_list'], $tags));
+      $checksum = $this->container->get('cache_tags.invalidator.checksum')->getCurrentChecksum($tags);
+      $this->createPage(['title' => 'Elsewhere', 'path' => ['alias' => '']]);
+      self::assertTrue($this->container->get('cache_tags.invalidator.checksum')->isValid($checksum, $tags));
+    }
 
     // The trail an anonymous visitor gets, whoever asks: an editor who may
     // see the unpublished "Lamps" does not get it in the trail.
@@ -1583,8 +1611,18 @@ final class ResolverTest extends CanvasKernelTestBase {
     $result = $this->resolver()->resolve($load());
     self::assertSame(['Home', 'Shop'], array_column(self::graph($result['head'])['breadcrumb']['itemListElement'], 'name'));
     self::assertSame([], array_filter($result['cacheability']->getCacheContexts(), static fn (string $context): bool => str_starts_with($context, 'user')));
+    // Access hid a parent without saying which: its address names it, so
+    // publishing it rebuilds the head, which then names it. No other page's
+    // save does.
+    $tags = $result['cacheability']->getCacheTags();
+    self::assertContains('canvas_page:' . $lamps->id(), $tags);
+    self::assertSame([], array_intersect(['canvas_page_list', 'node_list'], $tags));
+    $checksums = $this->container->get('cache_tags.invalidator.checksum');
+    $checksum = $checksums->getCurrentChecksum($tags);
     $lamps->setPublished()->save();
+    self::assertFalse($checksums->isValid($checksum, $tags));
     $this->forgetAccess();
+    self::assertSame(['Home', 'Shop', 'Lamps'], array_column(self::graph($this->resolver()->resolve($load())['head'])['breadcrumb']['itemListElement'], 'name'));
 
     // A translation's trail is in its language, from a request in another:
     // its aliases, its titles, its "Home" and its addresses.
@@ -1605,7 +1643,10 @@ final class ResolverTest extends CanvasKernelTestBase {
       ->set('negotiation.language_interface.enabled', ['language-session' => -10, 'language-url' => -8])
       ->save();
     self::assertTrue($this->container->get('request_stack')->getCurrentRequest()->hasSession());
-    $crumbs = self::graph($this->resolver()->resolve($french)['head'])['breadcrumb']['itemListElement'];
+    $resolved = $this->resolver()->resolve($french);
+    $crumbs = self::graph($resolved['head'])['breadcrumb']['itemListElement'];
+    // Every parent is there: the language's prefix is no missing parent.
+    self::assertNotContains('canvas_page_list', $resolved['cacheability']->getCacheTags());
     self::assertSame([
       ['Accueil', 'https://www.example.org/fr'],
       ['Boutique', 'https://www.example.org/fr/boutique'],
@@ -1628,15 +1669,20 @@ final class ResolverTest extends CanvasKernelTestBase {
     self::assertSame(['Accueil', 'Boutique', 'Lampes'], array_column(self::graph($this->resolver()->resolve($load()->getTranslation('fr'))['head'])['breadcrumb']['itemListElement'] ?? [], 'name'));
     self::assertSame('en', $this->container->get('language_manager')->getCurrentLanguage()->getId());
 
-    // The front page shows no trail.
+    // The front page has no trail.
     $this->config('system.site')->set('page.front', '/page/' . $oak->id())->save();
-    self::assertArrayNotHasKey('breadcrumb', $graph());
+    $result = $this->resolver()->resolve($load());
+    self::assertArrayNotHasKey('breadcrumb', self::graph($result['head']));
+    self::assertSame([], $result['breadcrumb']);
   }
 
   /**
-   * A breadcrumb in the page's own tree or in its template gives the trail.
+   * The trail does not depend on a breadcrumb being placed.
+   *
+   * A node shown through a template that places none gets it; a page that
+   * places one gets the same one trail.
    */
-  public function testBreadcrumbPlacement(): void {
+  public function testBreadcrumbWithoutComponent(): void {
     $this->createPage(['title' => 'Shop', 'path' => ['alias' => '/shop']]);
     $this->createPage(['title' => 'Lamps', 'path' => ['alias' => '/shop/lamps']]);
     $page = $this->createPage([
@@ -1644,12 +1690,14 @@ final class ResolverTest extends CanvasKernelTestBase {
       'path' => ['alias' => '/shop/lamps/oak'],
       'components' => [self::breadcrumb()],
     ]);
-    self::assertSame(['Home', 'Shop', 'Lamps'], array_column(self::graph($this->resolver()->resolve($page)['head'])['breadcrumb']['itemListElement'] ?? [], 'name'));
+    $graph = self::graph($this->resolver()->resolve($page)['head']);
+    self::assertSame(['Home', 'Shop', 'Lamps'], array_column($graph['breadcrumb']['itemListElement'] ?? [], 'name'));
+    self::assertCount(1, array_filter($graph, static fn (array $node): bool => ($node['@type'] ?? '') === 'BreadcrumbList'));
     ContentTemplate::create([
       'content_entity_type_id' => 'node',
       'content_entity_type_bundle' => 'article',
       'content_entity_type_view_mode' => 'full',
-      'component_tree' => [self::breadcrumb()],
+      'component_tree' => [self::placed('aaaaaaaa-0000-4000-8000-0000000000d1', 'sdc.canvas_test_sdc.props-no-slots', ['heading' => 'Review'])],
       'status' => TRUE,
     ])->save();
     $node = Node::create([
@@ -1659,7 +1707,9 @@ final class ResolverTest extends CanvasKernelTestBase {
       'path' => ['alias' => '/shop/lamps/review'],
     ]);
     $node->save();
-    self::assertSame(['Home', 'Shop', 'Lamps'], array_column(self::graph($this->resolver()->resolve($node)['head'])['breadcrumb']['itemListElement'] ?? [], 'name'));
+    $result = $this->resolver()->resolve($node);
+    self::assertSame(['Home', 'Shop', 'Lamps'], array_column(self::graph($result['head'])['breadcrumb']['itemListElement'] ?? [], 'name'));
+    self::assertSame([], $result['schema']['skipped_parts']);
   }
 
   /**
@@ -1667,7 +1717,6 @@ final class ResolverTest extends CanvasKernelTestBase {
    */
   public function testCrumbs(): void {
     $this->setSetting('canvas_metatag_public_base', 'https://www.example.org');
-    $this->createChrome([self::breadcrumb()]);
     $page = $this->createPage(['title' => 'Oak desk lamp', 'path' => ['alias' => '/shop/oak']]);
     // A contributed builder: a crumb without a link, a nameless one, one on
     // another site, and the page itself without a link.
@@ -1688,6 +1737,13 @@ final class ResolverTest extends CanvasKernelTestBase {
       ['@type' => 'ListItem', 'position' => 2, 'name' => 'Partner', 'item' => 'https://partner.example.com/lamps'],
       ['@type' => 'ListItem', 'position' => 3, 'name' => 'Oak desk lamp'],
     ], self::graph($result['head'])['breadcrumb']['itemListElement']);
+    // For a frontend, the same crumbs: a crumb on another site keeps its own
+    // address, and the last crumb's is null.
+    self::assertSame([
+      ['name' => 'Home', 'url' => 'https://www.example.org/'],
+      ['name' => 'Partner', 'url' => 'https://partner.example.com/lamps'],
+      ['name' => 'Oak desk lamp', 'url' => NULL],
+    ], $result['breadcrumb']);
     self::assertTrue($result['schema']['trail_home']);
     // A trail that does not start at the home page says so.
     $builder = $this->createMock(ChainBreadcrumbBuilderInterface::class);
@@ -1700,6 +1756,23 @@ final class ResolverTest extends CanvasKernelTestBase {
     $result = $this->container->get(Resolver::class)->resolve(Page::load($page->id()));
     self::assertSame(['Partner', 'Oak desk lamp'], array_column(self::graph($result['head'])['breadcrumb']['itemListElement'], 'name'));
     self::assertFalse($result['schema']['trail_home']);
+
+    // A trail that expires would make every page's head expire: it is left
+    // out, as a component value is, and reported with no component to name.
+    $builder = $this->createMock(ChainBreadcrumbBuilderInterface::class);
+    $builder->method('build')->willReturn((new Breadcrumb())->setLinks([
+      Link::createFromRoute('Home', '<front>'),
+      Link::createFromRoute('Shop', '<front>'),
+    ])->mergeCacheMaxAge(60));
+    $this->container->set('breadcrumb', $builder);
+    $this->container->set(Resolver::class, NULL);
+    $result = $this->container->get(Resolver::class)->resolve(Page::load($page->id()));
+    self::assertArrayNotHasKey('breadcrumb', self::graph($result['head']));
+    self::assertSame([], $result['breadcrumb']);
+    self::assertSame(Cache::PERMANENT, $result['cacheability']->getCacheMaxAge());
+    self::assertSame([
+      ['uuid' => '', 'component' => 'breadcrumb', 'label' => '', 'reason' => 'cacheability'],
+    ], $result['schema']['skipped_parts']);
   }
 
   /**
@@ -1725,19 +1798,25 @@ final class ResolverTest extends CanvasKernelTestBase {
     $this->container->get('config.factory')->reset($name);
     $this->container->get('entity_type.manager')->getStorage('content_template')->resetCache();
     self::assertNotNull(ContentTemplate::load($template->id()));
-    $node = Node::create(['type' => 'article', 'title' => 'Hello', 'status' => TRUE]);
+    $this->createPage(['title' => 'Shop', 'path' => ['alias' => '/shop']]);
+    $node = Node::create([
+      'type' => 'article',
+      'title' => 'Hello',
+      'status' => TRUE,
+      'path' => ['alias' => '/shop/hello'],
+    ]);
     $node->save();
     $result = $this->resolver()->resolve($node);
     self::assertSame('Hello | Example', $result['head']['title']);
     self::assertSame('Hello', self::graph($result['head'])['webpage']['name']);
     self::assertSame([['uuid' => '', 'component' => '', 'label' => '', 'reason' => 'error']], $result['schema']['skipped_parts']);
+    // The trail never depended on the components: it is kept.
+    self::assertSame(['Home', 'Shop'], array_column(self::graph($result['head'])['breadcrumb']['itemListElement'] ?? [], 'name'));
 
-    // One instance on a version that is gone, next to the breadcrumb: it is
-    // reported, what is inside it is left out with it, and the rest of the
-    // head ships with its trail.
+    // One instance on a version that is gone: it is reported, what is
+    // inside it is left out with it, and the rest of the head ships with its
+    // trail.
     $broken = 'aaaaaaaa-0000-4000-8000-00000000000b';
-    $this->createChrome([self::breadcrumb()]);
-    $this->createPage(['title' => 'Shop', 'path' => ['alias' => '/shop']]);
     $page = $this->createPage([
       'title' => 'Lamps',
       'path' => ['alias' => '/shop/lamps'],
@@ -1767,26 +1846,44 @@ final class ResolverTest extends CanvasKernelTestBase {
    * A trail that cannot be built costs the trail only.
    */
   public function testBrokenTrail(): void {
-    $this->createChrome([self::breadcrumb()]);
     $this->createPage(['title' => 'Shop', 'path' => ['alias' => '/shop']]);
-    $page = $this->createPage(['title' => 'Lamps', 'path' => ['alias' => '/shop/lamps']]);
+    $page = $this->createPage([
+      'title' => 'Lamps',
+      'path' => ['alias' => '/shop/lamps'],
+      'components' => [self::placed('aaaaaaaa-0000-4000-8000-0000000000d2', 'sdc.canvas_test_sdc.props-no-slots', ['heading' => 'Lamps'])],
+    ]);
     // A builder that fails, as a contributed one may.
     $builder = $this->createMock(ChainBreadcrumbBuilderInterface::class);
     $builder->method('build')->willThrowException(new \RuntimeException('No trail.'));
     $this->container->set('breadcrumb', $builder);
     $this->container->set(Resolver::class, NULL);
+    $log = new class() extends AbstractLogger {
+
+      /**
+       * Every record, as "channel: message".
+       *
+       * @var list<string>
+       */
+      public array $records = [];
+
+      /**
+       * {@inheritdoc}
+       */
+      public function log($level, string|\Stringable $message, array $context = []): void {
+        $this->records[] = $context['channel'] . ': ' . strtr((string) $message, array_filter($context, is_scalar(...)));
+      }
+
+    };
+    $this->container->get('logger.factory')->addLogger($log);
     $result = $this->container->get(Resolver::class)->resolve(Page::load($page->id()));
+    self::assertContains('canvas_metatag: The breadcrumb trail of canvas_page ' . $page->id() . ' could not be read: No trail.', $log->records);
     self::assertSame('Lamps | Example', $result['head']['title']);
     self::assertArrayNotHasKey('breadcrumb', self::graph($result['head']));
-    // The components were read: only the breadcrumb is reported.
+    self::assertSame([], $result['breadcrumb']);
+    // The components were read: only the trail is reported, with no
+    // component to name, and logged.
     self::assertSame([
-      [
-        'uuid' => 'bbbbbbbb-0000-4000-8000-000000000001',
-        'component' => 'block.system_breadcrumb_block',
-        'label' => (string) Component::load('block.system_breadcrumb_block')->label(),
-        'owner' => 'region',
-        'reason' => 'error',
-      ],
+      ['uuid' => '', 'component' => 'breadcrumb', 'label' => '', 'reason' => 'error'],
     ], $result['schema']['skipped_parts']);
   }
 

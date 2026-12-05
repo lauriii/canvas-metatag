@@ -1107,28 +1107,30 @@ final class Sources {
    *
    * What Canvas renders: a Canvas page's own tree, or a node's template tree
    * with the node's content in each exposed slot, merged as
-   * ContentTemplate::build() does it; then the page variant the entity
-   * resolves to, else the default theme's legacy page regions
-   * (CanvasPageVariant).
+   * ContentTemplate::build() does it; with the chrome, also the page variant
+   * the entity resolves to, else the default theme's legacy page regions
+   * (CanvasPageVariant), as published.
    *
    * @param \Drupal\Core\Entity\ContentEntityInterface $entity
    *   A Canvas page (or its draft), or a node shown through its template.
    * @param bool $draft
-   *   Read the drafts of the template and the page's chrome, as previews do.
+   *   Read the template's draft, as previews do.
    * @param \Drupal\Core\Cache\CacheableMetadata $cacheability
    *   Collects what the trees depend on.
+   * @param bool $chrome
+   *   Also read the page's chrome. Only the site's identity links follow it
+   *   (Publisher); the head reads the page's own parts.
    *
-   * @return list<array{list: \Drupal\canvas\Plugin\Field\FieldType\ComponentTreeItemList, owner: 'page'|'template'|'region', host: ?\Drupal\Core\Entity\ContentEntityInterface, item: list<string>, draft: string}>
+   * @return list<array{list: \Drupal\canvas\Plugin\Field\FieldType\ComponentTreeItemList, owner: 'page'|'template'|'region', host: ?\Drupal\Core\Entity\ContentEntityInterface, item: list<string>}>
    *   Each tree with its owner, the entity its fields are read from (none
-   *   for the page's chrome), the instances the node placed in its own slots
-   *   (`item`) and, for a template or a part of the chrome read from its
-   *   draft, the label of what the draft is of (`draft`, else '').
+   *   for the page's chrome) and the instances the node placed in its own
+   *   slots (`item`).
    *
    * @throws \Throwable
    *   When Canvas could not build a tree: its own rendering fails the same
    *   way.
    */
-  public function tree(ContentEntityInterface $entity, bool $draft, CacheableMetadata $cacheability): array {
+  public function tree(ContentEntityInterface $entity, bool $draft, CacheableMetadata $cacheability, bool $chrome = FALSE): array {
     $trees = [];
     $template = NULL;
     if ($entity->getEntityTypeId() === 'canvas_page') {
@@ -1137,18 +1139,15 @@ final class Sources {
         'owner' => 'page',
         'host' => $entity,
         'item' => [],
-        'draft' => '',
       ];
     }
     else {
       $template = ContentTemplate::loadForEntity($entity, 'full');
-      $drafted = '';
       if ($template !== NULL && $draft) {
         $auto_save = $this->autoSaveManager->getAutoSaveEntity($template);
         $cacheability->addCacheableDependency($auto_save);
         if ($auto_save->entity instanceof ContentTemplate) {
           $template = $auto_save->entity;
-          $drafted = (string) $template->label();
         }
         // A template is previewed as if it were published.
         if (!$template->status()) {
@@ -1191,42 +1190,25 @@ final class Sources {
             }
           }
         }
-        $trees[] = ['list' => $list, 'owner' => 'template', 'host' => $entity, 'item' => $own, 'draft' => $drafted];
+        $trees[] = ['list' => $list, 'owner' => 'template', 'host' => $entity, 'item' => $own];
       }
+    }
+    if (!$chrome) {
+      return $trees;
     }
     // The page's chrome: the variant that resolves, else the legacy regions.
     $cacheability->addCacheableDependency($this->configFactory->get('canvas.settings'));
     $variant = $this->pageVariants->resolve($entity, $template);
     if ($variant !== NULL) {
       $cacheability->addCacheableDependency($variant);
-      $drafted = '';
-      // A preview shows the variant's draft when it is valid
-      // (PageVariantResolver::resolve()): a change to it rebuilds the head.
-      if ($draft) {
-        $cacheability->addCacheableDependency($this->autoSaveManager->getAutoSaveEntity($variant));
-        $preview = $this->pageVariants->resolvePreviewVariant($variant);
-        $drafted = $preview !== $variant ? (string) $variant->label() : '';
-        $variant = $preview;
-      }
-      $trees[] = self::chrome($variant->getComponentTree(), $drafted);
+      $trees[] = self::chrome($variant->getComponentTree());
       return $trees;
     }
     $cacheability->addCacheTags($this->entityTypeManager->getDefinition('page_region')->getListCacheTags())
       ->addCacheTags(['config:system.theme']);
     foreach (PageRegion::loadForTheme((string) $this->configFactory->get('system.theme')->get('default')) as $region) {
       $cacheability->addCacheableDependency($region);
-      // A preview shows a region's draft when it is valid, as
-      // CanvasPageVariant does.
-      $drafted = '';
-      if ($draft) {
-        $auto_save = $this->autoSaveManager->getAutoSaveEntity($region);
-        $cacheability->addCacheableDependency($auto_save);
-        if ($auto_save->entity instanceof PageRegion && count($auto_save->entity->getTypedData()->validate()) === 0) {
-          $region = $auto_save->entity;
-          $drafted = (string) $region->label();
-        }
-      }
-      $trees[] = self::chrome($region->getComponentTree(), $drafted);
+      $trees[] = self::chrome($region->getComponentTree());
     }
     return $trees;
   }
@@ -1249,8 +1231,8 @@ final class Sources {
   /**
    * A tree of the page's chrome, as tree() gives it.
    */
-  private static function chrome(ComponentTreeItemList $list, string $draft): array {
-    return ['list' => $list, 'owner' => 'region', 'host' => NULL, 'item' => [], 'draft' => $draft];
+  private static function chrome(ComponentTreeItemList $list): array {
+    return ['list' => $list, 'owner' => 'region', 'host' => NULL, 'item' => []];
   }
 
   /**

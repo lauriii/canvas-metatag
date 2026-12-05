@@ -217,6 +217,11 @@ in its place.
 - **WHEN** an editor types "Pricing plans" into the title of a page whose ending is the site's name "Example"
 - **THEN** the preview MUST show "Pricing plans | Example"
 
+#### Scenario: A page under another
+
+- **WHEN** an editor opens the Search view of "Our team" at `/about/team`, under "About us", on a page that places no breadcrumb component
+- **THEN** the preview's address MUST read the host, then "About us" (the page's trail, less its first crumb, the home page), each isolated
+
 #### Scenario: A new alias in Page data
 
 - **WHEN** an editor changes the page's URL alias in Canvas and has not saved it

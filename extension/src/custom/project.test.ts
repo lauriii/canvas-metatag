@@ -47,6 +47,9 @@ describe('items are listed as sentences', () => {
     expect(sentence({ '@type': 'Book', name: 'The Quiet Orchard' }, R)).toBe('The Quiet Orchard, a book.');
     expect(sentence({ '@type': 'Book', isbn: '1' }, R)).toBe('A book with 1 detail.');
     expect(sentence({ '@type': 'ItemList', itemListElement: [{}, {}] }, R)).toBe('A list of 2 items.');
+    // A trail by its crumbs, as Checks names it; without names, its length.
+    expect(sentence({ '@type': 'BreadcrumbList', itemListElement: [{ name: 'Jobs' }, { name: 'Open roles' }] }, R)).toBe('A breadcrumb trail: Jobs › Open roles.');
+    expect(sentence({ '@type': 'BreadcrumbList', itemListElement: [{}] }, R)).toBe('A list of 1 item.');
     // Names of fields and facts read as what they are filled with.
     expect(sentence({ '@type': 'Book', name: '{title}{sep}{site}' }, R, undefined, (text) => text.replace('{title}', 'Oak').replace('{sep}', ' | ').replace('{site}', 'Acme'))).toBe('Oak | Acme, a book.');
   });

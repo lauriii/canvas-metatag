@@ -317,11 +317,12 @@ test('a kind this site no longer knows is said, and the page stays a web page', 
   await expect(sheet(frame, 'Checks').getByText('Choose what this page is')).toBeVisible();
 });
 
-test('a page that shows a breadcrumb describes its trail; one that does not, none', async ({ page }) => {
+test('a page under another describes its trail, with no breadcrumb placed; a top-level one, none', async ({ page }) => {
   const frame = await schema(page, PAGES.trail.id);
   // The line the search feature gets: Home › About us is two items.
   await expect(stage(frame).locator('[data-line^="breadcrumb|"]')).toContainText('Breadcrumb');
   await expect(stage(frame).locator('[data-line^="breadcrumb|"]')).toHaveAttribute('data-verdict', 'ready');
+  await expect(stage(frame).locator('[data-line^="breadcrumb|"]')).toContainText('Can show');
   // Output lists the trail as this page's own.
   await button(frame, UI.schema.code).click();
   const row = sheet(frame, 'Output').locator('.seo-outline-row').filter({ hasText: 'BreadcrumbList' });
@@ -334,12 +335,16 @@ test('a page that shows a breadcrumb describes its trail; one that does not, non
   const state = await seoState(page, pageQuery(PAGES.trail.id));
   expect(JSON.stringify(state.resolved)).toContain('"name":"About us"');
 
-  // The pricing page shows none.
+  // The pricing page is top-level: its trail is "Home" alone, so none.
   const other = await schema(page, PAGES.pricing.id);
   await expect(stage(other).locator('[data-line^="breadcrumb|"]')).toHaveCount(0);
+  // Nor do Checks say anything about a trail.
+  await button(other, UI.tab.checks).click();
+  await expect(sheet(other, 'Checks')).toBeVisible();
+  await expect(sheet(other, 'Checks').getByText(/breadcrumb/i)).toHaveCount(0);
 });
 
-test('a trail added by hand is a line of its own, with a way to what it needs', async ({ page }) => {
+test('a trail added by hand beside the page\'s own is to remove; on a top-level page, a line of its own', async ({ page }) => {
   const id = PAGES.trail.id;
   // An id of another site that ends as the module's does: still the editor's.
   const trail = { '@type': 'BreadcrumbList', '@id': 'https://other.example/#breadcrumb', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Team' }] };
@@ -353,31 +358,116 @@ test('a trail added by hand is a line of its own, with a way to what it needs', 
     // The host and each crumb isolated on their own.
     await expect(address.locator('bdi')).toHaveText([/^[^ ]+$/, 'About us']);
 
+    // The page's own trail is the one line: none for the one added by hand,
+    // and no claim that its names match the page.
     await tab(frame, UI.tab.schema).click();
-    await expect(stage(frame).locator('[data-line^="breadcrumb|"]')).toHaveCount(2);
-    const hand = stage(frame).locator('[data-line="breadcrumb|https://other.example/#breadcrumb"]');
-    const module = stage(frame).locator('[data-line^="breadcrumb|"][data-line$="#breadcrumb"]:not([data-line*="other.example"])');
-    // The module's own trail: where it comes from, nothing to meet.
+    const module = stage(frame).locator('[data-line^="breadcrumb|"]');
+    await expect(module).toHaveCount(1);
+    await expect(module).toHaveAttribute('data-line', /\/about\/team#breadcrumb$/);
     await expect(module).toContainText('Breadcrumb');
     await expect(module).not.toContainText('added by hand');
+    await expect(stage(frame).getByText('The facts you set match the page.')).toHaveCount(0);
+    // The module's own trail: where it comes from, nothing to meet.
     await module.getByRole('button').click();
     const own = frame.getByRole('dialog', { name: 'Breadcrumb', exact: true });
-    await expect(own).toContainText("It is the site's own breadcrumb, as visitors see it on the published page, and changes when the page moves in the site.");
+    await expect(own).toContainText('Where the page sits in your site');
+    await expect(own).toContainText('It changes when the page moves. Search engines decide whether to show it.');
     await expect(own.getByRole('button', { name: /^Edit/ })).toHaveCount(0);
     await page.keyboard.press('Escape');
-    // The hand-added one says so, and what it needs.
-    await expect(hand).toContainText('Breadcrumb (added by hand)');
+
+    // In Checks, the one added by hand is to remove, in one click; its names
+    // need not be on the page, and what it would need is not asked.
+    await button(frame, UI.tab.checks).click();
+    const checks = sheet(frame, 'Checks');
+    const row = checks.getByRole('listitem').filter({ hasText: 'Remove the breadcrumb trail added by hand' });
+    await expect(row).toContainText('This page already describes its trail, from where it sits in your site.');
+    await expect(checks.getByText(/Couldn't find “Team”/)).toHaveCount(0);
+    await expect(checks.getByText(/second named item/)).toHaveCount(0);
+    await expect(row.getByRole('button', { name: /^Show/ })).toBeVisible();
+    await row.getByRole('button', { name: 'Remove it' }).click();
+    await expect.poll(async () => (await draft(page, id) as { custom?: string } | undefined)?.custom ?? '').toBe('');
+    await button(frame, 'Undo').click();
+    await expect.poll(async () => (await draft(page, id) as { custom?: string } | undefined)?.custom ?? '').toContain('other.example');
+
+    // In the sheet, its line says it is not needed, never "Can show", and its
+    // form offers the removal.
+    const fresh = await schema(page, id);
+    await button(fresh, UI.tab.checks).click();
+    await sheet(fresh, 'Checks').getByRole('listitem').filter({ hasText: 'Remove the breadcrumb trail added by hand' }).getByRole('button', { name: /^Show/ }).click();
+    const added = sheet(fresh, UI.schema.ownJsonLd);
+    const verdict = added.locator('.seo-cverdicts li').filter({ hasText: 'Breadcrumb' });
+    await expect(verdict).toHaveAttribute('data-verdict', 'not_needed');
+    await expect(verdict).toContainText('Not needed: the page already describes its trail');
+    await expect(added.getByText('Can show')).toHaveCount(0);
+    // Nothing asks to complete it.
+    await expect(added.getByText('Needed for Breadcrumb')).toHaveCount(0);
+    await verdict.getByRole('button', { name: 'Remove this trail' }).click();
+    await expect.poll(async () => (await draft(page, id) as { custom?: string } | undefined)?.custom ?? '').toBe('');
+
+    // Three pasted on one line: each row named by its crumbs. Removing the
+    // last leaves the others as written; removing the first keeps the focus
+    // on the row that stays.
+    const careers = { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Careers' }] };
+    const jobs = { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Jobs' }] };
+    const lamps = { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Plain lamps' }] };
+    await writeDraft(page, `canvas_page/${id}`, `layout/canvas_page/${id}`, { schema: { custom: JSON.stringify([careers, jobs, lamps]) } });
+    const three = await schema(page, id);
+    await button(three, UI.tab.checks).click();
+    const rows = sheet(three, 'Checks').getByRole('listitem');
+    await rows.filter({ hasText: 'Remove the breadcrumb trail “Plain lamps” added by hand' }).getByRole('button', { name: 'Remove it' }).click();
+    await expect.poll(async () => (await draft(page, id) as { custom?: string } | undefined)?.custom ?? '').toBe(JSON.stringify([careers, jobs]));
+    const first = rows.filter({ hasText: 'Remove the breadcrumb trail “Careers” added by hand' });
+    await first.getByRole('button', { name: 'Remove it' }).focus();
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await draft(page, id) as { custom?: string } | undefined)?.custom ?? '').toBe(JSON.stringify([jobs]));
+    // The report of the save renames the row that stays: focus stays on it.
+    const left = rows.filter({ hasText: 'Remove the breadcrumb trail added by hand' });
+    await expect(left).toHaveCount(1);
+    await expect(left.locator('.seo-check-title')).toBeFocused();
+  } finally {
+    await writeDraft(page, `canvas_page/${id}`, `layout/canvas_page/${id}`, {});
+  }
+
+  // A top-level page has no trail of its own: the one added by hand is its
+  // line, and says what it needs.
+  const top = PAGES.checks.id;
+  await writeDraft(page, `canvas_page/${top}`, `layout/canvas_page/${top}`, { schema: { custom: JSON.stringify({ ...trail, '@id': '#trail' }) } });
+  try {
+    const frame = await schema(page, top);
+    const hand = stage(frame).locator('[data-line^="breadcrumb|"]');
+    await expect(hand).toHaveCount(1);
     await expect(hand).toContainText('Needs a second named item');
     await hand.getByRole('button').click();
-    const proof = frame.getByRole('dialog', { name: 'Breadcrumb (added by hand)' });
+    const proof = frame.getByRole('dialog', { name: 'Breadcrumb' });
     await expect(proof).toContainText('With a second named item, it can show in results.');
     // Its proof shows the crumbs it has, each isolated.
     await expect(proof.locator('.seo-proof-facts bdi')).toHaveText(['Team']);
-    // Its fix is where it was added.
-    await proof.getByRole('button', { name: 'Edit the breadcrumb trail you added by hand' }).click();
+    // Its fix is where it was added, beside Documentation.
+    const foot = proof.locator('.seo-proof-foot').last();
+    await expect(foot.getByRole('button', { name: 'Documentation' })).toBeVisible();
+    await expect(foot.getByRole('button', { name: 'Edit the breadcrumb trail you added by hand' })).toBeVisible();
+    await foot.getByRole('button', { name: 'Edit the breadcrumb trail you added by hand' }).click();
     await expect(sheet(frame, UI.schema.ownJsonLd)).toBeVisible();
+
+    // Two pasted without an @id, as trails usually are: each found by its
+    // place, each proof with its own crumbs, and what each needs said for it.
+    const careers = { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Careers' }] };
+    const jobs = { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Jobs' }] };
+    await writeDraft(page, `canvas_page/${top}`, `layout/canvas_page/${top}`, { schema: { custom: JSON.stringify([careers, jobs]) } });
+    const again = await schema(page, top);
+    const lines = stage(again).locator('[data-line^="breadcrumb|"]');
+    await expect(lines).toHaveCount(2);
+    for (const [at, name] of [[0, 'Careers'], [1, 'Jobs']] as const) {
+      await expect(lines.nth(at)).toContainText('Needs a second named item');
+      await lines.nth(at).getByRole('button').click();
+      await expect(again.getByRole('dialog').locator('.seo-proof-facts bdi')).toHaveText([name]);
+      await page.keyboard.press('Escape');
+    }
+    await button(again, UI.tab.checks).click();
+    await expect(sheet(again, 'Checks').getByText('Add a second named item to your breadcrumb trail')).toHaveCount(2);
+    await expect(sheet(again, 'Checks').getByText('You added this breadcrumb trail by hand. It can show in results once it has one.').first()).toBeVisible();
   } finally {
-    await writeDraft(page, `canvas_page/${id}`, `layout/canvas_page/${id}`, {});
+    await writeDraft(page, `canvas_page/${top}`, `layout/canvas_page/${top}`, {});
   }
 });
 

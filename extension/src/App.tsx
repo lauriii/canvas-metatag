@@ -1218,7 +1218,7 @@ export default function App() {
 
 function Loading(props: {
   origin?: string;
-  inputs: { description?: string; alias?: string } | null;
+  inputs: { description?: string } | null;
 }) {
   let host = '';
   try {
@@ -1229,11 +1229,7 @@ function Loading(props: {
   }
   return (
     <div className="seo-loading">
-      <SearchSkeleton
-        host={host}
-        alias={props.inputs?.alias}
-        description={props.inputs?.description}
-      />
+      <SearchSkeleton host={host} description={props.inputs?.description} />
     </div>
   );
 }

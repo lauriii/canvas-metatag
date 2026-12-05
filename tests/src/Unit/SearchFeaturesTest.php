@@ -37,6 +37,26 @@ final class SearchFeaturesTest extends UnitTestCase {
    *   Feature (and the node, for a hand-added one) => verdict.
    */
   private static function verdicts(array $schema, array $ctx = [], bool $node = FALSE): array {
+    $keyed = [];
+    foreach (self::judge($schema, $ctx)[1] as $verdict) {
+      $on = $verdict['node'] ?? '';
+      $keyed[$verdict['feature'] . (str_starts_with($on, self::URL . '#') && !str_ends_with($on, '#primary') && !str_ends_with($on, '#webpage') ? ' ' . substr($on, strlen(self::URL)) : '')] = array_diff_key($verdict, ['feature' => TRUE] + ($node ? [] : ['node' => TRUE]));
+    }
+    return $keyed;
+  }
+
+  /**
+   * The graph of a page and its verdicts, as the resolver builds them.
+   *
+   * @param array $schema
+   *   The effective `schema` value (verdicts()).
+   * @param array $ctx
+   *   Overrides of the context.
+   *
+   * @return array{0: array, 1: list<array>}
+   *   The built graph and the verdicts, in order.
+   */
+  private static function judge(array $schema, array $ctx = []): array {
     $ctx += [
       'home' => self::HOME,
       'url' => self::URL,
@@ -66,12 +86,7 @@ final class SearchFeaturesTest extends UnitTestCase {
       'today' => $ctx['today'] ?? '',
       'hand' => array_column(array_filter($built['nodes'], static fn (array $one): bool => $one['origin'] === 'hand' && isset($one['at'])), 'at'),
     ]);
-    $keyed = [];
-    foreach ($verdicts as $verdict) {
-      $on = $verdict['node'] ?? '';
-      $keyed[$verdict['feature'] . (str_starts_with($on, self::URL . '#') && !str_ends_with($on, '#primary') && !str_ends_with($on, '#webpage') ? ' ' . substr($on, strlen(self::URL)) : '')] = array_diff_key($verdict, ['feature' => TRUE] + ($node ? [] : ['node' => TRUE]));
-    }
-    return $keyed;
+    return [$built['graph'], $verdicts];
   }
 
   /**
@@ -450,6 +465,32 @@ final class SearchFeaturesTest extends UnitTestCase {
       'missing' => [['path' => 'itemListElement.name', 'rule' => 0]],
     ], self::verdicts([], ['breadcrumb' => [['name' => 'Home', 'url' => self::HOME]]])['breadcrumb #breadcrumb']);
     self::assertSame('a second named item', SchemaGraph::searchFeatures()['features']['breadcrumb']['rules'][0]['need']);
+    // A trail added by hand, without an @id, of two items and only one with
+    // a name: it needs a second named item.
+    $one = '{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home"},{"@type":"ListItem","position":2}]}';
+    self::assertSame([
+      'verdict' => 'needs',
+      'missing' => [['path' => 'itemListElement.name', 'rule' => 0]],
+    ], array_diff_key(self::verdicts(['custom' => $one])['breadcrumb'], ['at' => TRUE]));
+    // No item with a name: no items, an unnamed item, or no list. It needs
+    // named items (seo-checks words it so).
+    foreach (['[]', '[{"@type":"ListItem","position":1}]', '"x"'] as $items) {
+      self::assertSame([
+        'verdict' => 'needs',
+        'missing' => [['path' => 'itemListElement.name'], ['path' => 'itemListElement.name', 'rule' => 0]],
+      ], array_diff_key(self::verdicts(['custom' => '{"@type":"BreadcrumbList","itemListElement":' . $items . '}'])['breadcrumb'], ['at' => TRUE]), $items);
+    }
+    // Two trails without an @id are told apart by their place in the graph:
+    // each verdict is of its own trail.
+    $two = '{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Shop"},{"@type":"ListItem","position":2,"name":"Lamps"}]}';
+    [$graph, $verdicts] = self::judge(['custom' => "[$one,$two]"]);
+    $trails = array_values(array_filter($verdicts, static fn (array $verdict): bool => $verdict['feature'] === 'breadcrumb'));
+    self::assertSame([NULL, NULL], array_column($trails, 'node'));
+    self::assertSame(['needs', 'ready'], array_column($trails, 'verdict'));
+    self::assertSame(['Home'], array_values(array_filter(array_column($graph['@graph'][$trails[0]['at']]['itemListElement'], 'name'))));
+    self::assertSame(['Shop', 'Lamps'], array_column($graph['@graph'][$trails[1]['at']]['itemListElement'], 'name'));
+    // An item with an @id is named by it, and has no place.
+    self::assertArrayNotHasKey('at', self::verdicts(['custom' => '{"@type":"BreadcrumbList","@id":"#trail","itemListElement":[]}'], [], TRUE)['breadcrumb #trail']);
   }
 
   /**

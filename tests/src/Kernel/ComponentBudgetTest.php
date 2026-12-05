@@ -64,7 +64,6 @@ final class ComponentBudgetTest extends CanvasKernelTestBase {
    * Twenty instances, each with a value read, and the trail, warm.
    */
   public function testWarmDelivery(): void {
-    $this->createChrome([self::breadcrumb()]);
     $this->createPage(['title' => 'Shop', 'path' => ['alias' => '/shop']]);
     $this->createPage(['title' => 'Lamps', 'path' => ['alias' => '/shop/lamps']]);
     $tree = [];
@@ -74,8 +73,8 @@ final class ComponentBudgetTest extends CanvasKernelTestBase {
     $page = Page::load($this->createPage(['path' => ['alias' => '/shop/lamps/plans'], 'components' => $tree])->id());
     $sources = $this->container->get(Sources::class);
     $resolver = $this->container->get(Resolver::class);
-    // What delivery reads: the instance list and, where a breadcrumb shows,
-    // the trail.
+    // What delivery reads: the instance list and the trail, built for every
+    // page but the front page.
     $trail = \Closure::bind(fn (Page $page, CacheableMetadata $cacheability): array => $this->trail($page, FALSE, FALSE, $cacheability), $resolver, Resolver::class);
     $read = static function () use ($sources, $resolver, $page, $trail): array {
       $cacheability = new CacheableMetadata();

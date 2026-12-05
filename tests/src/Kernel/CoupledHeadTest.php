@@ -885,7 +885,7 @@ final class CoupledHeadTest extends CanvasKernelTestBase {
   }
 
   /**
-   * The page's breadcrumb trail, next to a component Canvas renders broken.
+   * The breadcrumb trail with none placed, next to a broken component.
    *
    * The broken one costs the head nothing, and the head stays cached for
    * every visitor. (An instance whose version is gone makes Canvas fail the
@@ -893,7 +893,6 @@ final class CoupledHeadTest extends CanvasKernelTestBase {
    * ResolverTest::testUnreadableComponents.)
    */
   public function testComponents(): void {
-    $this->createChrome([self::breadcrumb()]);
     $this->createPage(['title' => 'Shop', 'path' => ['alias' => '/shop']]);
     $page = $this->createPage([
       'title' => 'Lamps',
@@ -917,9 +916,14 @@ final class CoupledHeadTest extends CanvasKernelTestBase {
     ], $graph['BreadcrumbList']['itemListElement']);
     self::assertSame(['@id' => 'http://localhost/shop/lamps#breadcrumb'], $graph['WebPage']['breadcrumb']);
     self::assertSame('HIT', $this->get('/shop/lamps')->headers->get('X-Drupal-Cache'));
-    // A page without the breadcrumb: no trail.
-    $this->config('canvas.settings')->set('default_page_variant', NULL)->save();
-    self::assertNotContains('BreadcrumbList', array_column(self::readHead($this->get('/shop/lamps'))['json_ld'][0]['@graph'], '@type'));
+    // The trail is the page's place in the site: no breadcrumb is placed
+    // above, and a page that places one gets the same one trail.
+    $this->createChrome([self::breadcrumb()]);
+    $nodes = self::readHead($this->get('/shop/lamps'))['json_ld'][0]['@graph'];
+    self::assertCount(1, array_keys(array_column($nodes, '@type'), 'BreadcrumbList'));
+    self::assertSame(['Home', 'Shop'], array_column(array_column($nodes, NULL, '@type')['BreadcrumbList']['itemListElement'], 'name'));
+    // A top-level page: none.
+    self::assertNotContains('BreadcrumbList', array_column(self::readHead($this->get('/shop'))['json_ld'][0]['@graph'], '@type'));
   }
 
   /**

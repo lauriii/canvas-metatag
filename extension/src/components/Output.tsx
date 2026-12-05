@@ -277,8 +277,8 @@ function TestButton(props: { graph: string }) {
   const { state, host } = useApp();
   const server = state.server!;
   const [said, setSaid] = useState('');
-  // A draft of the page, or of what is around it, is not at its address yet.
-  const live = !!server.target?.published && !server.target.has_draft && !server.resolved?.schema.chrome_drafts?.length && !unsent(state) && !!server.preview?.published;
+  // A draft of the page is not at its address yet.
+  const live = !!server.target?.published && !server.target.has_draft && !unsent(state) && !!server.preview?.published;
   return (
     <>
       <Btn

@@ -146,8 +146,7 @@ final class PageContent {
   private function walk(ContentEntityInterface $page, CacheableMetadata $cacheability): array {
     $result = ['heading' => '', 'texts' => [], 'images' => []];
     try {
-      $own = array_filter($this->sources->tree($page, FALSE, $cacheability), static fn (array $part): bool => $part['owner'] === 'page');
-      [$instances] = $this->sources->instances($own);
+      [$instances] = $this->sources->instances($this->sources->tree($page, FALSE, $cacheability));
     }
     catch (\Throwable $e) {
       Error::logException($this->loggers->get('canvas_metatag'), $e, 'The components of a page could not be read: %type: @message in %function (line %line of %file).');

@@ -60,14 +60,14 @@ view mode.
 
 ### Requirement: The rest of the response is untouched
 
-Everything in the response other than `head` MUST be byte for byte what Canvas
-answers without the module. An empty JSON object anywhere in Canvas's response
-MUST stay an object.
+Everything in the response other than `head` and the `breadcrumb` member
+after it MUST be byte for byte what Canvas answers without the module. An
+empty JSON object anywhere in Canvas's response MUST stay an object.
 
 #### Scenario: The same response around the head
 
 - **WHEN** a frontend requests an owned page, once with the module's head and once with Canvas's own after a failure
-- **THEN** everything before and after `head` MUST be the same bytes
+- **THEN** everything before `head` and after `breadcrumb` MUST be the same bytes as the response's around Canvas's `head`
 
 #### Scenario: An empty object
 
@@ -258,13 +258,14 @@ MUST run the helper on the module's head and fail when anything is lost.
 When the public base comes from the setting or a frontend and is on a
 non-public host (see "Hosts no visitor reaches"), and Drupal's own host is
 not a development host, the head MUST carry no canonical, `og:url`, hreflang
-or JSON-LD script, in coupled and headless output alike, and the dialog's
-report MUST carry `unaddressed`.
+or JSON-LD script, in coupled and headless output alike, the content API's
+`breadcrumb` MUST be an empty list, and the dialog's report MUST carry
+`unaddressed`.
 
 #### Scenario: A development frontend in production
 
 - **WHEN** a page is fetched through the content API at `https://cms.example.com`, no public base is set, and the first frontend is `http://localhost:3000`
-- **THEN** its head MUST carry no canonical, `og:url`, hreflang or JSON-LD script, and MUST keep its title, description and `og:image`
+- **THEN** its head MUST carry no canonical, `og:url`, hreflang or JSON-LD script, and MUST keep its title, description and `og:image`, and its `breadcrumb` MUST be an empty list
 
 #### Scenario: A development site
 
@@ -419,3 +420,42 @@ coupled HTML, each an object of its attributes only. A feed link MUST carry its
 
 - **WHEN** a frontend requests a preview of a page whose draft adds a row
 - **THEN** `head.meta` MUST carry the draft's row, and the published response MUST NOT
+
+### Requirement: The content API carries the page's breadcrumb trail
+
+Where the module gives the head of owned content, the content API response
+MUST also carry a `breadcrumb` member, right after `head`: the crumbs of the
+`BreadcrumbList` that ships in `head.script`, in order, each with exactly the
+keys `name` and `url`, `url` on the public base as the head's other addresses
+are. Without that list it MUST be an empty list. Where the response keeps
+Canvas's own head it MUST NOT carry the member.
+
+#### Scenario: A page two levels down
+
+- **WHEN** a frontend requests `/shop/lamps` through the content API, a page under `/shop`
+- **THEN** `breadcrumb` MUST be `[{"name": "Home", "url": "{base}/"}, {"name": "Shop", "url": "{base}/shop"}]` on the frontend's public base, the same crumbs as the `BreadcrumbList` in `head.script`
+
+#### Scenario: A top-level page
+
+- **WHEN** a frontend requests a page whose trail is only "Home"
+- **THEN** `breadcrumb` MUST be an empty list
+
+#### Scenario: A last crumb without an address
+
+- **WHEN** a breadcrumb builder gives the current page as a last crumb without a link
+- **THEN** that crumb's `url` MUST be null
+
+#### Scenario: A crumb to another site
+
+- **WHEN** a contributed breadcrumb builder gives a crumb that links to another site
+- **THEN** that crumb's `url` MUST be its own address, as in the `BreadcrumbList`
+
+#### Scenario: Structured data left out
+
+- **WHEN** a page's structured data cannot be written out as JSON and is left out of `head.script`
+- **THEN** `breadcrumb` MUST be an empty list
+
+#### Scenario: A response that keeps Canvas's head
+
+- **WHEN** a frontend requests the login page through the content API
+- **THEN** the response MUST NOT carry `breadcrumb`
