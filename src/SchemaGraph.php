@@ -685,8 +685,9 @@ final class SchemaGraph {
    *   slogan, email, telephone, address{Values::ADDRESS}, opening_hours,
    *   subtype}, front (the page is the front page in its language),
    *   logo?{url, width, height}, image?{url, width, height, alt, source},
-   *   breadcrumb? (the trail a breadcrumb on the page shows: {name, url},
-   *   the last one's url possibly ''; none when no breadcrumb renders),
+   *   breadcrumb? (the page's place in the site, Drupal's breadcrumb trail:
+   *   {name, url}, the last one's url possibly ''; none on the front page
+   *   and for fewer than two crumbs),
    *   facts (name => text, the fixed names custom JSON-LD strings may use),
    *   scope ('page', the default, or 'template'), today (Y-m-d, for the
    *   dates of opening hours that have passed; '' keeps them) and address
@@ -1083,8 +1084,8 @@ final class SchemaGraph {
         'breadcrumb' => $trail ? $ref('breadcrumb') : NULL,
       ]),
       'page:image' => $page_image ? self::imageNode($ids['primaryimage'], $page_image) + self::node(['caption' => $page_image['alt'] ?? '']) : NULL,
-      // The trail the page shows; the last crumb, the page itself, may have
-      // no address.
+      // The page's place in the site; the last crumb, the page itself, may
+      // have no address.
       'page:breadcrumb' => $trail ? [
         '@type' => 'BreadcrumbList',
         '@id' => $ids['breadcrumb'],
@@ -1463,9 +1464,11 @@ final class SchemaGraph {
    *   what that scope offers), gates (the report's), extra (nodes to judge
    *   as if they were in the graph: the withheld main node).
    *
-   * @return list<array{feature: ?string, node: ?string, verdict: string, missing?: list<array>, helps?: list<array>, reason?: string}>
+   * @return list<array{feature: ?string, node: ?string, at?: int, verdict: string, missing?: list<array>, helps?: list<array>, reason?: string}>
    *   One verdict per feature and node, ordered as the dialog lists them;
-   *   `none` alone when no feature applies. A missing or helping fact is
+   *   `none` alone when no feature applies. An item of the graph without an
+   *   @id has no node: `at` is its place in `@graph`, so that two such items
+   *   are told apart. A missing or helping fact is
    *   {path, prop?, site?, rule?}: the path, the detail that sets it on the
    *   main node, the site setting that sets it on a site node, and the index
    *   of the rule it fails.
@@ -1538,6 +1541,9 @@ final class SchemaGraph {
             continue;
           }
           $verdict = ['feature' => $name, 'node' => $id ?? ($top['@id'] ?? NULL)];
+          if ($verdict['node'] === NULL && !$nested) {
+            $verdict['at'] = $at;
+          }
           if (isset($feature['node'])) {
             // Judged on the site's own node, on the home page.
             if ($id !== $ours[$feature['node']]) {
@@ -1649,8 +1655,8 @@ final class SchemaGraph {
           if ($is_main) {
             $required = array_merge(...array_map(static fn (string|array $entry): array => explode('|', implode('|', (array) $entry)), $feature['required'] ?: [[]]));
             foreach ($ctx['incomplete'] ?? [] as $gap) {
-              $at = str_replace('_', '.', $gap['group']);
-              if (!array_filter($required, static fn (string $path): bool => $path === $at || str_starts_with($path, "$at."))) {
+              $group = str_replace('_', '.', $gap['group']);
+              if (!array_filter($required, static fn (string $path): bool => $path === $group || str_starts_with($path, "$group."))) {
                 continue;
               }
               foreach ($gap['missing'] as $key) {
@@ -1663,12 +1669,12 @@ final class SchemaGraph {
           }
           // A part a group misses is asked for instead of the whole group.
           $missing = array_values(array_filter($missing, static fn (array $one): bool => !array_filter($missing, static fn (array $other): bool => str_starts_with($other['path'], $one['path'] . '.'))));
-          foreach ($feature['rules'] ?? [] as $at => $rule) {
+          foreach ($feature['rules'] ?? [] as $nth => $rule) {
             // Needed only when another fact is there: remote work needs who
             // can apply from where.
             if (isset($rule['when'])) {
               if (self::has($object, $rule['when'], $index, $accepts) && !self::has($object, $rule['path'], $index, $accepts)) {
-                $missing[] = $fact($rule['path'], $at);
+                $missing[] = $fact($rule['path'], $nth);
               }
               continue;
             }
@@ -1681,7 +1687,7 @@ final class SchemaGraph {
                 static fn (mixed $entry): bool => self::at($entry, substr($rule['path'], $last + 1), $index) !== [],
               );
               if (count($entries) < $rule['min']) {
-                $missing[] = $fact($rule['path'], $at);
+                $missing[] = $fact($rule['path'], $nth);
               }
               continue;
             }
@@ -1694,7 +1700,7 @@ final class SchemaGraph {
                 default => TRUE,
               };
               if (!$passes) {
-                $missing[] = $fact($rule['path'], $at);
+                $missing[] = $fact($rule['path'], $nth);
                 break;
               }
             }

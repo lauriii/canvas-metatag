@@ -312,7 +312,9 @@ final class ApiController implements ContainerInjectionInterface {
       isset($share['file']) => ShareImage::treatment($report['image']['width'], $report['image']['height'], $share['chosen']) === 'cover' ? 'cover' : 'frame',
       default => 'original',
     };
-    $result = array_diff_key($report, ['cacheability' => TRUE, 'share' => TRUE]);
+    // The crumbs are the content API's; the dialog reads the trail from the
+    // graph.
+    $result = array_diff_key($report, ['cacheability' => TRUE, 'share' => TRUE, 'breadcrumb' => TRUE]);
     // The name of each module whose hook added rows: Output says "Added by"
     // and that name.
     $result['modules'] = [];
@@ -1171,7 +1173,7 @@ final class ApiController implements ContainerInjectionInterface {
       ],
       'can' => $update && $this->currentUser->hasPermission('edit canvas metatag'),
       'entity' => $entity,
-      // The editor previews the page's chrome as a draft too.
+      // The editor previews the page's own draft.
       'draft' => $update,
       // What links already shared show, while a draft may change it.
       'live' => $entity !== $page && $stored && $page->isPublished() ? $page : NULL,

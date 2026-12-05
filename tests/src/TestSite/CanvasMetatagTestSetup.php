@@ -574,20 +574,11 @@ class CanvasMetatagTestSetup implements TestSetupInterface {
       'changed' => 946684800,
     ])->save();
 
-    // Shows Drupal's breadcrumb: Home › About us, under the About page.
-    $breadcrumb = Component::load('block.system_breadcrumb_block');
-    \assert($breadcrumb instanceof Component);
+    // Under the About page: its trail is Home › About us, with no
+    // breadcrumb placed anywhere.
     Page::create([
       'title' => 'Our team',
       'path' => ['alias' => '/about/team'],
-      'components' => [
-        [
-          'uuid' => '5e8b1c2d-3f4a-4b6c-8d7e-9f0a1b2c3d4e',
-          'component_id' => $breadcrumb->id(),
-          'component_version' => $breadcrumb->getActiveVersion(),
-          'inputs' => ['label' => '', 'label_display' => '0'],
-        ],
-      ],
       'status' => 1,
       'changed' => 946684800,
     ])->save();

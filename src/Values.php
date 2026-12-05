@@ -2279,8 +2279,9 @@ final class Values {
       $id = $node->{'@id'} ?? NULL;
       if ($extend === NULL && is_string($id)) {
         if (self::reserved($id, $mode['origin'] ?? NULL)) {
-          // The breadcrumb trail's id is kept even where no breadcrumb
-          // shows, and has no details to add.
+          // The breadcrumb trail's id is kept on every page, also where the
+          // page has no trail (front page, top-level), and has no details to
+          // add.
           return $fail(sprintf(str_ends_with($id, '#breadcrumb') ? '“%s” is kept for the breadcrumb trail of the page. Give the item another @id.' : '“%s” is made by this page. Use Add details, or give the item another @id.', $id), $index, '/@id');
         }
         if (isset($ids[$id])) {

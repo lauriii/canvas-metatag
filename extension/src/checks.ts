@@ -10,6 +10,9 @@ import {
   kindOfType,
   largeCardNeeds,
   leaveOut,
+  ownTrail,
+  removeHand,
+  secondTrail,
   homeNameSentence,
   leavingNameSentence,
   homeSentence,
@@ -23,7 +26,7 @@ import {
 } from './model';
 import { durationText, partNoun, plainText } from './controls';
 import { AI_USE_FROM, aiUseContents, aiUseNotYet, dayWords, nowIn, stopDay, stopPassed } from './tags';
-import { dateWords, itemName } from './readback';
+import { dateWords, itemName, trailName } from './readback';
 import { footerProfiles, hostOf, profileDrift, shipped } from './publisher';
 import { emptyWords, linkedField, shapeNeed } from './custom/sheet';
 import type {
@@ -1500,6 +1503,13 @@ type Node = Record<string, unknown>;
 const isNode = (value: unknown): value is Node =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** A short key for a text, the same for the same text. */
+const hashOf = (text: string) => {
+  let hash = 5381;
+  for (let at = 0; at < text.length; at++) hash = (hash * 33 + text.charCodeAt(at)) | 0;
+  return (hash >>> 0).toString(36);
+};
+
 /** "an image", or the label in lower case when the rules have no words for it. */
 /**
  * What a missing fact is asked for as: "a country". A detail whose label
@@ -1626,6 +1636,11 @@ function handTexts(node: unknown, out: { text: string; question: boolean }[] = [
   if (Array.isArray(node)) {
     node.forEach((item) => handTexts(item, out, depth));
   } else if (isNode(node)) {
+    // A breadcrumb trail is the page's place in the site, which need not
+    // show on it (decisions.md, item 18): its names are not looked for.
+    if (([] as unknown[]).concat(node['@type']).includes('BreadcrumbList')) {
+      return out;
+    }
     const type = typeof node['@type'] === 'string' ? node['@type'] : '';
     // A page's own name is its title, not text on it.
     const page = depth === 0 && /Page$/.test(type);
@@ -1670,6 +1685,7 @@ function structured(
   // A detail's Description is the head's description, as the dialog shows it.
   const lookup = detailLookup(input.lookup, input.texts.description, effective.description);
   const { page, onPage, hidden, broken } = at;
+  const Page = page.charAt(0).toUpperCase() + page.slice(1);
   const issues: Issue[] = [];
   const schema = effective.schema ?? {};
   const type = typeOf(registry, schema.type);
@@ -1881,8 +1897,13 @@ function structured(
   // The verdicts. The page's own breadcrumb trail has two crumbs or more
   // (Resolver::breadcrumb()), so it never needs anything here.
   const verdicts = report?.features ?? [];
-  const needs = new Map<string, { fact: FeatureFact; fors: string[]; feature: string | null; node?: string | null }>();
+  const needs = new Map<string, { fact: FeatureFact; fors: string[]; feature: string | null; node?: string | null; at?: number }>();
   for (const verdict of verdicts) {
+    // A trail added by hand beside the page's own is to remove, not to
+    // complete (hand-trail below).
+    if (secondTrail(report, verdict)) {
+      continue;
+    }
     const feature = verdict.feature === null ? undefined : rules.features[verdict.feature];
     const name = feature?.label ?? '';
     // What also helps, said once per feature, never counted.
@@ -1916,8 +1937,8 @@ function structured(
       });
     } else if (verdict.verdict === 'needs') {
       for (const fact of verdict.missing ?? []) {
-        const key = fact.prop ?? fact.site ?? `${verdict.node}:${fact.path}`;
-        const entry = needs.get(key) ?? { fact, fors: [], feature: verdict.feature, node: verdict.node };
+        const key = fact.prop ?? fact.site ?? `${verdict.node ?? verdict.at}:${fact.path}`;
+        const entry = needs.get(key) ?? { fact, fors: [], feature: verdict.feature, node: verdict.node, at: verdict.at };
         entry.fors.push(feature?.for ?? name.toLowerCase());
         needs.set(key, entry);
       }
@@ -1956,7 +1977,7 @@ function structured(
       issues.push({ id: 'feature-none', severity: 'info', message: `No search feature for ${kind?.name ?? 'this page'}`, detail: 'It still tells search engines what the page is about.' });
     }
   }
-  for (const [key, { fact, fors, feature, node }] of needs) {
+  for (const [key, { fact, fors, feature, node, at: place }] of needs) {
     // A part of a group withheld or incomplete is asked for by that row.
     if (fact.prop && (asked(fact.prop) || linkedEmpty(fact.prop) || hidden.includes(`schema.props.${fact.prop}`) || broken.includes(`schema.props.${fact.prop}`))) {
       continue;
@@ -1970,15 +1991,18 @@ function structured(
     const need = rule?.need ?? needOf(rules, fact.path, fact.prop ? label(fact.prop) : fact.path, props.find((one) => one.key === fact.prop)?.label);
     const image = fact.prop && props.find((one) => one.key === fact.prop)?.kind === 'image';
     // A rule's need is no missing value: "a second named item" is for the
-    // item as a whole, said for the item added by hand.
-    const handNode = nodes.find((one): one is Record<string, unknown> => isNode(one) && one['@id'] === node);
-    const handKind = handNode && typeof handNode['@type'] === 'string' ? rules.labels?.[handNode['@type']]?.toLowerCase() : undefined;
-    const handRule = !fact.prop && !fact.site && rule && handKind;
+    // item as a whole, said for the item added by hand. So is a trail's:
+    // a trail without named items needs them, as one of one item needs a
+    // second. An item without an @id is found by its place in @graph.
+    const handNode = node ? nodes.find((one): one is Record<string, unknown> => isNode(one) && one['@id'] === node) : place === undefined ? undefined : nodes[place];
+    const handKind = isNode(handNode) && typeof handNode['@type'] === 'string' ? rules.labels?.[handNode['@type']]?.toLowerCase() : undefined;
+    const trail = feature === 'breadcrumb' && !rule;
+    const handRule = !fact.prop && !fact.site && (rule || trail) && handKind;
     issues.push({
       id: `feature-needs:${key}`,
       severity: 'improve',
-      message: handRule ? `Add ${need} to your ${handKind}` : `Add ${need} for ${[...new Set(fors)].join(' and ')}`,
-      detail: fact.prop || fact.site ? undefined : handRule ? `You added this ${handKind} by hand. It can show in results once it has one.` : 'It is missing from an item you added by hand.',
+      message: handRule ? `Add ${trail ? 'named items' : need} to your ${handKind}` : `Add ${need} for ${[...new Set(fors)].join(' and ')}`,
+      detail: fact.prop || fact.site ? undefined : handRule ? `You added this ${handKind} by hand. It can show in results once it has ${trail ? 'two' : 'one'}.` : 'It is missing from an item you added by hand.',
       jump: fact.prop ? prop(fact.prop) : fact.site ? { scope: 'site', tab: 'identity', field: fact.site } : custom,
       fix: image ? { label: 'Choose an image', image: `schema.props.${fact.prop}` } : undefined,
     });
@@ -2067,6 +2091,32 @@ function structured(
     );
   }
 
+  // The page's own trail and one added by hand compete: the own one stays.
+  // Several are told apart by their crumbs.
+  const handTrails = ownTrail(report)
+    ? (report?.nodes ?? []).filter((entry) => entry.origin === 'hand' && entry.at !== undefined && isNode(nodes[entry.at]) && ([] as unknown[]).concat(nodes[entry.at]['@type']).includes('BreadcrumbList'))
+    : [];
+  // Each row keyed by the trail, not its place: when one goes, the next
+  // keeps its row and the focus on it.
+  const trailKeys = new Map<string, number>();
+  for (const entry of handTrails) {
+    const crumbs = trailName(nodes[entry.at!]);
+    const key = entry.id ?? hashOf(JSON.stringify(nodes[entry.at!]));
+    const seen = (trailKeys.get(key) ?? 0) + 1;
+    trailKeys.set(key, seen);
+    const removal = (values: SeoValues) => removeHand(values, [entry], input.url);
+    issues.push({
+      id: `hand-trail:${key}${seen > 1 ? `:${seen}` : ''}`,
+      severity: 'improve',
+      message: handTrails.length > 1 && crumbs ? `Remove the breadcrumb trail “${crumbs}” added by hand` : 'Remove the breadcrumb trail added by hand',
+      detail: `${Page} already describes its trail, from where it sits in your site.`,
+      jump: custom,
+      // Only while the JSON-LD still holds the trail the report named.
+      ...(removal(effective) && {
+        fix: { label: 'Remove it', apply: (values: SeoValues) => removal(values) ?? values, undo: () => 'Removed the breadcrumb trail added by hand' },
+      }),
+    });
+  }
   issues.push(...handReport(input, report, label, custom));
   // Components that were not read: told to those who build the site, as
   // something to know (nothing in this dialog changes them). Personalized
@@ -2075,7 +2125,8 @@ function structured(
     issues.push(
       ...skippedRows(
         (resolved?.schema.skipped_parts ?? []).filter((part) => part.reason !== 'personalized'),
-        (owner) => (owner === 'template' ? `in the ${input.typeLabel} template` : owner === 'region' ? 'around the page' : `on ${page}`),
+        (owner) => (owner === 'template' ? `in the ${input.typeLabel} template` : `on ${page}`),
+        Page,
       ),
     );
   }
@@ -2206,16 +2257,20 @@ function structured(
     if (!judged.length) {
       continue;
     }
-    // Each as the head reads it: set here, else the field it follows.
+    // A composed street ("{line 1}, {line 2}") is looked for by its fields.
+    const texts = (value: Value | undefined) =>
+      !value
+        ? []
+        : ('parts' in value ? fieldsIn(value.parts) : [value]).map((piece) => resolve(piece as Value, 'text', lookup)).filter((one) => one.status === 'ok' && normal(one.text)).map((one) => one.text);
+    // Each as the head reads it: set here, else (unset, or linked to a field
+    // that is empty) the field it follows.
     const words = (['streetAddress', 'addressLocality'] as const).flatMap((part) => {
       const item = props.find((one) => one.key === `${group}_${part}`);
-      const value = schema.props?.[`${group}_${part}`] ?? item?.default;
-      if (!item || !value) {
+      if (!item) {
         return [];
       }
-      // A composed street ("{line 1}, {line 2}") is looked for by its fields.
-      const pieces = 'parts' in value ? fieldsIn(value.parts) : [value];
-      return pieces.map((piece) => resolve(piece as Value, 'text', lookup)).filter((one) => one.status === 'ok' && normal(one.text)).map((one) => one.text);
+      const stored = texts(schema.props?.[`${group}_${part}`]);
+      return stored.length ? stored : texts(item.default);
     });
     if (!words.length || words.some(onThePage)) {
       continue;
@@ -2323,7 +2378,7 @@ const propWords = (prop = '') => {
  *
  * `where` words an owner: "on this page", "in the Article template".
  */
-export function skippedRows(parts: SkippedPart[], where: (owner: SkippedPart['owner']) => string): Issue[] {
+export function skippedRows(parts: SkippedPart[], where: (owner: SkippedPart['owner']) => string, Page = 'This page'): Issue[] {
   const groups = new Map<string, SkippedPart[]>();
   for (const part of parts) {
     // The version stays out: a hash means nothing to read.
@@ -2356,14 +2411,20 @@ export function skippedRows(parts: SkippedPart[], where: (owner: SkippedPart['ow
         return {
           id,
           severity: 'info',
-          message: `The ${name} ${place} is left out${times}`,
+          // The trail is no component (Resolver::trail()).
+          message: !part.uuid && part.component === 'breadcrumb' ? `${Page}'s breadcrumb trail is left out` : `The ${name} ${place} is left out${times}`,
           detail: 'What it shows changes for each visitor, or over time.',
         };
       default:
         return {
           id,
           severity: 'info',
-          message: part.uuid ? `The ${name} ${place} couldn't be read${times}` : "This page's components couldn't be read",
+          message: part.uuid
+            ? `The ${name} ${place} couldn't be read${times}`
+            : // The trail is no component (Resolver::trail()).
+              part.component === 'breadcrumb'
+              ? `${Page}'s breadcrumb trail couldn't be read`
+              : `${Page}'s components couldn't be read`,
           detail: 'Details are in the site log. The rest of the page is described as usual.',
         };
     }
@@ -2471,6 +2532,19 @@ export const stageMatch = (issues: Issue[]) => {
 };
 
 /** The words of a verdict: "Needs an image", "Doesn't fit: a recurring price". */
+/** "page", or the previewed node's kind in a template's view ("article"). */
+export const scopeNoun = (server: Pick<StatePayload, 'target'>) => (server.target?.scope === 'template' ? inSentence(server.target.label) : 'page');
+
+/**
+ * A proof's words in the scope's noun: where its feature shows, and, for the
+ * page's own trail, that it moves with the page (seo-checks "The trail's
+ * proof").
+ */
+export function proofWords(server: Pick<StatePayload, 'target'>, where: string): { where: string; trail: string } {
+  const noun = scopeNoun(server);
+  return { where: where.replace(/\bthe page\b/, `the ${noun}`), trail: `It changes when the ${noun} moves.` };
+}
+
 export function verdictText(server: StatePayload, verdict: Verdict, emptyFor?: (prop: string) => string | null): string {
   const rules = server.search_features;
   const feature = verdict.feature ? rules.features[verdict.feature] : undefined;
@@ -2489,6 +2563,9 @@ export function verdictText(server: StatePayload, verdict: Verdict, emptyFor?: (
       return retiredText(feature?.since, server.ui);
     case 'none':
       return 'No search feature';
+    case 'not_needed':
+      // A trail added by hand beside the page's own (secondTrail()).
+      return `Not needed: the ${scopeNoun(server)} already describes its trail`;
     case 'closed':
       // Still shipped: shown again once the closing date moves.
       return `Not shown: ${feature?.not_for?.find((one) => one.id === 'closed')?.reason ?? 'closed'} ${dateWords(verdict.date ?? '', server.ui) ?? verdict.date}`;
@@ -2523,7 +2600,9 @@ export function verdictText(server: StatePayload, verdict: Verdict, emptyFor?: (
       // by its label on this type: "a description".
       const own = first.prop ? server.registry[server.resolved?.schema.type ?? '']?.props?.find((one) => one.key === first.prop)?.label : undefined;
       const need = rule?.need ?? needOf(rules, first.path, first.path, own);
-      const more = (verdict.missing?.length ?? 1) - 1;
+      // A rule on a fact already asked for is the same need: "items with a
+      // name", never "and 1 more".
+      const more = new Set((verdict.missing ?? [first]).map((fact) => fact.path)).size - 1;
       // Set, but not one of the list's ("Finland" for a country): chosen.
       const listed = !!first.prop && !!server.resolved?.schema.dropped?.some((one) => one.key === first.prop);
       return `Needs ${need}${listed ? ' from the list' : ''}${more ? ` and ${more} more` : ''}`;
