@@ -104,6 +104,18 @@ export function set(text: string, path: Path, next: unknown): string {
   if (text.trim() === '') {
     return path.length ? set('{}', path, next) : JSON.stringify(next, null, 2);
   }
+  // A list's item goes with the comma before it, the first with the one
+  // after it. `modify` cuts the wrong bytes when it removes the last item
+  // of a list written on one line, and lays out the whole list anew.
+  const at = path[path.length - 1];
+  if (next === undefined && typeof at === 'number') {
+    const list = findNodeAtLocation(parseTree(text) ?? ({} as Node), path.slice(0, -1));
+    const items = list?.type === 'array' ? (list.children ?? []) : [];
+    const [from, to] = at > 0 ? [items[at - 1] && items[at - 1].offset + items[at - 1].length, items[at] && items[at].offset + items[at].length] : [items[0]?.offset, items[1]?.offset];
+    if (from !== undefined && to !== undefined) {
+      return text.slice(0, from) + text.slice(to);
+    }
+  }
   return applyEdits(text, modify(text, path as JSONPath, next, { formattingOptions: FORMAT }));
 }
 

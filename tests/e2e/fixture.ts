@@ -304,8 +304,30 @@ export async function closeReview(page: Page): Promise<void> {
 /** Publishes everything in "Review changes". */
 export async function publishAll(page: Page): Promise<void> {
   const trigger = page.getByTestId('canvas-publish-review');
-  await expect(trigger).toHaveText(/^Review \d+ changes?$/, { timeout: 30_000 });
-  await trigger.click();
+  // Click once Canvas counts every change the server holds: while it
+  // refetches them (after a save, or on its own poll) the trigger is
+  // disabled, and a click then leaves the panel shut. A change left by an
+  // earlier test can make the count look ready before this test's save is in.
+  await expect
+    .poll(
+      async () => {
+        // With a conflict, Canvas wraps the changes in `data`.
+        const pending = (await (await page.request.get('./canvas/api/v0/auto-saves/pending')).json()) as {
+          data?: Record<string, unknown>;
+        } | null;
+        const count = Object.keys(pending?.data ?? pending ?? {}).length;
+        return (await trigger.textContent()) === (count === 1 ? 'Review 1 change' : `Review ${count} changes`);
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(true);
+  const panel = page.getByTestId('canvas-publish-reviews-content');
+  await expect(async () => {
+    if (!(await panel.isVisible())) {
+      await trigger.click();
+    }
+    await expect(panel).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 30_000 });
   await page.getByLabel('Select all changes', { exact: true }).click();
   await page.getByRole('button', { name: /^Publish \d+ selected/ }).click();
   await expect(page.getByText('All changes published!')).toBeVisible({ timeout: 60_000 });

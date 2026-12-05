@@ -147,20 +147,44 @@ describe('readback()', () => {
     expect(itemKind({ '@type': 'FAQPage', name: 'Pricing questions' }, RULES)).toBe('FAQ');
     expect(itemName({ '@type': 'FAQPage', name: 'Pricing questions' }, RULES)).toBe('Pricing questions');
     expect(itemKind({ '@type': 'Review' }, RULES)).toBe('a review');
+    // A trail by its crumbs, at most 40 characters.
+    expect(itemName({ '@type': 'BreadcrumbList', itemListElement: [{ name: 'Jobs' }, { name: 'Open roles' }] }, RULES)).toBe('Breadcrumb “Jobs › Open roles”');
+    expect(itemName({ '@type': 'BreadcrumbList', itemListElement: [{ name: 'Home' }, { name: 'People and culture at the company' }, { name: 'Leads' }] }, RULES)).toBe('Breadcrumb “Home › People and culture at the…”');
+    expect(itemName({ '@type': 'BreadcrumbList', itemListElement: [] }, RULES)).toBe('Breadcrumb');
+  });
+
+  it('counts hand-added items of one name', () => {
+    const extra = [{ '@type': 'BreadcrumbList' }, { '@type': 'BreadcrumbList' }, { '@type': 'FAQPage' }];
+    const nodes: GraphNode[] = extra.map((node, item) => ({ id: null, type: node['@type'], origin: 'hand', item, at: 3 + item }));
+    expect(read('WebPage', graph(null, {}, extra), 'en', nodes).hand).toEqual(['Breadcrumb (2)', 'FAQ']);
   });
 
   it('judges a withheld main node by its own values', () => {
     const withheld = { '@type': 'Event', '@id': `${URL}#primary`, name: 'Concert', startDate: '2027-06-19T19:00', organizer: { '@id': ID.identity } };
     const shipped = graph(null, {});
-    const { node, index } = judged(shipped, `${URL}#primary`, `${URL}#primary`, withheld);
+    const { node, index } = judged(shipped, { node: `${URL}#primary` }, `${URL}#primary`, withheld);
     expect(node).toBe(withheld);
     // Its references are followed into the graph that ships.
     expect(valueAt(node, 'startDate', index)).toBe('2027-06-19T19:00');
     expect(valueAt(node, 'organizer.name', index)).toBe('Humanify Studio');
     // A node of the graph is its own; another node is never the withheld one.
-    expect(judged(shipped, `${URL}#webpage`, `${URL}#primary`, withheld).node?.['@type']).toBe('WebPage');
-    expect(judged(shipped, `${URL}#other`, `${URL}#primary`, withheld).node).toBeUndefined();
-    expect(judged(shipped, `${URL}#primary`, `${URL}#primary`, null).node).toBeUndefined();
+    expect(judged(shipped, { node: `${URL}#webpage` }, `${URL}#primary`, withheld).node?.['@type']).toBe('WebPage');
+    expect(judged(shipped, { node: `${URL}#other` }, `${URL}#primary`, withheld).node).toBeUndefined();
+    expect(judged(shipped, { node: `${URL}#primary` }, `${URL}#primary`, null).node).toBeUndefined();
+  });
+
+  it('finds an item added by hand without an @id by its place in the graph', () => {
+    // Two pasted trails: each verdict shows its own crumbs, never the first's.
+    const careers = { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Careers' }] };
+    const jobs = { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Jobs' }] };
+    const shipped = { '@graph': [{ '@type': 'BreadcrumbList', '@id': `${URL}#breadcrumb` }, careers, jobs] };
+    expect(judged(shipped, { node: null, at: 1 }, `${URL}#primary`, null).node).toBe(careers);
+    const { node, index } = judged(shipped, { node: null, at: 2 }, `${URL}#primary`, null);
+    expect(node).toBe(jobs);
+    expect(valueAt(node, 'itemListElement.name', index)).toBe('Jobs');
+    // Without a place (a nested item), or a place with no item: none.
+    expect(judged(shipped, { node: null }, `${URL}#primary`, null).node).toBeUndefined();
+    expect(judged(shipped, { node: null, at: 7 }, `${URL}#primary`, null).node).toBeUndefined();
   });
 
   it('writes dates one way, as the fields do', () => {

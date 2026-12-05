@@ -10,12 +10,12 @@ making the page uncacheable.
 
 ### Requirement: What renders is what is read
 
-The components read for a Canvas page MUST be those of its own tree and of
-the page's chrome (the page variant it resolves to, else the active page
-regions). For a node shown through a content template they MUST be the
-template's components, the components placed in the node's own slots, and
-those of the page's chrome. Each MUST be known with its owner: template,
-item, page or region (the chrome). Every instance MUST be read once.
+The components read for a Canvas page MUST be those of its own tree; for a
+node shown through a content template, the template's components and those
+placed in the node's own slots. Each MUST be known with its owner (template,
+item or page) and read once. Nothing in the head comes from the page's
+chrome (the page variant, else the active page regions): the head MUST NOT
+read it. Only the site's identity reads it (site-seo), as owner "region".
 
 #### Scenario: A component in an item's own slot
 
@@ -29,13 +29,8 @@ item, page or region (the chrome). Every instance MUST be read once.
 
 #### Scenario: A component of the page's chrome
 
-- **WHEN** the site's page variant shows a breadcrumb around every page
-- **THEN** every page's components MUST include it with the owner "region"
-
-#### Scenario: Legacy regions
-
-- **WHEN** no page variant applies and an enabled region of the default theme holds a breadcrumb
-- **THEN** every page's components MUST include it with the owner "region", and adding, changing or removing a region MUST rebuild the head
+- **WHEN** the site's page variant, or without one an enabled region of the default theme, shows a footer around every page
+- **THEN** the site's identity MUST read it with the owner "region", and no page's head MUST read it, list it as skipped or carry the chrome's cache tags
 
 ### Requirement: Each exposed slot is read from its own field
 
@@ -72,16 +67,16 @@ template's default content.
 
 ### Requirement: Previews read drafts; a disabled template is not read
 
-An editor's preview MUST read the valid drafts of the template and of the
-chrome, as Canvas's preview renders them, and MUST be rebuilt when one of
-those drafts changes. The published page MUST NOT read them. A disabled
-template renders nothing, so its components MUST NOT be read outside its
-own preview.
+An editor's preview MUST read the valid draft of the template, as Canvas's
+preview renders it, and MUST be rebuilt when that draft changes. The
+published page MUST NOT read it. A disabled template renders nothing, so its
+components MUST NOT be read outside its own preview. The chrome is read as
+published only: a draft of it changes nothing the dialog shows.
 
 #### Scenario: A draft of the chrome
 
 - **WHEN** the page variant's draft, or a region's, adds a component
-- **THEN** an editor's preview MUST read it, the published page MUST NOT, and the dialog MUST say that what it shows includes unpublished changes to that part
+- **THEN** no head MUST read it, and the dialog MUST NOT say that what it shows includes unpublished changes
 
 #### Scenario: A template draft that exposes another slot
 

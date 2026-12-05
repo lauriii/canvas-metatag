@@ -77,6 +77,15 @@ export function ChecksSheet() {
   const target = server.target!;
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
+  // Where a fix sent focus: when the report that follows the save takes
+  // that row away, focus goes to the summary rather than nowhere.
+  const moved = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const doc = heading.current?.ownerDocument;
+    if (moved.current && !moved.current.isConnected && (!doc?.activeElement || doc.activeElement === doc.body)) {
+      heading.current?.focus();
+    }
+  }, [issues]);
   const type = typeOf(server.registry, app.view?.effective.schema?.type);
 
   const where = (jump: Jump) => {
@@ -105,13 +114,16 @@ export function ChecksSheet() {
         {fix && 'apply' in fix && !locked.target && (
           <Btn
             variant="soft"
+            // Several rows can say "Remove it": each is described by its row.
+            aria-describedby={titleId}
             onClick={(event) => {
               // The fixed row goes with its button: focus moves on to the
-              // next row of its group that has an action, on its sentence,
-              // never onto the same action there; else to the summary.
+              // next row that has an action, in its group or the ones
+              // after it, on its sentence, never onto the same action
+              // there; else to the summary.
               const row = event.currentTarget.closest('li');
               const rows = Array.from(
-                row?.parentElement?.querySelectorAll(':scope > li') ?? [],
+                heading.current?.parentElement?.querySelectorAll('.seo-checks-group > ul > li') ?? [],
               );
               const next = rows
                 .slice(rows.indexOf(row!) + 1)
@@ -123,9 +135,10 @@ export function ChecksSheet() {
                 values: fix.apply(state.edits.target),
                 undo: fix.undo?.(state.edits.target) ?? fixedText(fix.label),
               });
-              requestAnimationFrame(() =>
-                (next?.isConnected ? next : heading.current)?.focus(),
-              );
+              requestAnimationFrame(() => {
+                moved.current = next?.isConnected ? next : heading.current;
+                moved.current?.focus();
+              });
             }}
           >
             {fix.label}
