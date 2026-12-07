@@ -20,7 +20,8 @@ original images, and the status report's "SEO share images" row says why.
 
 Optional, each detected when present: `canvas_headless` (headless delivery),
 `content_translation` (hreflang), the `ai` module 1.5 or later (suggestions,
-through the `canvas_metatag_ai` submodule), and the Metatag module (see below).
+through the `canvas_metatag_ai` submodule), the Metatag module (see below) and
+the Address module's fields (see "Address fields").
 
 The dialog reads the editor's state and writes into the editor's drafts. Canvas
 has no public API for either yet, so the module depends on Canvas internals.
@@ -301,6 +302,45 @@ Where a value is "the first" field of a kind (the description of a content
 item is its first formatted text with a summary, its page image the first
 image that resolves), first means the order of the content type's form. Fields
 not on the form come last.
+
+### Address fields
+
+The parts of an Address field (from the contributed Address module) are
+offered like any other field, on the content type and one reference away:
+"Address › Street address", "Street address line 2", "Postal code", "City",
+"Region" and "Country", or "Venue › Address › City" on an event. Canvas does
+not offer them for components yet, so the module lists them itself; nothing
+needs the Address module to be installed.
+
+- **The whole address in one step.** The link menu of any part of an address
+  (a place's Address, an event's venue, a job's workplace) starts with "Link
+  all parts to ‹Field›", with the address that field holds for the item
+  previewed: street, postal code, city, region and country are linked to
+  their counterparts at once, with Undo. For the field the address already
+  follows by default it is "Follow ‹Field› again", which clears what was set
+  by hand. A group that reads one field that way shows the field's name in
+  its box ("Default · Address field" while it follows it by default).
+- **By default.** On a content type with exactly one Address field of its
+  own, every address part nobody set follows it: a type described as "A
+  place" has its address with no setting at all, and an event whose venue is
+  such a place carries the venue's address. A part you set wins on its own,
+  and a part whose link gives nothing for an item follows the field. A type
+  with two Address fields, or one that holds several addresses, follows
+  none; nor does an address with a part linked through a reference (the
+  venue's street never sits beside the event's own city). Canvas pages link
+  no fields, so they have no such default.
+- **Line 2** fills no part by itself. A site that uses it for a suite or a
+  floor can compose it into Street address ("‹Address › Street address›,
+  ‹Address › Street address line 2›"). The group then no longer reads as
+  linked to the field, and "Link all parts to ‹Field›" would put line 1 alone
+  back in Street address (Undo restores the composition).
+- **Checks** look for an address on the page once, by its street or its
+  city: "Couldn't find the venue's address on this page" when neither is
+  there. A postal code, a region or a country alone is never looked for,
+  and an address that follows its field by default is never compared.
+- **Region and country** are published as stored: the country as its code
+  (`FI`), the region as the Address module keeps it, a code such as `CA`
+  where the country has a list of them, else the name typed.
 
 ### The publisher
 

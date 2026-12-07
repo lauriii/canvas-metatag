@@ -50,7 +50,7 @@ import type {
   Value,
   Verdict,
 } from './types';
-import { type Lookup, PROP_KINDS, brokenWhy, composed as composedText, composes, detailLookup, fieldsIn, formOf, kindOf, noItemHas, resolve, rowOf, sameValue, tagOf } from './values';
+import { type Lookup, PROP_KINDS, addressGroupOf, brokenWhy, composed as composedText, composes, detailLookup, fieldsIn, formOf, kindOf, noItemHas, resolve, rowOf, sameValue, tagOf } from './values';
 
 /**
  * What a group misses, said one way under its box, in its sheet and in
@@ -391,6 +391,8 @@ export function checks(input: ChecksInput): Issue[] {
       ? names.join(', ').replace(/, ([^,]*)$/, ' and $1')
       : `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`;
   const broken: string[] = [];
+  // The issue of each address's links to one field that is gone.
+  const brokenAddress = new Map<string, Issue>();
   const hidden: string[] = [];
   const composed: [string, Tab, NonNullable<Extract<Value, { parts: unknown }>['parts']>][] = [];
   // Hidden links, by what hides them: a reference whose item visitors may
@@ -426,14 +428,30 @@ export function checks(input: ChecksInput): Issue[] {
     const what = fieldName(path);
     if (shown.status === 'broken') {
       broken.push(path);
-      issues.push({
+      const why = brokenWhy(lookup.broken?.[path]?.reason, kind);
+      // The parts of one address linked to a field that is gone: one issue,
+      // on the first part, whose menu links them all again.
+      const groups = registry[effective.schema?.type ?? 'WebPage']?.groups;
+      const address = place ? addressGroupOf(place, groups) : null;
+      const by = address ? `${address.group}:${tagOf(value, lookup, path)}:${why}` : '';
+      const twin = brokenAddress.get(by);
+      if (twin) {
+        twin.message = `Link the ${(groups?.[address!.group]?.label ?? 'address').toLowerCase()} again`;
+        twin.detail = `Its parts were linked to ${tagOf(value, lookup, path)}, which ${why}. Each ${inSentence(input.typeLabel)} uses their defaults until another field is linked.`;
+        continue;
+      }
+      const issue: Issue = {
         id: `link-broken:${path}`,
         severity: 'fix',
         message: `Link the ${what} again`,
-        detail: `It was linked to ${tagOf(value, lookup, path)}, which ${brokenWhy(lookup.broken?.[path]?.reason, kind)}. Each ${inSentence(input.typeLabel)} uses its default until another field is linked.`,
+        detail: `It was linked to ${tagOf(value, lookup, path)}, which ${why}. Each ${inSentence(input.typeLabel)} uses its default until another field is linked.`,
         jump: jump(tab, path),
         fix: { label: 'Link another field', link: true },
-      });
+      };
+      issues.push(issue);
+      if (address) {
+        brokenAddress.set(by, issue);
+      }
     } else if (shown.status === 'hidden' && rowOf(lookup, value)) {
       hidden.push(path);
       const row = rowOf(lookup, value)!;
@@ -1142,7 +1160,9 @@ export function checks(input: ChecksInput): Issue[] {
       message: `Match your ${where}'s profiles`,
       detail: `Your ${where} links ${andWords(drift.profiles.map(hostOf))}. Follow the ${where} so your profiles stay in step.`,
       jump: { scope: 'site', tab: 'identity', field: 'identity.same_as' },
-      fix: { label: `Use the ${where}'s profiles`, site: { path: 'identity.links', value: { ...input.site.identity.links, same_as: footerProfiles(drift.footer) } } },
+      // Only Profiles' link: Checks read the saved Site, and an unsaved Email
+      // link or unlink stays.
+      fix: { label: `Use the ${where}'s profiles`, site: { path: 'identity.links.same_as', value: footerProfiles(drift.footer) } },
     });
   }
   return issues;
@@ -2080,10 +2100,21 @@ function structured(
       });
     }
   }
+  // The addresses with a part set here, by group: each is looked for once,
+  // as a whole (below).
+  const addresses = new Map<string, string[]>();
   for (const item of props) {
     const stored = schema.props?.[item.key];
     // A stored value: typed, linked or a fact named here; never a default.
-    if (!stored) {
+    // Nor a part of an address linked to the very field part it follows by
+    // default: judged as that default is, so the recommended step never
+    // adds an issue. Any other link is judged as every link is.
+    if (!stored || (item.default && 'source' in item.default && sameValue(stored, item.default))) {
+      continue;
+    }
+    const address = addressGroupOf(item, type.groups);
+    if (address) {
+      addresses.set(address.group, [...(addresses.get(address.group) ?? []), address.part]);
       continue;
     }
     const shown = resolve(stored, PROP_KINDS[item.kind], lookup);
@@ -2166,6 +2197,37 @@ function structured(
         });
       }
     }
+  }
+  // An address is on the page when its street or its city is: a page rarely
+  // prints a postal code or a country, and they alone are never looked for.
+  // One issue per address, on the first of its street and city set here.
+  for (const [group, set] of addresses) {
+    const judged = (['streetAddress', 'addressLocality'] as const).filter((part) => set.includes(part));
+    if (!judged.length) {
+      continue;
+    }
+    // Each as the head reads it: set here, else the field it follows.
+    const words = (['streetAddress', 'addressLocality'] as const).flatMap((part) => {
+      const item = props.find((one) => one.key === `${group}_${part}`);
+      const value = schema.props?.[`${group}_${part}`] ?? item?.default;
+      if (!item || !value) {
+        return [];
+      }
+      // A composed street ("{line 1}, {line 2}") is looked for by its fields.
+      const pieces = 'parts' in value ? fieldsIn(value.parts) : [value];
+      return pieces.map((piece) => resolve(piece as Value, 'text', lookup)).filter((one) => one.status === 'ok' && normal(one.text)).map((one) => one.text);
+    });
+    if (!words.length || words.some(onThePage)) {
+      continue;
+    }
+    const { parent: owner, label: own } = type.groups?.[group] ?? {};
+    issues.push({
+      id: `schema-not-on-page:${group}`,
+      severity: 'improve',
+      message: `Couldn't find ${owner ? `the ${label(owner).toLowerCase()}'s address` : `the ${(own ?? 'address').toLowerCase()}`} on this page`,
+      detail: 'Neither its street nor its city is on the page. Structured data should describe what visitors see.',
+      jump: prop(`${group}_${judged[0]}`),
+    });
   }
   /** Where a value is in an item, dotted: the row a jump opens on. */
   const valuePath = (value: unknown, wanted: string, at: string[] = []): string | null => {

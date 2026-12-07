@@ -128,6 +128,63 @@ final class SchemaGraphTest extends UnitTestCase {
   }
 
   /**
+   * An address nobody set follows the type's one Address field.
+   *
+   * Structured-data "An address follows the type's one Address field"
+   * (read-address-fields): the default of every part of every address
+   * group, a place's and a venue's or a workplace's alike; a static default
+   * is never replaced, and no address leaves the registry as it is.
+   */
+  public function testAddressDefault(): void {
+    $address = [];
+    foreach (['streetAddress', 'postalCode', 'addressLocality', 'addressRegion', 'addressCountry'] as $part) {
+      $address[$part] = self::link("field_address_$part");
+    }
+    $types = SchemaGraph::types($address);
+    $default = static fn (string $type, string $key): ?array => array_column($types[$type]['props'], NULL, 'key')[$key]['default'] ?? NULL;
+    foreach ([
+      'LocalBusiness' => 'address',
+      'Event' => 'location_address',
+      'JobPosting' => 'jobLocation_address',
+    ] as $type => $group) {
+      foreach ($address as $part => $value) {
+        self::assertSame($value, $default($type, "{$group}_$part"), "$type $part");
+      }
+    }
+    // Only address parts; a static default stays.
+    self::assertNull($default('Event', 'location_name'));
+    self::assertSame(['fact' => 'title'], $default('LocalBusiness', 'name'));
+    self::assertSame(SchemaGraph::types(), SchemaGraph::types([]));
+    self::assertArrayNotHasKey('default', array_column(SchemaGraph::types()['LocalBusiness']['props'], NULL, 'key')['address_addressLocality']);
+
+    // The graph: a place nobody set the address of, and one part typed.
+    $links = [
+      $address['streetAddress']['source']['expression'] => 'Mannerheimintie 13e',
+      $address['addressLocality']['source']['expression'] => 'Helsinki',
+      $address['addressCountry']['source']['expression'] => 'FI',
+    ];
+    $ctx = ['scope' => 'template', 'address' => $address];
+    $built = self::build(['type' => 'LocalBusiness'], ['title' => 'Lakeside Hall'], [], $ctx, $links);
+    $place = array_column($built['graph']['@graph'], NULL, '@id')[self::URL . '#primary'];
+    self::assertSame([
+      '@type' => 'PostalAddress',
+      'streetAddress' => 'Mannerheimintie 13e',
+      'addressLocality' => 'Helsinki',
+      'addressCountry' => 'FI',
+    ], $place['address']);
+    self::assertSame('default', $built['sources']['address_addressLocality']);
+    $built = self::build(['type' => 'LocalBusiness', 'props' => ['address_addressLocality' => self::typed('Espoo')]], ['title' => 'Lakeside Hall'], [], $ctx, $links);
+    $place = array_column($built['graph']['@graph'], NULL, '@id')[self::URL . '#primary'];
+    self::assertSame(['Mannerheimintie 13e', 'Espoo'], [
+      $place['address']['streetAddress'],
+      $place['address']['addressLocality'],
+    ]);
+    // Without the default the place has no address, and is withheld.
+    $built = self::build(['type' => 'LocalBusiness'], ['title' => 'Lakeside Hall'], [], ['scope' => 'template'], $links);
+    self::assertContains('address', $built['withheld']['missing']);
+  }
+
+  /**
    * The registry is loaded with `extends` resolved.
    */
   public function testTypes(): void {

@@ -17,6 +17,8 @@ export interface ReadFact {
   prop?: string;
   fact?: string;
   site?: string;
+  /** Read from the place of a page a reference names: that page's name. */
+  page?: string;
 }
 
 export type Part = string | ReadFact;
@@ -50,6 +52,28 @@ const FOLD = 40;
 
 const isNode = (value: unknown): value is Node =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * The place of another page a group of the main node names ("location":
+ * the venue page's own place), as the graph holds it; undefined when the
+ * group is the item's own.
+ */
+export function pagePlace(graph: ReadbackInput['graph'], url: string, group: string): Node | undefined {
+  const index = indexOf(graph);
+  const place = valueAt(index.get(`${url}#primary`), group, index);
+  return isNode(place) && typeof place['@id'] === 'string' && !place['@id'].startsWith(`${url}#`) ? place : undefined;
+}
+
+/**
+ * What a part of a group reads from a page's place (pagePlace()), by its
+ * key: "location_address_addressLocality" its address's city, a country by
+ * `country` ("Finland" for FI).
+ */
+export function placePart(place: Node, group: string, key: string, country: (code: string) => string): string {
+  const found = valueAt(place, key.slice(group.length + 1).replace(/_/g, '.'), new Map());
+  const text = typeof found === 'string' ? found : '';
+  return text && key.endsWith('_addressCountry') ? country(text) : text;
+}
 
 /** The nodes of the graph by `@id`. */
 function indexOf(graph: ReadbackInput['graph']): Map<string, Node> {
@@ -255,6 +279,12 @@ export function readback(input: ReadbackInput): Readback {
   for (const [name, slot] of Object.entries(type.slots ?? {})) {
     const text = root ? slotText(root, slot, type, index, locale) : null;
     if (text !== null) {
+      // A venue's address, in a group that can name a page ("Venue"), read
+      // from that page's place: the page is where it comes from.
+      const own = type.props?.find((one) => one.key === slot.prop);
+      const group = own?.part ? own.group : undefined;
+      const linked = group && type.props?.some((one) => one.key === group && one.kind === 'ref') ? pagePlace(input.graph, input.url, slot.path.split('.')[0]) : undefined;
+      const page = typeof linked?.name === 'string' && linked.name.trim() !== '' ? linked.name : undefined;
       const fact: ReadFact = {
         slot: name,
         label: slotLabel(name, slot, type, registry),
@@ -263,6 +293,7 @@ export function readback(input: ReadbackInput): Readback {
         ...(slot.prop && { prop: slot.prop }),
         ...(slot.fact && { fact: slot.fact }),
         ...(slot.site && { site: slot.site }),
+        ...(page && { page }),
       };
       found.set(name, fact);
       // The list names each fact once: a price is one fact, however billed.
@@ -314,4 +345,45 @@ export function readback(input: ReadbackInput): Readback {
     .filter((node) => node.origin === 'hand' && node.at !== undefined && isNode(list[node.at]))
     .map((node) => itemName(list[node.at!], input.rules));
   return { sentence, facts, hand };
+}
+
+/**
+ * Where a fact of the sentence is set, in words: "set on this page", "from
+ * Site", "from the Price field". `linked` names the field a stored value is
+ * linked to, or with `byDefault` the field its default reads: the server's
+ * report says which of the two gave the value (a link that reads empty
+ * gives the default).
+ */
+export function factSource(
+  fact: ReadFact,
+  sources: Record<string, string>,
+  type: SchemaType,
+  here: string,
+  linked: (key: string, byDefault: boolean) => string | null,
+  named = '',
+): string {
+  if (fact.site) {
+    return 'from Site';
+  }
+  if (fact.fact === 'title') {
+    // A home page the site's name titles keeps its own name here.
+    return named || 'from Search';
+  }
+  if (fact.page) {
+    return `from ${fact.page}`;
+  }
+  const source = fact.prop ? sources[fact.prop] : undefined;
+  if (source === 'site') {
+    return 'from Site';
+  }
+  const field = fact.prop ? linked(fact.prop, source === 'default') : null;
+  if (field !== null) {
+    return field.includes('›') ? `from ${field}` : `from the ${field} field`;
+  }
+  if (source === 'default') {
+    const prop = type.props?.find((one) => one.key === fact.prop);
+    const default_ = prop?.default && 'fact' in prop.default ? prop.default.fact : '';
+    return default_ === 'title' ? 'from the page title' : default_ === 'description' ? 'from the description' : 'from the page';
+  }
+  return here;
 }

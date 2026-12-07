@@ -321,7 +321,17 @@ A link (templates only) is a Canvas entity-field prop source,
   `names`: a filter for the reference finds it first. Formatted text is read as
   stored (`value`, `summary`), never as `processed`; a text list gives its
   stored key (its label is shown); a decimal, which Canvas never matches, is
-  added as the module's own `decimal` row, read as its stored digits. The standard image object is rewritten to read the
+  added as the module's own `decimal` row, read as its stored digits. The
+  parts of a field of type `address` (Canvas never matches them either: the
+  Address item's `string` properties lack its `StringSemantics` constraint)
+  are the module's own rows too, on the type and through one
+  `entity_reference` field to each bundle it lists (never through an
+  account): line 1, line 2, postal code, locality, administrative area and
+  country code, labelled "‹Field› › Street address" and so on and marked
+  `address` with the address shape's part they fill (`line2` fills none),
+  built with Canvas's `FieldPropExpression` and `ReferenceFieldPropExpression`
+  and evaluated by Canvas like any other row. No class of the Address module
+  is used. The standard image object is rewritten to read the
   file's URI. Cached per bundle and language with `entity_field_info`,
   `config:media_type_list` and the form display's tag, and for the rest of
   the request in `cache.memory` with the same tags (typed as any backend:
@@ -585,6 +595,31 @@ expands them at load; the client receives the expanded registry.
   (`judged`), so a verdict names the part it misses. A required group left
   out withholds the main node. A group's name part is labelled by the group
   outside it ("Venue") and by its own label inside it (`short`).
+- **An address's default.** On a template whose type has exactly one Address
+  field of its own, holding one address, `Sources::addressDefault()` gives
+  its parts' links by the address shape's part (none while a stored part of
+  the group reads through a reference, by its row or, once the field is gone, by its expression: one address never mixes two items;
+  the dialog mirrors that with `draftRegistry()`), and `SchemaGraph::types($address)` makes each the
+  `default` of every address-shape part that has none: a place's, a venue's
+  and a workplace's alike, so a part set by hand wins alone. `build()` takes
+  it from `ctx.address` (`Resolver::head()`), `Resolver::target()` reads a
+  referenced node with its own bundle's, and the state route sends a
+  template's registry with it, so the dialog's Default boxes, group lines
+  and checks need nothing else. A head with an address group carries
+  `entity_field_info`; the head reads the default only for a
+  type with an address group, `target()` only for a place's own address, and
+  `types($address)` builds each default's registry once. Wherever a stored
+  value gives nothing, `target()` reads the default, as `build()` does. The
+  dialog's "Link all parts to ‹Field›" (`addressFields()`,
+  `addressSteps()` in `values.ts`, pinned rows from `wholes` in
+  `Value.tsx`, the menu opened at its top level, on the step for a part
+  nobody set) writes the five part links in one apply, or, for the field the
+  parts follow by default, clears them ("Follow ‹Field› again"); a place's Address box whose parts all read one field's
+  counterparts, linked or by default, shows that field's tag
+  (`linkedAddress()`; "Default · Address" while none is set). Checks judge
+  a part linked to the field part it follows by default as they judge the
+  default: not against the page's text; any other address is looked for once, by its street or city. A field removed behind a reference
+  reads `missing`, named "‹Reference› › ‹machine name›" (`Sources::gone()`).
 - **Scopes.** A type or a property lists the scopes where it is **not**
   offered, with a reason (`component`: only a component mapping could fill
   it; `policy`). `SchemaGraph::offered()` is read by `Values::clean()`
@@ -1186,6 +1221,7 @@ loudly.
 | The expression grammar's field-item delta (`␝field␞0␟…`): one item of a field of several values; a hop through a multi-value reference fails as a whole when one target is denied | `Sources::words()` reads such a field item by item, so a hidden item is left out and the rest kept | in words a field of several values gives nothing, or every item is hidden | `ComposeTest::testComposedHead` (a hidden performer), `testCacheability` |
 | Evaluator behavior: `view` access per hop for the current user, `CacheableAccessDeniedHttpException`; other exceptions | statuses hidden and broken | caught as broken (`\Throwable`) | `SourcesTest::testEvaluate` (statuses) |
 | `PropSourceSuggester::suggest()` with a synthetic `ComponentMetadata`; its matches kept in `cache.static` for the request | `Sources::vocabulary()` | no fields to link (logged once, kept five minutes, empty menu); the post_update stops instead | `SourcesTest::testVocabulary`, `testSuggesterFailure` |
+| `FieldPropExpression` and `ReferenceFieldPropExpression` built by the module for the parts of an Address field (which the suggester never offers: no `StringSemantics` on contributed `string` properties), and their string form | `Sources::addressRows()` | address rows vanish or read nothing | `AddressFieldsTest::testVocabulary` (fails when Canvas starts offering them, so the rows go), `testRead`, `testLinkedEvent` |
 | `PropSourceSuggester`'s constructor parameter `entityDisplayRepository`, and properties named as its parameters | `SourcesTest::testSuggesterFailure` only | that test cannot build its failing suggester | the test itself |
 | `getAllAutoSaveList(FALSE, TRUE)` and its `conflict_id` key (`AUTO_SAVE_CONFLICT_KEY`); `resolveConflict()`; the key-value store `AUTO_SAVE_STORE` and its entry keys `owner` and `updated` | `canvas_metatag_post_update_values_as_parts()` | after the update, drafts of converted pages report a conflict, or name the update as their editor | `PostUpdateTest::testValuesAsParts` |
 | `Labeler::label()`, `Labeler::flatten()` and its separators | row labels and paths | labels change | `SourcesTest::testVocabulary` (paths) |
@@ -1297,6 +1333,12 @@ guessed write.
     dialog follows the editor's language only through the user's preferred
     language. Nothing is replaced; `host.basePath()`, marked there, already
     sends the prefix Canvas would keep.
+11. String properties of contributed field types (the Address item's
+    `locality`, `postal_code` and the rest) carry no `StringSemantics`
+    constraint, so Canvas never matches them to a plain `string` prop.
+    Drafted in
+    `openspec/changes/read-address-fields/upstream/canvas-string-semantics.md`;
+    it replaces the module's address rows in `Sources::build()`.
 
 ## 12. Headless delivery
 

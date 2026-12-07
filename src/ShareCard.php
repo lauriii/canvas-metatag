@@ -224,10 +224,11 @@ final class ShareCard {
     if ($slogan !== '' || ($description = ShareText::clean($description)) === '') {
       return $slogan;
     }
-    // Up to the first colon, semicolon, dash between words or sentence end;
+    // Up to the first colon or semicolon before a space, dash between words
+    // or sentence end: a time ("09:00") or an address ("https://") goes on;
     // an abbreviation before a word in lower case ("Inc. builds", "e.g.
     // studios") ends nothing, as for Values::sentences().
-    $first = preg_split('/\s*(?:[:;]|\s[–—]\s)/u', $description, 2)[0];
+    $first = preg_split('/\s*(?:[:;](?=\s|$)|\s[–—]\s)/u', $description, 2)[0];
     $first = preg_split(Values::SENTENCE_END, $first, 2)[0];
     return trim((string) preg_replace('/[.!?…。！？]+$/u', '', $first)) ?: $description;
   }

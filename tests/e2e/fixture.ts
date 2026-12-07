@@ -65,7 +65,7 @@ const FLAGS: Record<string, string> = {
   complex: 'CANVAS_METATAG_E2E_COMPLEX=1',
   'compose-firefox': 'CANVAS_METATAG_E2E_COMPLEX=1',
   'compose-webkit': 'CANVAS_METATAG_E2E_COMPLEX=1',
-  'schema-templates': 'CANVAS_METATAG_E2E_COMPLEX=1 CANVAS_METATAG_E2E_COURSES=1',
+  'schema-templates': 'CANVAS_METATAG_E2E_COMPLEX=1 CANVAS_METATAG_E2E_COURSES=1 CANVAS_METATAG_E2E_ADDRESS=1',
   publisher: 'CANVAS_METATAG_E2E_PUBLISHER=1',
 };
 
