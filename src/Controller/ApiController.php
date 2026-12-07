@@ -9,6 +9,7 @@ use Drupal\canvas\Controller\AutoSaveValidateTrait;
 use Drupal\canvas\Entity\ContentTemplate;
 use Drupal\canvas\Entity\Page;
 use Drupal\canvas_metatag\FrontPage;
+use Drupal\canvas_metatag\Publisher;
 use Drupal\canvas_metatag\RegistryStrings;
 use Drupal\canvas_metatag\Resolver;
 use Drupal\canvas_metatag\SchemaGraph;
@@ -131,6 +132,7 @@ final class ApiController implements ContainerInjectionInterface {
     private readonly ModuleExtensionList $moduleList,
     private readonly FrontPage $frontPage,
     private readonly AliasRepositoryInterface $aliasRepository,
+    private readonly Publisher $publisher,
   ) {}
 
   /**
@@ -227,7 +229,8 @@ final class ApiController implements ContainerInjectionInterface {
       'home' => $this->home($entity, $request),
       'capabilities' => ['ai' => $capabilities['ai'] ?? NULL],
       'site' => [
-        'identity' => $identity,
+        // No links is an empty map in JSON.
+        'identity' => array_replace($identity, ['links' => (object) $identity['links']]),
         'values' => (object) Values::clean($config->get('values') ?? [], 'site', NULL)[0],
         'currency' => Values::currency($config->get('currency'))[0],
         // The site's default country: the country a picker suggests first,
@@ -238,6 +241,12 @@ final class ApiController implements ContainerInjectionInterface {
         'timezone' => (string) ($this->configFactory->get('system.date')->get('timezone.default') ?: 'UTC'),
       ],
       'share' => $this->sharing($identity),
+      // Administrators: the components that render with the front page and
+      // their links, which Profiles and Email may follow, and the legal name
+      // a copyright line names (Publisher).
+      'publisher' => $this->currentUser->hasPermission('administer canvas metatag')
+        ? $this->publisher->components($this->languageManager->getDefaultLanguage()->getId())
+        : [],
       // The rules of other tags: the dialog gives the server's verdicts
       // before anything is sent (other-tags).
       'tag_policy' => Values::tagPolicy(),
@@ -349,9 +358,13 @@ final class ApiController implements ContainerInjectionInterface {
     $theme_logo = $this->shareRenderer->themeLogo($theme);
     $logo = $identity['logo'] === '' ? NULL : $this->resolver->image($identity['logo'], $cacheability);
     $site = $identity['default_image'] === '' ? NULL : $this->resolver->image($identity['default_image'], $cacheability);
+    $size = $theme_logo === NULL ? FALSE : @getimagesize($theme_logo['file']);
     return [
       'missing' => $this->shareRenderer->missing(),
       'theme_logo' => $theme_logo === NULL ? NULL : $this->fileUrlGenerator->generateString($theme_logo['path']),
+      // The theme's logo is the publisher's while the identity has none: an
+      // SVG has no size of its own.
+      'theme_logo_size' => $size === FALSE ? NULL : [(int) $size[0], (int) $size[1]],
       'svg' => $logo !== NULL
         ? $logo['mime'] === 'image/svg+xml'
         : $theme_logo !== NULL && str_ends_with(strtolower($theme_logo['path']), '.svg'),
@@ -371,9 +384,10 @@ final class ApiController implements ContainerInjectionInterface {
    *
    * `sample` is `home` (what the front page shares: its own image, else what
    * a page without one shares) or `page` (a page without an image, titled
-   * `title`); `name`, `logo`, `colour`, `share_fallback` and `default_image`
-   * are the identity members as edited, checked as a save checks them ("Use
-   * this image" before one is chosen shows none yet). Only administrators
+   * `title`); `name`, `site_name`, `logo`, `colour`, `share_fallback` and
+   * `default_image` are the identity members as edited, checked as a save
+   * checks them ("Use this image" before one is chosen shows none yet); the
+   * card is named by the site name, else the name. Only administrators
    * edit them: for anyone else the stored ones are drawn, so no other image
    * is ever decoded here. Drawn in memory, never stored, never cached. The
    * answer carries the image (a data URL, or the address of an image the
@@ -386,7 +400,7 @@ final class ApiController implements ContainerInjectionInterface {
     $query = $request->query->all();
     $sample = $query['sample'] ?? NULL;
     $title = $query['title'] ?? '';
-    $members = array_flip(['name', 'logo', 'colour', 'share_fallback', 'default_image']);
+    $members = array_flip(['name', 'site_name', 'logo', 'colour', 'share_fallback', 'default_image']);
     $editing = array_intersect_key($query, $members);
     if (!$this->currentUser->hasPermission('administer canvas metatag')) {
       $stored = $this->configFactory->get('canvas_metatag.site')->get('identity');
@@ -403,7 +417,8 @@ final class ApiController implements ContainerInjectionInterface {
       return new JsonResponse(['image' => NULL, 'shows' => 'card'], 200, ['Cache-Control' => 'no-store']);
     }
     $cacheability = new CacheableMetadata();
-    $brand = $this->resolver->sampleBrand(array_intersect_key($identity, array_flip(['name', 'logo', 'colour']), $editing), $cacheability);
+    $named = array_flip(['name', 'site_name', 'logo', 'colour']);
+    $brand = $this->resolver->sampleBrand(array_intersect_key($identity, $named, $editing), $cacheability);
     $card = [
       'layout' => 'page',
       'title' => Values::plain($title, 255),
@@ -630,7 +645,11 @@ final class ApiController implements ContainerInjectionInterface {
     // No currency is no key, as installed: a save of the same values leaves
     // the exported configuration as it was.
     ($currency === '' ? $config->clear('currency') : $config->set('currency', $currency))->save();
-    $site = ['identity' => $identity, 'values' => (object) $values, 'currency' => $currency];
+    $site = [
+      'identity' => array_replace($identity, ['links' => (object) $identity['links']]),
+      'values' => (object) $values,
+      'currency' => $currency,
+    ];
     return new JsonResponse(['site' => $site]);
   }
 
@@ -718,7 +737,15 @@ final class ApiController implements ContainerInjectionInterface {
         $keep = array_diff_key($props, array_column(SchemaGraph::types()[$type]['props'] ?? [], 'key', 'key'));
       }
     }
-    return $this->putDraft($page, 'page', static fn (): bool => FALSE, $body, $type, $keep);
+    // The stored draft's head, as the read-back will show it (state()): the
+    // preview follows the draft without waiting for that read-back.
+    $resolved = function () use ($page): array {
+      $draft = $this->autoSaveManager->getAutoSaveEntityForPreview($page)->entity;
+      $entity = $draft instanceof Page ? $draft : $page;
+      $live = $entity !== $page && !$page->isNewTranslation() && $page->isPublished() ? $page : NULL;
+      return $this->resolved($entity, TRUE, $live);
+    };
+    return $this->putDraft($page, 'page', static fn (): bool => FALSE, $body, $type, $keep, $resolved);
   }
 
   /**
@@ -813,8 +840,10 @@ final class ApiController implements ContainerInjectionInterface {
    * @param array<string, string> $keep
    *   Structured-data details written besides the values and never echoed:
    *   those of a page translation's published type (putPage()).
+   * @param (callable(): array)|null $resolved
+   *   The stored draft's head, answered with the values (putPage()).
    */
-  private function putDraft(Page|ContentTemplate $entity, string $scope, callable $accepts, array $body, string $type = 'WebPage', array $keep = []): JsonResponse {
+  private function putDraft(Page|ContentTemplate $entity, string $scope, callable $accepts, array $body, string $type = 'WebPage', array $keep = [], ?callable $resolved = NULL): JsonResponse {
     [$clean, $errors] = Values::clean($body['values'], $scope, $accepts, $type, $this->resolver->origin(new CacheableMetadata())['url'], $paths);
     // A refused value sent back exactly as the draft or the stored entity has
     // it is kept: an Undo back to the stored value while a draft exists.
@@ -857,7 +886,7 @@ final class ApiController implements ContainerInjectionInterface {
         : $target->unsetThirdPartySetting('canvas_metatag', 'values');
     }
     $this->autoSaveManager->saveEntity($target, $body['client_instance_id']);
-    return new JsonResponse(['values' => (object) $clean]);
+    return new JsonResponse(['values' => (object) $clean] + ($resolved === NULL ? [] : ['resolved' => $resolved()]));
   }
 
   /**

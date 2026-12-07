@@ -2,6 +2,7 @@ import type { Vocabulary } from './custom/vocab';
 import type { EditorToken, HostContext } from './host';
 import type {
   MediaPage,
+  Resolved,
   SchemaSuggestion,
   SeoValues,
   ShareSample,
@@ -170,7 +171,7 @@ export function createApi(base: string, fetchFn: typeof fetch = fetch) {
       langcode: string,
       editor: EditorToken,
       keepalive = false,
-    ): Promise<{ values: SeoValues }> {
+    ): Promise<{ values: SeoValues; resolved?: Resolved }> {
       return request(
         ctx.kind === 'page'
           ? `draft/canvas_page/${ctx.id}`
@@ -213,6 +214,7 @@ export function createApi(base: string, fetchFn: typeof fetch = fetch) {
       sample: 'home' | 'page';
       title: string;
       name: string;
+      site_name: string;
       logo: string;
       colour: string;
       share_fallback: 'card' | 'image' | 'none';

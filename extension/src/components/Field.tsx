@@ -20,7 +20,7 @@ import {
 import { useApp } from '../App';
 import { stageMatch } from '../checks';
 import { AI_SENDS, type Meter, emptyDescription, source as sourceOf } from '../model';
-import type { Issue, Scope } from '../types';
+import type { Action, Issue, Scope } from '../types';
 import { Btn, SparkleIcon, reveal, revealSpan } from './ui';
 
 /** The disclosure a field sits in: a jump opens it first. */
@@ -334,7 +334,7 @@ export function useField(options: FieldOptions): FieldParts {
 
 /** The issue a field shows under itself: the first one to fix or improve that is about it. */
 function useIssue(scope: Scope, path: string): Issue | undefined {
-  const { issues } = useApp();
+  const { issues, state } = useApp();
   return scope === 'target'
     ? issues.find(
         (issue) =>
@@ -351,8 +351,23 @@ function useIssue(scope: Scope, path: string): Issue | undefined {
           // A link says what it gives under its own field.
           !issue.id.startsWith('link-'),
       )
-    : undefined;
+    : // Site: a row with a Site fix stays under the field it changes
+      // ("Use the footer's profiles" under Profiles), until what it would
+      // change is edited: Checks read the saved Site.
+      issues.find(
+        (issue) =>
+          issue.severity !== 'info' &&
+          issue.jump?.scope === 'site' &&
+          issue.jump.field === path &&
+          !!issue.fix &&
+          'site' in issue.fix &&
+          JSON.stringify(at(state.edits.site, issue.fix.site.path)) === JSON.stringify(at(state.server?.site, issue.fix.site.path)),
+      );
 }
+
+/** The value at a dotted path, or undefined. */
+const at = (from: unknown, path: string): unknown =>
+  path.split('.').reduce<unknown>((value, key) => (value && typeof value === 'object' ? (value as Record<string, unknown>)[key] : undefined), from);
 
 /** One line under a control: guidance, an issue or an error. */
 export function Guide(props: {
@@ -382,15 +397,41 @@ export function Guide(props: {
   );
 }
 
+/** A fix that edits Site: what goes with it first, then its value. Saved with the rest of Site. */
+export function applySiteFix(dispatch: (action: Action) => void, site: { path: string; value: unknown; also?: { path: string; value: unknown } }) {
+  if (site.also) {
+    dispatch({ type: 'edit', scope: 'site', path: site.also.path, value: site.also.value });
+  }
+  dispatch({ type: 'edit', scope: 'site', path: site.path, value: site.value });
+}
+
 /** The one-click fix of an issue, or its suggestion, as a button beside its sentence. */
 export function IssueFix(props: {
   issue: Issue;
   /** The field, lower case: "Suggest a description". */
   label: string;
   onSuggest?(): void;
+  /** The field's control, which takes the focus after a Site fix. */
+  fieldId?: string;
 }) {
   const { state, dispatch, locked } = useApp();
   const { fix } = props.issue;
+  if (fix && 'site' in fix && !locked.site) {
+    return (
+      <Btn
+        variant="ghost"
+        size={24}
+        onClick={() => {
+          applySiteFix(dispatch, fix.site);
+          // The button goes with its issue: focus goes to the value it set.
+          const id = props.fieldId;
+          if (id) requestAnimationFrame(() => document.getElementById(id)?.focus());
+        }}
+      >
+        {fix.label}
+      </Btn>
+    );
+  }
   if (!fix || locked.target) {
     return null;
   }
@@ -460,7 +501,7 @@ export function Field(
     noStage?: boolean;
     /** A line that stays: the title pattern's example. */
     note?: ReactNode;
-    /** Why a linked value gives nothing for the item: before any issue, which it explains. */
+    /** Why a linked value gives nothing for the item, or why the field cannot be changed: before any issue, which it explains. */
     explain?: ReactNode;
     /** Opens this field's suggestions, for an issue whose fix is a suggestion. */
     onSuggest?(): void;
@@ -520,6 +561,7 @@ export function Field(
           issue={issue}
           label={props.label.toLowerCase()}
           onSuggest={props.onSuggest}
+          fieldId={field.id}
         />
       </Guide>
     );

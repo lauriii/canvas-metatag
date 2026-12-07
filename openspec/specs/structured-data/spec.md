@@ -57,22 +57,48 @@ ids are reserved").
 
 ### Requirement: The site nodes describe the identity
 
-The identity node MUST be an `Organization`, or a `Person` when the site
-identity is a person, with the identity name (else the site name), the home
-address and the identity's profile addresses as `sameAs`. When the site logo
-resolves for anonymous visitors, an `ImageObject` logo node MUST be added and
-referenced as `logo` (as `image` for a person). The `WebSite` node MUST carry
-the home address, the name, the page language and the identity as `publisher`.
+The identity node MUST be an `Organization`, a `Person` or the chosen local
+business type, with its name (else Drupal's Site name), the home address,
+the profiles as `sameAs` and its description; an organization MUST also
+carry its contact details. A logo visitors can see MUST be an `ImageObject`
+node, the identity's `logo`. The `WebSite` node MUST carry the site name
+(else the identity name), the home address, the page language and the
+identity as `publisher`. Both MUST be on every owned page.
+
+#### Scenario: An organization's contact details
+
+- **WHEN** the identity is an organization with an email, a telephone, a legal name and an address with a street or a city, and a country
+- **THEN** the identity node MUST carry `email`, `telephone`, `legalName` and a `PostalAddress`; a local business also its opening hours
+
+#### Scenario: A logo for anonymous visitors
+
+- **WHEN** the site logo resolves for anonymous visitors and the identity is an organization
+- **THEN** an `ImageObject` node MUST be added and referenced as the identity's `logo`
 
 #### Scenario: A person runs the site
 
 - **WHEN** the identity is a person with a logo
 - **THEN** the identity node MUST be a `Person` whose `image` references `{home}#logo`
 
+#### Scenario: A person carries no contact details
+
+- **WHEN** the identity is a person and an email, a telephone, a legal name and an address are stored
+- **THEN** the identity node MUST carry none of them
+
 #### Scenario: A logo visitors cannot see
 
 - **WHEN** the logo media is unpublished
 - **THEN** the graph MUST have no logo node, and the identity MUST have no `logo`
+
+#### Scenario: A local business
+
+- **WHEN** the identity is a Store with an address in Helsinki and opening hours Monday to Friday 9 to 17
+- **THEN** the identity node's `@type` MUST be `Store` with a `PostalAddress` and an `openingHoursSpecification` for those days
+
+#### Scenario: A site name apart from the organization's
+
+- **WHEN** the identity is "Humanify Example Ventures Inc." and the site name is "Humanify Studio"
+- **THEN** the `WebSite` node's `name` MUST be "Humanify Studio" and the identity's "Humanify Example Ventures Inc."
 
 ### Requirement: The page node describes the page
 
@@ -107,7 +133,7 @@ The page node MUST have the type's page type (`WebPage` by default), the entity'
 
 The types MUST be the registry's: Web page, About page, Contact page,
 Collection page, Article, Blog post, News article, Event, Product, Service,
-Profile, Job posting, A place people visit, Recipe and Course. An absent or
+Profile, Job posting, Place, Recipe and Course. An absent or
 unknown type MUST be a plain Web page, and the report MUST name it. Blog post
 and News article MUST have Article's properties with their own main type. A
 property key MUST be one the type has; values without a type of their own
@@ -1031,8 +1057,10 @@ items, and on the front page, there MUST be none.
 ### Requirement: The identity and the website carry the alternate names
 
 The identity node and the `WebSite` node MUST carry the identity's alternate
-names (site-seo), in their stored order, as `alternateName`. Both nodes, with
-their alternate names, MUST be on every owned page, not only on the front page.
+names (site-seo), in their stored order, as `alternateName`, each node
+without an alternate name equal to the name it carries itself. Both nodes,
+with their alternate names, MUST be on every owned page, not only on the
+front page.
 
 #### Scenario: Alternate names
 
@@ -1043,6 +1071,11 @@ their alternate names, MUST be on every owned page, not only on the front page.
 
 - **WHEN** the identity has no alternate names
 - **THEN** neither node MUST carry `alternateName`
+
+#### Scenario: The site's own name among the organization's other names
+
+- **WHEN** the identity is "Humanify Example Ventures Inc." with the site name "Humanify Studio" and the alternate names "Humanify Studio" and "HS"
+- **THEN** the identity MUST carry `alternateName` `["Humanify Studio", "HS"]` and the website `["HS"]`
 
 ### Requirement: The front page is about the site
 
@@ -1063,3 +1096,54 @@ reference the identity as `about`. No other page node MUST.
 
 - **WHEN** a page is staged as the homepage in Canvas and not yet published
 - **THEN** its published page node MUST NOT carry `about`
+
+### Requirement: The identity's logo falls back to the theme's logo
+
+When an organization identity has no logo, the logo node MUST use the default theme's own logo when it is not core's default and is a public file or a file inside that theme's folder, at its absolute public address. The same logo MUST sign the share images (share-images). A person's image MUST NOT be the theme's logo.
+
+#### Scenario: A theme logo
+
+- **WHEN** the identity has no logo and the default theme has its own logo file
+- **THEN** the identity MUST reference `{home}#logo`, whose `url` is that file's absolute address
+
+#### Scenario: Core's logo
+
+- **WHEN** the identity has no logo and the theme uses core's default logo
+- **THEN** the graph MUST have no logo node
+
+#### Scenario: A person and a theme logo
+
+- **WHEN** the identity is a person without a logo and the default theme has its own logo file
+- **THEN** the graph MUST have no logo node and the person no `image`
+
+### Requirement: Drupal's slogan is the organization's slogan
+
+When Drupal's site slogan is set and the identity is an organization, the identity node MUST carry it as `slogan`, in the page's language; a person's MUST NOT. It MUST NOT be used as a description.
+
+#### Scenario: A slogan
+
+- **WHEN** Drupal's slogan is "Human expertise for AI-made work"
+- **THEN** the identity node MUST carry `slogan` "Human expertise for AI-made work" and its `description` MUST NOT be the slogan
+
+### Requirement: A workplace at the publisher's address is a place
+
+A job whose workplace is the publisher's address MUST emit an inline `Place` whose `address` is the identity's address. That choice MUST be offered only while the identity's address has a street or city and a country, and a job location MUST never reference the identity node itself. (Handed over by `populate-every-schema-type`, H2.)
+
+#### Scenario: At our address
+
+- **WHEN** a job's workplace is the publisher's address and the identity is at Mill Road 4, Tampere, Finland
+- **THEN** `jobLocation` MUST be `{"@type": "Place", "address": {"@type": "PostalAddress", …, "addressCountry": "FI"}}`
+
+### Requirement: A profile about the publisher is the publisher
+
+A reference to a profile page whose person's name is the identity's name, ignoring case, while the identity is a person, MUST be the identity, `{"@id": "{home}#identity"}`, never the profile's own main node, where the property accepts a person. (Handed over by `populate-every-schema-type`, H2.)
+
+#### Scenario: The founder's own site
+
+- **WHEN** a recipe's author links to a profile page about the publisher, a person
+- **THEN** that author MUST be `{"@id": "{home}#identity"}`
+
+#### Scenario: An organization publishes the site
+
+- **WHEN** the identity is an organization and a recipe's author links to a profile page whose person shares its name
+- **THEN** that author MUST be the profile's own main node

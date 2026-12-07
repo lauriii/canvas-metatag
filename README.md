@@ -120,11 +120,11 @@ to show a result. Each line opens its proof: where the feature appears, what
 it needs and what also helps, the guidelines no machine checks, the date the
 rules were last reviewed and their source (`data/search-features.json`).
 
-**What this page is** is one of these kinds: a product people buy, plans for
+**What this page is** is one of these kinds: a product, plans for
 a service (memberships, subscriptions and services: no search feature of their
 own, never shopping listings), an article (Kind of article: blog post, news
-article), an event people attend in person, a person's profile, a job posting
-(on a content type only: one page per job), a place people visit (a local
+article), an event (in person), a person's profile, a job posting
+(on a content type only: one page per job), a place (a local
 business, or a venue that is not one), a recipe, a course, or a web page (Kind
 of page: about, contact, collection). A product says how its price is
 **Billed** (once, every month, every year) and whether it is **Bought on this
@@ -301,6 +301,47 @@ Where a value is "the first" field of a kind (the description of a content
 item is its first formatted text with a summary, its page image the first
 image that resolves), first means the order of the content type's form. Fields
 not on the form come last.
+
+### The publisher
+
+Site opens with who publishes the site, read back in one sentence as every
+page's structured data says who and where ("Example Studio, an
+organization, with profiles on two networks.") and the search features it
+can earn: **Site name** always, **Logo** for an organization, **Business
+details** for a local business. A line that needs something ("Logo · Needs")
+leads to the field that sets it.
+
+The identity is an organization or a person. An organization can be a kind
+of local business (a store, a restaurant, a dentist and a short list more),
+with the address customers visit and its opening hours; a business with no
+such address is better described as "Not a local business". Under
+"Business and contact" an organization has its kind, legal name, email,
+phone, address and hours. A person never carries contact details, an
+address, hours or a kind. The site name of
+the website can differ from who runs it ("Example Studio" run by "Example
+Ventures Inc."). The publisher's description, under "About", describes the
+home page while it has no description of its own; no other page uses it.
+Without a logo of its own, an organization's logo is the default theme's
+own, never core's (a person's image is only its own); Drupal's slogan is an
+organization's slogan. Each is the same in
+every language. Saving reads "Save and apply": what changes is live on every
+page at once.
+
+**Profiles** are the publisher's own pages elsewhere: on networks, code hosts
+and knowledge bases. They tell search engines that those pages are the same
+publisher, so they never include a partner, a client, a credit or a policy
+page. Profiles and the email can follow the links of a component that renders
+with the front page, such as the footer, so that they never drift from it:
+the link button by Profiles lists each component's links with a tick. Links
+to pages on hosts of a short list (`data/profile-hosts.json`) come ticked;
+others wait for a tick; links on this site, a network's own home page (a
+theme's placeholder icon) and email links are never offered as profiles. A ticked link later
+pointed at another site drops out until it is ticked again.
+When typed profiles differ from the footer's profile links, Checks says so and
+offers "Use the footer's profiles". A copyright line on the front page or in a
+page region (a line that starts "© 2025–2026 Example Ventures Inc.")
+proposes the legal name, stored only once you choose "Use it". A front page save that changes a
+followed link updates every page; one that does not leaves them cached.
 
 ## Sharing
 

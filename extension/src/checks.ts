@@ -24,6 +24,7 @@ import {
 import { durationText, partNoun, plainText } from './controls';
 import { AI_USE_FROM, aiUseContents, aiUseNotYet, dayWords, nowIn, stopDay, stopPassed } from './tags';
 import { dateWords, itemName } from './readback';
+import { footerProfiles, hostOf, profileDrift, shipped } from './publisher';
 import { emptyWords, linkedField, shapeNeed } from './custom/sheet';
 import type {
   FeatureFact,
@@ -31,6 +32,7 @@ import type {
   Issue,
   Jump,
   Measurer,
+  PublisherComponent,
   Registry,
   Resolved,
   SchemaType,
@@ -116,9 +118,13 @@ export interface ChecksInput {
   /** A headless frontend decides what to show where the head has nothing. */
   headless?: boolean;
   can: { target: boolean; site: boolean; site_config?: boolean };
+  /** Administrators: what renders with the front page, with its links (Publisher). */
+  publisher?: PublisherComponent[];
   langcode: string;
   /** AI suggestions are available. */
   ai: boolean;
+  /** Canvas's Page data holds another translation: its description is not this one's. */
+  foreign?: boolean;
   /** The target is published. */
   published: boolean;
   /** The content type's name at template scope ("Article"). */
@@ -199,18 +205,29 @@ function words(a: string, b: string): [string[], string[]] {
   return [split(a), split(b)];
 }
 
-/** What is missing from the site identity, in words. Empty when complete. */
+/**
+ * What is missing from the site identity, in words. Empty when complete.
+ * `name` is the publisher's name as it ships (the identity's, else Drupal's
+ * site name), never the website's own site name.
+ */
 export function identityGaps(
   site: SiteSettings,
-  siteName: string,
+  name: string,
+  themeLogo = false,
+  publisher?: PublisherComponent[],
 ): { field: string; text: string }[] {
   const { identity } = site;
+  // An organization without a logo of its own ships the theme's.
+  const logo = identity.logo || (themeLogo && identity.kind !== 'person');
+  // Profiles that follow a component count by what they ship now; without
+  // the components read, a link counts as profiles.
+  const profiles = identity.links?.same_as && !publisher ? 1 : shipped(identity, publisher ?? []).same_as.length;
   return [
-    !identity.name.trim() && !siteName.trim()
+    !identity.name.trim() && !name.trim()
       ? { field: 'identity.name', text: 'no name' }
       : null,
-    !identity.logo ? { field: 'identity.logo', text: 'no logo' } : null,
-    identity.same_as.length === 0
+    !logo ? { field: 'identity.logo', text: 'no logo' } : null,
+    profiles === 0
       ? { field: 'identity.same_as', text: 'no profile link' }
       : null,
   ].filter((gap) => gap !== null);
@@ -674,7 +691,7 @@ export function checks(input: ChecksInput): Issue[] {
           ? "Describe the whole site: what it offers and who it's for. Without one, search engines pick text from the page."
           : 'Without one, search engines pick text from the page.',
       jump: jump('search', 'description'),
-      fix: suggest('description'),
+      fix: input.foreign ? undefined : suggest('description'),
     });
   } else {
     // Written by the module from the page's own text, cut at a sentence: not
@@ -689,7 +706,7 @@ export function checks(input: ChecksInput): Issue[] {
         message: 'Shorten the description',
         detail: descriptionCut,
         jump: jump('search', 'description'),
-        fix: suggest('description'),
+        fix: input.foreign ? undefined : suggest('description'),
       });
     }
     // The same text, or one holding the other and saying little more
@@ -1104,7 +1121,7 @@ export function checks(input: ChecksInput): Issue[] {
   issues.push(...structured(input, { page, onPage, jump, hidden, broken }).filter((issue) => !(carded && issue.id === 'schema-empty:image')));
 
   // Who runs the site: never counted, and only for people who can fix it.
-  const gaps = input.can.site ? identityGaps(input.site, site) : [];
+  const gaps = input.can.site ? identityGaps(input.site, lookup.facts.identity?.value ?? '', !!input.share?.theme_logo, input.publisher) : [];
   if (gaps.length) {
     issues.push({
       id: 'identity-incomplete',
@@ -1113,8 +1130,25 @@ export function checks(input: ChecksInput): Issue[] {
       jump: { scope: 'site', tab: 'identity', field: gaps[0].field },
     });
   }
+  // Typed profiles that differ from the profile links of the last component
+  // that has some (the footer, mostly): only links that would be ticked as
+  // profiles are compared. Named by that component's own label.
+  const drift = input.can.site ? profileDrift(input.site.identity, input.publisher ?? []) : null;
+  if (drift) {
+    const where = drift.footer.label.toLowerCase();
+    issues.push({
+      id: 'profile-drift',
+      severity: 'improve',
+      message: `Match your ${where}'s profiles`,
+      detail: `Your ${where} links ${andWords(drift.profiles.map(hostOf))}. Follow the ${where} so your profiles stay in step.`,
+      jump: { scope: 'site', tab: 'identity', field: 'identity.same_as' },
+      fix: { label: `Use the ${where}'s profiles`, site: { path: 'identity.links', value: { ...input.site.identity.links, same_as: footerProfiles(drift.footer) } } },
+    });
+  }
   return issues;
 }
+
+const andWords = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
 
 /** Where the front page setting is changed: the site information form. */
 export const SITE_INFORMATION = 'admin/config/system/site-information';
@@ -1139,7 +1173,10 @@ export function homeRows(
       // The previewed node is named once, above the rows.
       message: home ? `This ${type} is your home page` : 'Your home page uses this template',
       // Quoted: a long title is no sentence's subject.
-      detail: `${home ? 'Its' : `“${input.governsFront.label}” is your home page: its`} title and description follow every ${type}. A Canvas page as the home page can have its own.`,
+      detail: `${home ? 'Its' : `“${input.governsFront.label}” is your home page: its`} ${
+        // Without one of its own, the home page's description is the site's.
+        home && input.lookup.facts.description?.site ? `title follows every ${type}, and its description is the site's` : `title and description follow every ${type}`
+      }. A Canvas page as the home page can have its own.`,
     });
   }
   if (!home || !info) {
@@ -1215,7 +1252,9 @@ export function homeRows(
   // One site name, for who can set it.
   const identity = input.site.identity;
   const others = identity.alternate_names ?? [];
-  if (input.can.site && identity.name && info.site_name && identity.name.toLowerCase() !== info.site_name.toLowerCase()) {
+  // The name the website node carries: its own, else the identity's.
+  const website = identity.site_name || identity.name;
+  if (input.can.site && website && info.site_name && website.toLowerCase() !== info.site_name.toLowerCase()) {
     const listed = others.some((one) => one.toLowerCase() === info.site_name.toLowerCase());
     if (!listed) {
       issues.push({
@@ -1223,7 +1262,7 @@ export function homeRows(
         severity: 'info',
         message: 'Your site has two names',
         // Five other names are all there may be.
-        detail: `Search engines use one site name: your identity says “${identity.name}” and the site is named “${info.site_name}”. ${
+        detail: `Search engines use one site name: your structured data says “${website}” and the site is named “${info.site_name}”. ${
           others.length < 5 ? `Add “${info.site_name}” as another name, or use one name in both.` : 'Use one name in both.'
         }`,
         jump: { scope: 'site', tab: 'identity', field: 'identity.alternate_names' },

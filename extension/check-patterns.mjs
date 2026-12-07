@@ -63,9 +63,12 @@ readFileSync('index.html', 'utf8')
 // stays in), plus 3 KB; 283,777 after add-home-page-defaults (+1.3 %: the
 // home page rules in Checks, Site's Home page row and sheet, the home
 // captions and the other names field; the vague words come with the state,
-// one language's, not in the bundle), plus 3 KB. Raise it on purpose, never
-// by accident.
-const BUDGET = 283777 + 3 * 1024;
+// one language's, not in the bundle), plus 3 KB; 290,953 after
+// describe-the-publisher (+2.5 %: the publisher's sentence and verdict lines,
+// its kind, contact and address fields, the menu that follows a component's
+// links, the site's opening hours sheet and the profile drift row), plus
+// 3 KB. Raise it on purpose, never by accident.
+const BUDGET = 290953 + 3 * 1024;
 const size = (file) => gzipSync(readFileSync(`dist/${file}`), { level: 9 }).length;
 const main = readFileSync('dist/main.js', 'utf8');
 const imported = [...main.matchAll(/from"\.\/([\w-]+\.js)"/g)].map((match) => match[1]);

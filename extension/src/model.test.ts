@@ -7,6 +7,7 @@ import { EMPTY_SCHEMA, REGISTRY, RULES } from './data.test-helper';
 import type { EditorToken } from './host';
 import {
   type HomeTitle,
+  descriptionSource,
   homeCaption,
   homeNameSentence,
   originNote,
@@ -950,6 +951,11 @@ describe('reducer', () => {
     const undone = run(discarded, { type: 'undo' });
     expect(undone.edits.site.identity.name).toBe('Example Inc');
     expect(undone.siteDirty).toBe(true);
+    // A refused value comes back with its reason.
+    const refused = run(dirty, { type: 'errors', scope: 'site', fields: { 'identity.name': 'Use at most 255 characters.' } });
+    const back = run(refused, { type: 'discard' }, { type: 'undo' });
+    expect(back.errors.site).toEqual({ 'identity.name': 'Use at most 255 characters.' });
+    expect(footer(back).text).toBe('1 field needs attention');
   });
 
   it('Undo after Format restores the text as it was written; a sheet left forgets its Undo', () => {
@@ -987,7 +993,7 @@ describe('reducer', () => {
       labels: { save: 'Save and update Every Product' },
     });
     // Nowhere: the usual words.
-    expect(footer(run(dirty, { type: 'effect', effect: { count: 0, places: [] } })).text).toBe('Unsaved changes · not live yet');
+    expect(footer(run(dirty, { type: 'effect', effect: { count: 0, places: [] } })).text).toBe('Live on every page when saved');
   });
 
   it('apply: a fix edits the working copy exactly as typing would', () => {
@@ -1319,6 +1325,7 @@ function harness(stored: SeoValues = {}) {
       payload({ target: target({ values: sim.draft, has_draft: true }) }),
     refuse: (fields) =>
       sim.dispatch({ type: 'errors', scope: 'target', fields }),
+    drawn: (resolved) => sim.dispatch({ type: 'drawn', resolved }),
     confirmed: (state, sent) =>
       sim.dispatch({ type: 'confirmed', payload: state, sent }),
   };
@@ -1367,6 +1374,31 @@ describe('saveDraft()', () => {
     );
     // Saves are triggered by edits, not by a difference.
     expect(unsent(sim.state)).toBe(false);
+  });
+
+  it("a page's answer shows its draft's head before the read-back, which alone confirms the values", async () => {
+    const sim = harness();
+    sim.dispatch(edit('title', t('Our people')));
+    const drawn: Resolved = {
+      head: { title: 'Our people | Example', meta: [{ property: 'og:title', content: 'Our people' }], link: [], script: [] },
+      image: null,
+      schema: EMPTY_SCHEMA,
+      share: { made: 'card', url: '/canvas-metatag/api/share-preview?v=new' },
+    };
+    const put = sim.io.put;
+    sim.io.put = async (values, token) => ({ ...(await put(values, token)), resolved: drawn });
+    let between: State | null = null;
+    sim.afterPut = () => {
+      between = sim.state;
+    };
+    expect(await saveDraft(sim.io)).toBe('done');
+    // Between the write and the read-back: the new head, values unconfirmed.
+    expect(between!.server!.resolved).toBe(drawn);
+    expect(between!.server!.target!.values).toEqual({});
+    expect(between!.sent).toBeNull();
+    expect(sharedImage(between!, view(between!)!)?.src).toBe('/canvas-metatag/api/share-preview?v=new');
+    // The read-back replaces it all.
+    expect(sim.state.server!.target!.values).toEqual({ title: t('Our people') });
   });
 
   it('overwritten by an editor save: written again', async () => {
@@ -1760,11 +1792,28 @@ describe('footer and strips', () => {
       text: 'Live site settings',
       actions: [],
     });
-    const dirty = run(site, edit('identity.name', 'Example Inc', 'site'));
+    // Every Site save goes live on every page: said in one wording, and
+    // the button says it applies (describe-the-publisher).
+    expect(at(run(site, edit('identity.name', 'Example Inc', 'site')))).toEqual({
+      dot: 'blue',
+      text: 'Live on every page when saved',
+      actions: ['discard', 'save'],
+      labels: { save: 'Save and apply' },
+    });
+    expect(at(run(site, edit('identity.address.locality', 'Tampere', 'site'))).labels).toEqual({ save: 'Save and apply' });
+    const dirty = run(site, edit('identity.separator', '·', 'site'));
     expect(at(dirty)).toEqual({
       dot: 'blue',
-      text: 'Unsaved changes · not live yet',
+      text: 'Live on every page when saved',
       actions: ['discard', 'save'],
+      labels: { save: 'Save and apply' },
+    });
+    // After a refusal the button still says it applies.
+    expect(at(run(dirty, { type: 'errors', scope: 'site', fields: { 'identity.separator': 'Not known.' } }))).toEqual({
+      dot: 'error',
+      text: '1 field needs attention',
+      actions: ['goto', 'discard', 'save'],
+      labels: { save: 'Save and apply' },
     });
     expect(at(run(dirty, edit('values.robots.noindex', true, 'site')))).toEqual(
       {
@@ -1778,6 +1827,7 @@ describe('footer and strips', () => {
     const coded = run(ready({ site: { ...payload().site, identity: { ...payload().site.identity, verification: [{ name: 'a-verification', code: 'abc' }] } } }), { type: 'scope', scope: 'site' });
     const removed = run(coded, edit('identity.verification', [], 'site'));
     expect(at(removed).text).toBe('Removing a code can disconnect the site from that service.');
+    expect(at(removed).labels).toEqual({ save: 'Save and apply' });
     expect(at(run(removed, edit('values.robots.noindex', true, 'site'))).text).toBe('This asks search engines to drop every page.');
     const saved = run(dirty, {
       type: 'siteSaved',
@@ -2309,6 +2359,8 @@ describe('what previews and rows say', () => {
     const logo = { own: true, theme: false, svg: false, size: { width: 512, height: 512 } };
     expect(logoNote({ ...logo, own: false })).toBe('Add your logo. It goes on shared images and your site icon.');
     expect(logoNote({ ...logo, own: false, theme: true })).toBeUndefined();
+    // A person's structured data never takes the theme's logo.
+    expect(logoNote({ ...logo, own: false, theme: true, person: true })).toBe("Your theme's logo signs shared images only. Choose an image to show you in structured data.");
     expect(logoNote(logo)).toBeUndefined();
     expect(logoNote({ ...logo, size: { width: 5000, height: 200 } })).toBe(
       'Shared images show your initial because your logo is over 4096 pixels. Choose a smaller version.',
@@ -2657,6 +2709,15 @@ describe('counted()', () => {
     expect(counted({ text: long }, true, 'Example | Plans')).toBe(long);
     expect(counted({ text: 'Pumps' }, false, 'Pumps | Example')).toBe('Pumps | Example');
     expect(counted({ fact: 'title' }, true, 'Home | Example')).toBe('Home | Example');
+  });
+});
+
+describe('descriptionSource() (seo-checks "The site\'s description on the home page")', () => {
+  it("names the site's description, the page's text, or nothing for a typed one", () => {
+    expect(descriptionSource({ derived: true, site: true })).toBe("From the site's description");
+    expect(descriptionSource({ derived: true })).toBe("From the page's text");
+    expect(descriptionSource({})).toBeUndefined();
+    expect(descriptionSource(undefined)).toBeUndefined();
   });
 });
 

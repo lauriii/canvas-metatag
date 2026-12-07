@@ -133,6 +133,14 @@ final class SharePreviewTest extends CanvasKernelTestBase {
     self::assertSame('Studio', end(ShareRendererSpy::$drawn)[1]['site_name']);
     self::assertStringEndsWith('orange-logo.png', end(ShareRendererSpy::$drawn)[1]['logo']['uri']);
     self::assertGreaterThanOrEqual(5.5, $drawn['contrast']);
+    // A stored site name being cleared, with no name: Drupal's Site name
+    // names the sample, never the site name about to go.
+    $this->config('canvas_metatag.site')->set('identity.site_name', 'Example Docs')->save();
+    $this->request($sample(['site_name' => '']));
+    self::assertSame('Example', end(ShareRendererSpy::$drawn)[1]['site_name']);
+    $this->request($sample(['site_name' => 'Example Guides']));
+    self::assertSame('Example Guides', end(ShareRendererSpy::$drawn)[1]['site_name']);
+    $this->config('canvas_metatag.site')->set('identity.site_name', '')->save();
 
     // A page without an image shares what "When a page has no image" says.
     self::assertSame('card', $drawn['shows']);

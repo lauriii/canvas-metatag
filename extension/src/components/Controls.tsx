@@ -99,6 +99,7 @@ export function Picker(props: InputProps & {
     if (!props.many) {
       props.set(choice.value === props.value ? undefined : choice.value);
       setOpen(false);
+      setQuery('');
       // The filter goes with the list: the box takes focus back.
       requestAnimationFrame(() => trigger.current?.focus());
       return;
@@ -126,10 +127,10 @@ export function Picker(props: InputProps & {
         setSide(window.innerHeight - box.bottom >= need || window.innerHeight - box.bottom >= box.top ? 'bottom' : 'top');
       }
       setOpen(next);
+      // Each opening starts from an empty filter, however the last closed.
+      setQuery('');
       if (next) {
         setFirst([...chosen, ...(props.suggested ?? [])]);
-      } else {
-        setQuery('');
       }
     }}>
       <Popover.Trigger>
@@ -313,6 +314,8 @@ export function WeekEditor(props: { label: string; value: string; disabled: bool
   const [said, setSaid] = useState('');
   const first = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLDivElement>(null);
+  // The day just opened from its status: its first time takes the focus.
+  const opened = useRef<string | null>(null);
   // A week set elsewhere (Clear, Undo) is shown as it is.
   useEffect(() => {
     if ((props.value ?? '') !== formatHours(week)) {
@@ -368,12 +371,24 @@ export function WeekEditor(props: { label: string; value: string; disabled: bool
               : next === 'all'
                 ? setDay(key, [[...ALL_DAY]], dated)
                 : // Opened: no times are made up; the editor gives them.
-                  setDrafts({ ...drafts, [key]: [['', '']] })
+                  ((opened.current = key), setDrafts({ ...drafts, [key]: [['', '']] }))
           }
         >
           {/* A week nobody set yet reads as Closed, in gray: nothing is open. */}
           <Select.Trigger className="seo-day-status" data-unset={!props.value && drafts[key] === undefined && status === 'closed' ? '' : undefined} aria-label={`${name} status`} />
-          <Select.Content position="popper" className="seo-select-content" aria-label={`${name} status`}>
+          <Select.Content
+            position="popper"
+            className="seo-select-content"
+            aria-label={`${name} status`}
+            // Opened: focus goes on to its first time, drawn before the status.
+            onCloseAutoFocus={(event) => {
+              if (opened.current === key) {
+                opened.current = null;
+                event.preventDefault();
+                focusOn(`${name}, opens`);
+              }
+            }}
+          >
             <Select.Item value="open">Open</Select.Item>
             <Select.Item value="closed">Closed</Select.Item>
             <Select.Item value="all">Open 24 hours</Select.Item>
@@ -490,6 +505,9 @@ export function WeekEditor(props: { label: string; value: string; disabled: bool
           if (copied) {
             setDrafts({});
             store(copied);
+            // The button goes once the week is the same: focus goes to the
+            // week it copied.
+            requestAnimationFrame(() => root.current?.querySelector<HTMLElement>('input:not([disabled]), button:not([disabled])')?.focus());
           }
         }}>
           Same as {props.same.name}

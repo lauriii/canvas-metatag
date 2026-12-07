@@ -4,7 +4,7 @@
 
 The types MUST be the registry's: Web page, About page, Contact page,
 Collection page, Article, Blog post, News article, Event, Product, Service,
-Profile, Job posting, A place people visit, Recipe, Course and Video to
+Profile, Job posting, Place, Recipe, Course and Video to
 watch. An absent or unknown type MUST be a plain Web page, and the report
 MUST name it. Blog post and News article MUST have Article's properties with
 their own main type. A property key MUST be one the type has; values without

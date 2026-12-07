@@ -1,7 +1,7 @@
 import type { FrameLocator } from '@playwright/test';
 
 import { COMPLEX, SITE_NAME, UI, USERS } from './constants';
-import { button, expect, openSeo, openTemplate, sheet, tab, test } from './fixture';
+import { button, details, expect, openSeo, openTemplate, sheet, status, tab, test } from './fixture';
 
 /**
  * Job postings, set up on their content type: the employer answered once,
@@ -127,12 +127,64 @@ test('every job posting: the employer answered once, and where the work is as on
   const workplaceSheet = sheet(frame, 'Workplace');
   await workplaceSheet.getByRole('button', { name: 'Workplace page', exact: true }).click();
   const pages = frame.getByRole('dialog', { name: 'Link Workplace page' });
+  // The site has no address: no "At ‹Site›'s address" (describe-the-publisher).
+  await expect(pages.getByRole('option', { name: new RegExp(`^At ${SITE_NAME}'s address`) })).toHaveCount(0);
   await pages.getByRole('option', { name: /^Location, Its page/ }).click();
   const own = workplaceSheet.getByRole('button', { name: /^Own details, if the page has none/ });
   await expect(own).toHaveAttribute('aria-expanded', 'false');
   await expect(own).toContainText('Not set');
   await page.keyboard.press('Escape');
   await expect(workplace.locator('.seo-linked-tag')).toHaveText('Location');
+});
+
+test("a workplace at the publisher's address, once the site has one (describe-the-publisher)", async ({ page, drupal }) => {
+  // An administrator gives the site an address (the editor signed in first).
+  await drupal.logout();
+  await drupal.login(USERS.admin);
+  await page.goto('./canvas');
+  await expect(page.getByTestId('canvas-side-menu')).toBeVisible({ timeout: 60_000 });
+  let frame = await openSeo(page);
+  await details(frame);
+  await frame.getByRole('textbox', { name: 'City', exact: true }).fill('Tampere');
+  await frame.getByRole('combobox', { name: 'Country' }).scrollIntoViewIfNeeded();
+  await frame.getByRole('combobox', { name: 'Country' }).click();
+  await frame.getByRole('searchbox', { name: 'Find a country' }).fill('Finland');
+  await frame.getByRole('listbox').getByRole('option', { name: /^Finland/ }).click();
+  await expect(frame.getByRole('combobox', { name: 'Country' })).toHaveText(/Finland/);
+  await button(frame, UI.action.saveAndApply).click();
+  await expect(status(frame)).toContainText(UI.footer.siteLive, { timeout: 30_000 });
+
+  await openTemplate(page, job.id, 'job_posting');
+  frame = await openSeo(page);
+  await tab(frame, UI.tab.schema).click();
+  const where = frame.getByRole('combobox', { name: 'Where the work is', exact: true });
+  await where.click();
+  await frame.getByRole('option', { name: 'On site', exact: true }).click();
+  const workplace = frame.locator('.seo-under > .seo-group[data-path="schema.props.jobLocation"]');
+  await workplace.locator('.seo-group-box').click();
+  await sheet(frame, 'Workplace').getByRole('button', { name: 'Workplace page', exact: true }).click();
+  const menu = frame.getByRole('dialog', { name: 'Link Workplace page' });
+  // Under the choice: the address it uses, not the name again.
+  await expect(menu.getByRole('option', { name: new RegExp(`^At ${SITE_NAME}'s address`) })).toContainText('Tampere, Finland');
+  await menu.getByRole('option', { name: new RegExp(`^At ${SITE_NAME}'s address`) }).click();
+  await expect(sheet(frame, 'Workplace')).toContainText(`At ${SITE_NAME}'s address`);
+
+  // The site's address goes again: the specs after this one see the seed's
+  // identity, whatever order they run in. Picking the chosen country again
+  // clears it.
+  await page.keyboard.press('Escape');
+  await page.goto('./canvas');
+  await expect(page.getByTestId('canvas-side-menu')).toBeVisible({ timeout: 60_000 });
+  frame = await openSeo(page);
+  await details(frame);
+  await frame.getByRole('textbox', { name: 'City', exact: true }).fill('');
+  await frame.getByRole('combobox', { name: 'Country' }).scrollIntoViewIfNeeded();
+  await frame.getByRole('combobox', { name: 'Country' }).click();
+  await frame.getByRole('searchbox', { name: 'Find a country' }).fill('Finland');
+  await frame.getByRole('listbox').getByRole('option', { name: /^Finland/ }).click();
+  await expect(frame.getByRole('combobox', { name: 'Country' })).toHaveText(/Not set/);
+  await button(frame, UI.action.save).click();
+  await expect(status(frame)).toContainText(UI.footer.siteLive, { timeout: 30_000 });
 });
 
 test('the pay sheet says pay in the wrong order at the pay; a closed job reads as closed', async ({ page }) => {
@@ -181,7 +233,7 @@ test('a kind of place is chosen on a template, by mouse and by keyboard', async 
   await openTemplate(page, product.id, 'product');
   const frame = await openSeo(page);
   await tab(frame, UI.tab.schema).click();
-  await choose(frame, 'A place people visit', 'Change to a place people visit');
+  await choose(frame, 'A place', 'Change to a place');
   // The default reads as its option, never as typed text.
   const field = frame.locator('[data-path="schema.props.placeKind"]');
   await expect(field.locator('.seo-linked-box')).toContainText('Other local business');

@@ -2,7 +2,7 @@ import { Select, Switch } from '@radix-ui/themes';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { useApp } from '../App';
-import { counted, foreignForm, homeNameSentence, leavingNameSentence, meter, setPath, wellFormed, writtenRows } from '../model';
+import { counted, descriptionSource, foreignForm, homeNameSentence, leavingNameSentence, meter, setPath, wellFormed, writtenRows } from '../model';
 import { AI_USE, AI_USE_FROM, aiUseNotYet, dayWords, isStopDate, today } from '../tags';
 import type { Robots, Scope, SuggestField } from '../types';
 import { Field, useHeld } from './Field';
@@ -618,10 +618,11 @@ export function SearchTab() {
           scope="target"
           path="description"
           label="Description"
-          source={derived ? "From the page's text" : 'Also in Page data'}
-          note={foreign ? "Page data shows another language's version now, so this description can't be changed here." : undefined}
+          source={derived ? descriptionSource(view.facts.description) : 'Also in Page data'}
+          // Said before any issue: nothing here fixes it now.
+          explain={foreign ? "Page data shows another language's version now, so this description can't be changed here." : undefined}
           meter={descriptionMeter}
-          onSuggest={() => setSuggesting('description')}
+          onSuggest={foreign ? undefined : () => setSuggesting('description')}
           after={tray('description')}
         >
           {(field) => (
@@ -669,10 +670,16 @@ export function SearchTab() {
           linkable
           byDefault={{ fact: 'description' }}
           instead={
-            view.facts.description?.via
-              ? `its description, from ${view.facts.description.via}, is used`
-              : 'its own description is used'
+            // The home page without a description of its own: the site's.
+            view.facts.description?.site
+              ? "the site's description is used"
+              : view.facts.description?.via
+                ? `its description, from ${view.facts.description.via}, is used`
+                : 'its own description is used'
           }
+          // The home page previewed: what follows the default is the
+          // site's description, the default giving nothing there.
+          note={view.facts.description?.site && view.source('description') === 'fallback' ? "This one is your home page: it uses the site's description." : undefined}
           meter={descriptionMeter}
           multiline
           lines={3}

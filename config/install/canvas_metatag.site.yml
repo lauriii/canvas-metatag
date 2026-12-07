@@ -10,6 +10,20 @@ identity:
   same_as: {  }
   verification: {  }
   alternate_names: {  }
+  site_name: ''
+  legal_name: ''
+  description: ''
+  email: ''
+  telephone: ''
+  address:
+    street: ''
+    postal_code: ''
+    locality: ''
+    region: ''
+    country: ''
+  opening_hours: ''
+  subtype: Organization
+  links: {  }
 values:
   robots:
     max_image_preview: large
