@@ -8,8 +8,10 @@ use Drupal\canvas\AutoSave\AutoSaveManager;
 use Drupal\canvas\Entity\ContentTemplate;
 use Drupal\canvas\Entity\Page;
 use Drupal\canvas\Entity\PageVariant;
+use Drupal\canvas\Entity\StagedConfigUpdate;
 use Drupal\canvas\Plugin\Canvas\ComponentSource\Marker;
 use Drupal\canvas_metatag\Controller\ApiController;
+use Drupal\canvas_metatag\FrontPage;
 use Drupal\canvas_metatag\SchemaGraph;
 use Drupal\canvas_metatag\Sources;
 use Drupal\canvas_metatag\Values;
@@ -20,6 +22,7 @@ use Drupal\language\Entity\ConfigurableLanguage;
 use Drupal\media\Entity\Media;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
+use Drupal\path_alias\Entity\PathAlias;
 use Drupal\Tests\canvas\Kernel\CanvasKernelTestBase;
 use Drupal\Tests\canvas\Kernel\Traits\RequestTrait;
 use Drupal\Tests\canvas\Traits\GenerateComponentConfigTrait;
@@ -95,6 +98,179 @@ final class ApiTest extends CanvasKernelTestBase {
   }
 
   /**
+   * The state says which page is the home page, now and when published.
+   *
+   * Front-page "The state says whether the target is the home page", "The
+   * state describes the site's home page"; site-seo "Without a page in
+   * context, site settings preview a published page".
+   */
+  public function testHomePage(): void {
+    $this->setUpCurrentUser(permissions: [
+      ...self::VISITOR,
+      Page::EDIT_PERMISSION,
+      ContentTemplate::ADMIN_PERMISSION,
+      'edit canvas metatag',
+      'administer canvas metatag',
+    ]);
+    $state = fn (string $query = ''): array => self::decodeResponse($this->request(Request::create(self::STATE . $query)));
+    $five = $this->createPage(['title' => 'Home', 'path' => []]);
+    $nine = $this->createPage(['title' => 'Welcome', 'path' => []]);
+    // Each alias in English only.
+    PathAlias::create(['path' => '/page/' . $five->id(), 'alias' => '/home', 'langcode' => 'en'])->save();
+    PathAlias::create(['path' => '/page/' . $nine->id(), 'alias' => '/welcome', 'langcode' => 'en'])->save();
+    $page = static fn (Page $page): string => '?entity_type=canvas_page&id=' . $page->id();
+
+    // Set by its alias: the page, owned, its permanent address.
+    $this->config('system.site')->set('page.front', '/home')->save();
+    $found = $state($page($five));
+    self::assertSame(['current', NULL], [$found['target']['front'], $found['target']['governs_front']]);
+    self::assertNull($state($page($nine))['target']['front']);
+    self::assertSame([
+      'pages' => [
+        'en' => [
+          'entity_type' => 'canvas_page',
+          'id' => (string) $five->id(),
+          'label' => 'Home',
+          'owned' => TRUE,
+          'template' => NULL,
+          'type' => NULL,
+        ],
+      ],
+      'alias' => '/home',
+      'permanent' => '/page/' . $five->id(),
+      'at_root' => TRUE,
+      'missing' => [],
+      'prefix' => NULL,
+      'site_name' => 'Example',
+      'names_differ' => FALSE,
+      'slogan' => '',
+      'words' => Values::vagueWords('en'),
+      'page_alias' => '/home',
+      'staged' => NULL,
+    ], $found['home']);
+    // Who may not change site configuration is told so by the state.
+    self::assertFalse($found['can']['site_config']);
+    // A newer alias, while the setting names the older one the page keeps:
+    // Page data shows the newer one.
+    $newer = PathAlias::create(['path' => '/page/' . $five->id(), 'alias' => '/start', 'langcode' => 'en']);
+    $newer->save();
+    $found = $state($page($five));
+    self::assertSame('/home', $found['home']['alias']);
+    self::assertSame(['/start', 'current'], [$found['home']['page_alias'], $found['target']['front']]);
+    $newer->delete();
+
+    // Staged through Canvas's "Set as homepage": becomes and stops being.
+    StagedConfigUpdate::createFromClientSide([
+      'id' => FrontPage::STAGED,
+      'label' => 'Update the front page',
+      'target' => 'system.site',
+      'actions' => [['name' => 'simpleConfigUpdate', 'input' => ['page.front' => '/welcome']]],
+    ])->save();
+    self::assertSame('staged', $state($page($nine))['target']['front']);
+    self::assertSame('leaving', $state($page($five))['target']['front']);
+    // Site names the page that becomes the home page.
+    self::assertSame('Welcome', $state()['home']['staged']);
+    // Staged back to the current one: nothing changes when published.
+    StagedConfigUpdate::createFromClientSide([
+      'id' => FrontPage::STAGED,
+      'label' => 'Update the front page',
+      'target' => 'system.site',
+      'actions' => [['name' => 'simpleConfigUpdate', 'input' => ['page.front' => '/home']]],
+    ])->save();
+    self::assertSame('current', $state($page($five))['target']['front']);
+    self::assertNull($state()['home']['staged']);
+
+    // A published translation whose language's root opens nothing.
+    $five->addTranslation('fr', ['title' => 'Accueil', 'status' => TRUE])->save();
+    self::assertSame([['langcode' => 'fr', 'path' => '/fr']], $state($page($five))['home']['missing']);
+    // One alias, a page per language: each language's page, and no single
+    // permanent address, which would give every language one page.
+    $own = PathAlias::create(['path' => '/page/' . $nine->id(), 'alias' => '/home', 'langcode' => 'fr']);
+    $own->save();
+    $found = $state($page($five))['home'];
+    $ids = [$found['pages']['en']['id'], $found['pages']['fr']['id']];
+    self::assertSame([(string) $five->id(), (string) $nine->id()], $ids);
+    self::assertSame(['/home', NULL], [$found['alias'], $found['permanent']]);
+    $own->delete();
+
+    // The setting each language reads: a French override names the French
+    // translation's alias, which its live alias is compared with there.
+    $accueil = PathAlias::create(['path' => '/page/' . $five->id(), 'alias' => '/accueil', 'langcode' => 'fr']);
+    $accueil->save();
+    $override = $this->container->get('language_manager')->getLanguageConfigOverride('fr', 'system.site');
+    $override->set('page.front', '/accueil')->save();
+    // As the next request reads it.
+    $this->container->get('config.factory')->clearStaticCache();
+    $french = self::decodeResponse($this->request(Request::create('/fr' . self::STATE . $page($five))));
+    // The French home page now, and after the publish: Canvas stages the
+    // stored setting, and the French override stays.
+    self::assertSame(['fr', 'current'], [$french['langcode'], $french['target']['front']]);
+    self::assertSame('/accueil', $french['home']['alias']);
+    self::assertSame('/home', $state($page($five))['home']['alias']);
+    $override->delete();
+    $this->container->get('config.factory')->clearStaticCache();
+    $accueil->delete();
+
+    // A language-neutral home page is judged in the default language, as
+    // the head is: its vague name and Drupal's slogan.
+    $neutral = $this->createPage(['title' => 'Home', 'langcode' => 'und', 'path' => []]);
+    $this->config('system.site')->set('page.front', '/page/' . $neutral->id())->set('slogan', 'Plans for teams')->save();
+    $found = $state($page($neutral));
+    self::assertSame([Values::vagueWords('en'), 'Plans for teams'], [$found['home']['words'], $found['home']['slogan']]);
+    self::assertSame('Example | Plans for teams', $found['resolved']['head']['title']);
+    $this->config('system.site')->set('page.front', '/home')->set('slogan', '')->save();
+
+    // A node home page rendered by a template: named, and governed.
+    $this->createTemplate(TRUE);
+    $article = fn (string $title): Node => Node::create([
+      'type' => 'article',
+      'title' => $title,
+      'uid' => $this->author->id(),
+      'status' => TRUE,
+    ]);
+    $welcome = $article('Welcome article');
+    $welcome->save();
+    $other = $article('Hello world');
+    $other->save();
+    $this->config('system.site')->set('page.front', '/node/' . $welcome->id())->save();
+    $template = static fn (Node $node): string => '?entity_type=content_template&id=node.article.full&preview=' . $node->id();
+    $found = $state($template($other));
+    self::assertNull($found['target']['front']);
+    self::assertSame(['nid' => (string) $welcome->id(), 'label' => 'Welcome article'], $found['target']['governs_front']);
+    self::assertSame('current', $state($template($welcome))['target']['front']);
+    $named = ['label' => 'Welcome article', 'owned' => TRUE, 'template' => 'node.article.full', 'type' => 'Article'];
+    self::assertSame($named, array_intersect_key($found['home']['pages']['en'], $named));
+    // Without a page in context, Site previews the front node.
+    $preview = ['entity_type' => 'node', 'id' => (string) $welcome->id(), 'url' => 'http://localhost/'];
+    self::assertSame($preview, array_intersect_key($state()['preview'], $preview));
+
+    // A listing or a custom route: not owned, no entity; Site previews the
+    // published page that changed last.
+    $this->config('system.site')->set('page.front', '/user/login')->save();
+    $found = $state();
+    self::assertSame([], $found['home']['pages']);
+    self::assertSame('canvas_page', $found['preview']['entity_type']);
+
+    // A public base with a path; the default language's prefix where
+    // prefixes negotiate.
+    $this->setSetting('canvas_metatag_public_base', 'https://www.example.com/shop');
+    $this->config('language.negotiation')->set('url.prefixes.en', 'en')->save();
+    $found = $state();
+    self::assertFalse($found['home']['at_root']);
+    self::assertSame('en', $found['home']['prefix']);
+    $this->config('language.negotiation')->set('url.source', 'domain')->save();
+    self::assertNull($state()['home']['prefix']);
+
+    // An administrator of site configuration.
+    $this->setUpCurrentUser(permissions: [
+      ...self::VISITOR,
+      'administer canvas metatag',
+      'administer site configuration',
+    ]);
+    self::assertTrue($state()['can']['site_config']);
+  }
+
+  /**
    * The state says whether a headless frontend decides what to show.
    */
   public function testHeadless(): void {
@@ -126,6 +302,18 @@ final class ApiTest extends CanvasKernelTestBase {
     $storage->write('canvas_headless.settings', ['frontends' => [['url' => 'not a url'] + $frontend]] + $storage->read('canvas_headless.settings'));
     $this->container->get('config.factory')->reset('canvas_headless.settings');
     self::assertFalse($headless());
+
+    // The host a frontend fetched Drupal at, which visitors can't reach:
+    // reported while a frontend or a public base addresses images, not once
+    // pages use the address each visitor typed.
+    $this->setUpCurrentUser([], ['administer canvas metatag', 'edit canvas metatag', ...self::VISITOR]);
+    $this->container->get('state')->set('canvas_metatag.share_host', 'http://cms:8080');
+    $host = fn (): ?string => self::decodeResponse($this->request(Request::create(self::STATE)))['share']['host'];
+    self::assertSame('http://cms:8080', $host());
+    $this->setSetting('canvas_metatag_public_base', NULL);
+    self::assertNull($host());
+    $this->config('canvas_headless.settings')->set('frontends', [$frontend])->save();
+    self::assertSame('http://cms:8080', $host());
   }
 
   /**
@@ -280,6 +468,7 @@ final class ApiTest extends CanvasKernelTestBase {
       'origin',
       'headless',
       'can',
+      'home',
       'capabilities',
       'site',
       'share',
@@ -311,7 +500,7 @@ final class ApiTest extends CanvasKernelTestBase {
       'languages' => ['en' => 'English', 'fr' => 'French'],
       'origin' => ['url' => 'http://localhost', 'source' => 'request'],
       'headless' => FALSE,
-      'can' => ['target' => TRUE, 'site' => FALSE],
+      'can' => ['target' => TRUE, 'site' => FALSE, 'site_config' => FALSE],
       'capabilities' => ['ai' => NULL],
       'site' => [
         'identity' => [
@@ -324,6 +513,7 @@ final class ApiTest extends CanvasKernelTestBase {
           'share_fallback' => 'card',
           'same_as' => [],
           'verification' => [],
+          'alternate_names' => [],
         ],
         'values' => ['robots' => ['max_image_preview' => 'large']],
         'currency' => '',
@@ -344,6 +534,8 @@ final class ApiTest extends CanvasKernelTestBase {
         'from_default' => [],
         'refused' => NULL,
         'source' => NULL,
+        'front' => NULL,
+        'governs_front' => NULL,
       ],
       'preview' => [
         'entity_type' => 'canvas_page',
@@ -462,7 +654,7 @@ final class ApiTest extends CanvasKernelTestBase {
     $viewer = self::decodeResponse($response);
     self::assertStringNotContainsString('Draft title', (string) $response->getContent());
     self::assertStringNotContainsString('Pricing plans', (string) $response->getContent());
-    self::assertSame(['target' => FALSE, 'site' => FALSE], $viewer['can']);
+    self::assertSame(['target' => FALSE, 'site' => FALSE, 'site_config' => FALSE], $viewer['can']);
     self::assertSame(
       ['label' => 'Pricing', 'has_draft' => FALSE, 'values' => $stored],
       array_intersect_key($viewer['target'], ['label' => 1, 'has_draft' => 1, 'values' => 1]),
@@ -473,7 +665,7 @@ final class ApiTest extends CanvasKernelTestBase {
     // Update access without the dialog's permission: the draft, read-only.
     $this->setUpCurrentUser(permissions: [...self::VISITOR, Page::EDIT_PERMISSION, 'administer canvas metatag']);
     $admin = self::decodeResponse($this->request(Request::create(self::STATE . $query)));
-    self::assertSame(['target' => FALSE, 'site' => TRUE], $admin['can']);
+    self::assertSame(['target' => FALSE, 'site' => TRUE, 'site_config' => FALSE], $admin['can']);
     self::assertTrue($admin['target']['has_draft']);
     self::assertSame('Draft title', $admin['target']['label']);
 
@@ -602,6 +794,7 @@ final class ApiTest extends CanvasKernelTestBase {
       'origin',
       'headless',
       'can',
+      'home',
       'capabilities',
       'site',
       'share',
@@ -623,7 +816,7 @@ final class ApiTest extends CanvasKernelTestBase {
       'resolved',
     ], array_keys($state));
     self::assertSame('en', $state['langcode']);
-    self::assertSame(['target' => TRUE, 'site' => FALSE], $state['can']);
+    self::assertSame(['target' => TRUE, 'site' => FALSE, 'site_config' => FALSE], $state['can']);
     self::assertSame([
       'scope' => 'template',
       'entity_type' => 'content_template',
@@ -639,6 +832,8 @@ final class ApiTest extends CanvasKernelTestBase {
       'from_default' => [],
       'refused' => NULL,
       'source' => NULL,
+      'front' => NULL,
+      'governs_front' => NULL,
     ], $state['target']);
     // A template's added type keeps the registry's: a blog post.
     self::assertSame([
@@ -714,7 +909,7 @@ final class ApiTest extends CanvasKernelTestBase {
       'registry' => TRUE,
       'search_features' => TRUE,
     ])));
-    self::assertSame(['target' => FALSE, 'site' => FALSE], $viewer['can']);
+    self::assertSame(['target' => FALSE, 'site' => FALSE, 'site_config' => FALSE], $viewer['can']);
     self::assertSame(['has_draft' => FALSE, 'values' => $stored], array_intersect_key($viewer['target'], [
       'has_draft' => 1,
       'values' => 1,
@@ -892,6 +1087,7 @@ final class ApiTest extends CanvasKernelTestBase {
       'origin',
       'headless',
       'can',
+      'home',
       'capabilities',
       'site',
       'share',
@@ -918,7 +1114,7 @@ final class ApiTest extends CanvasKernelTestBase {
       $state['preview'],
       $state['resolved'],
     ]);
-    self::assertSame(['target' => FALSE, 'site' => TRUE], $state['can']);
+    self::assertSame(['target' => FALSE, 'site' => TRUE, 'site_config' => FALSE], $state['can']);
     self::assertSame([
       'title',
       'description',
@@ -1033,6 +1229,8 @@ final class ApiTest extends CanvasKernelTestBase {
       // Exported with the identity (site-seo "The identity says who runs the
       // site").
       'verification' => [['name' => self::verificationName(1), 'code' => '0123456789ABCDEF']],
+      // Stored and exported in their order, checked against the schema.
+      'alternate_names' => ['Example', 'ES'],
     ];
     $values = ['robots' => ['nofollow' => TRUE], 'title_end' => ['text' => 'Example Co']];
     // Sent in another order, with empties: the answer is canonical.
@@ -1726,6 +1924,18 @@ final class ApiTest extends CanvasKernelTestBase {
     ], ['langcode' => 'en']);
     self::assertSame(422, $response->getStatusCode());
     self::assertSame(['tags.0.key' => 'og:title is set in Social › Title.'], self::decodeResponse($response)['error']['fields']);
+    // A stored value at its longest, sent back one character longer: the
+    // new text is refused, never cut back to the stored value and saved.
+    $long = static fn (int $length): array => [
+      'tags' => [
+        ['element' => 'meta', 'attr' => 'name', 'key' => 'rating', 'value' => ['text' => str_repeat('a', $length)]],
+      ],
+    ];
+    $response = $this->putDraft($path, $page, $long(1000), ['langcode' => 'en']);
+    self::assertSame(200, $response->getStatusCode(), (string) $response->getContent());
+    $response = $this->putDraft($path, $page, $long(1001), ['langcode' => 'en']);
+    self::assertSame(422, $response->getStatusCode());
+    self::assertSame(['tags.0.value' => 'Use at most 1000 characters.'], self::decodeResponse($response)['error']['fields']);
 
     // A type's stop date links to a date field, never to text.
     $this->setUpCurrentUser(permissions: [...self::VISITOR, ContentTemplate::ADMIN_PERMISSION, 'edit canvas metatag']);

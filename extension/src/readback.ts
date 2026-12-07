@@ -271,9 +271,14 @@ export function readback(input: ReadbackInput): Readback {
   }
 
   let sentence: Part[] | null = null;
-  if (type.say) {
+  // The web page about the site's identity is its home page; an `about`
+  // added by hand names something else.
+  const about = (root?.about as { '@id'?: unknown } | undefined)?.['@id'];
+  const home = type === registry.WebPage && typeof about === 'string' && about.endsWith('#identity');
+  const say = home ? [['{name}, the home page of {site}.']] : type.say;
+  if (say) {
     sentence = [];
-    for (const variants of type.say) {
+    for (const variants of say) {
       const chosen = variants.find((variant) =>
         [...variant.matchAll(/\{(\w+)\}/g)].every((m) => found.has(m[1])),
       );

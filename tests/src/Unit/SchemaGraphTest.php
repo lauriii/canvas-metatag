@@ -394,6 +394,42 @@ final class SchemaGraphTest extends UnitTestCase {
   }
 
   /**
+   * The identity's alternate names, on the identity and the website.
+   */
+  public function testAlternateNames(): void {
+    $nodes = static fn (array $result): array => array_column($result['graph']['@graph'], NULL, '@type');
+    $identity = [
+      'kind' => 'organization',
+      'name' => 'Example Studio',
+      'same_as' => [],
+      'alternate_names' => ['Example', 'ES'],
+    ];
+    $named = $nodes(self::build([], [], [], ['identity' => $identity]));
+    self::assertSame(['Example', 'ES'], $named['Organization']['alternateName']);
+    self::assertSame(['Example', 'ES'], $named['WebSite']['alternateName']);
+    // An identity without a name of its own is named by the Site name: an
+    // other name equal to it, in any case, is not emitted again.
+    $by_site_name = ['name' => 'Example', 'alternate_names' => ['EXAMPLE', 'ES']] + $identity;
+    $by_site = $nodes(self::build([], [], [], ['identity' => $by_site_name]));
+    self::assertSame(['ES'], $by_site['Organization']['alternateName']);
+    self::assertSame(['ES'], $by_site['WebSite']['alternateName']);
+    $plain = $nodes(self::build([]));
+    self::assertArrayNotHasKey('alternateName', $plain['Organization']);
+    self::assertArrayNotHasKey('alternateName', $plain['WebSite']);
+  }
+
+  /**
+   * The front page's page node is about the site; no other page node is.
+   */
+  public function testFrontPageAbout(): void {
+    $page = static fn (array $result): array => array_column($result['graph']['@graph'], NULL, '@id')[self::URL . '#webpage'];
+    self::assertSame(['@id' => self::HOME . '#identity'], $page(self::build([], [], [], ['front' => TRUE]))['about']);
+    self::assertArrayNotHasKey('about', $page(self::build([])));
+    self::assertArrayNotHasKey('about', $page(self::build([], [], [], ['front' => FALSE])));
+    self::assertGraphRules(self::build([], [], [], ['front' => TRUE])['graph'], self::HOME, self::URL);
+  }
+
+  /**
    * A breadcrumb trail where one shows; none where none does.
    */
   public function testBreadcrumb(): void {

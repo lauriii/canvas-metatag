@@ -87,12 +87,14 @@ defaults, its verification report) read.
 ### D2. Staged and leaving: read Canvas's staged update ourselves
 
 Load the `staged_config_update` `canvas_set_homepage`, take its `page.front`
-input and run it through D1 for the target's language. `/state` reports
+input and run it through D1 for each language whose setting is the stored one
+(Canvas stages the stored setting; a language's override stays). `/state` reports
 `target.front: 'current' | 'staged' | 'leaving' | null` and, at template scope,
 `target.governs_front: {nid, label} | null` (the front node of this bundle when
 its Full template is this one). Public output reads only the current setting.
 The extension re-reads `/state` when Canvas's `configuration.homepagePath`
-changes in its store. Both are Canvas internals: each gets an ARCHITECTURE.md
+changes in its store, and again once Canvas's `setStagedConfig` mutation has
+stored the update (Canvas changes the path before it posts; review round 3). Both are Canvas internals: each gets an ARCHITECTURE.md
 §11 row and a contract test.
 
 Alternative: reuse `HomePageHelper` (rejected in D1); poll (wasteful).
@@ -127,6 +129,13 @@ the published front entity of each language (`{langcode → url(front entity)}`)
 so the roots list each other ("each language version must list itself as well
 as all other language versions"). Every member computes the same set; each
 adds the other members' cache tags.
+
+A member's translation that is not a front page (page 5 is the English front
+page and has a French translation, while page 9 is the French front page)
+lists its entity's translations that are not front pages either: the English
+root lists `/fr` (page 9), never page 5's French translation, so a link from
+that translation to `/` would be one-sided, and one-sided pairs are ignored.
+With no other translation left it carries no alternates (review round 2).
 
 No "my root redirects / is a language picker" setting: the module cannot see
 that truth, least of all at a headless edge. The README says to put
@@ -168,7 +177,10 @@ Alternatives: keep `page` on every page (self-canonical duplicates for any
 `?page=N` and unbounded cache variation; rejected after review); keep today's
 fold and only report it (search engine guidance says not to canonicalise a
 paginated sequence to its first page). Out-of-range pages are the listing's
-concern and are not handled.
+concern and are not handled: a number past 9999 is no page (it only bounds
+cache variation); one below it but past the listing's last page keeps its own
+canonical. The head cannot see the pager's total without rendering the
+listing; accepted in review round 2.
 
 ### D7. Checks: severity follows the site-wide cost
 
@@ -189,8 +201,14 @@ is a data file keyed by language, applied in the translation's own language
 only (a word vague in one language can be a brand in another). The title rule
 judges the page's name, the bare search title and `og:title`, because
 `og:title` falls back to the page's name (not to the search title) and is
-itself a title-link source; its first action therefore leads to Canvas's page
-title.
+itself a title-link source; its detail therefore says to rename the page in
+Page data. (The first version led its first action to Canvas's page title:
+the dialog has no verified way to write or focus Canvas's title field, only
+the description's, so the row names where the page is renamed; implementation,
+2026-12-01. Review round 3: while the page's name is the cause the row has no
+Show, because typing a search title does not clear it; the Title field's line
+says why. With a vague title set too, the row names both and Show leads to the
+title.)
 
 ### D8. Structured data on the front page
 
@@ -203,7 +221,11 @@ title.
   on the home page weighs most and that alternate names are given in order of
   preference.
 - No `SearchAction` (the sitelinks search box is retired), no one-item
-  breadcrumb, no WebPage name override at home.
+  breadcrumb, no WebPage name override at home. A vaguely named front page
+  titled by the site (D10) keeps its own name ("Home") as the page node's
+  `name`: the node names the page, `about` names the site, and the title is
+  the search result's. The Schema tab says so ("Home, the home page of
+  Humanify Studio", its name from the page's name, review round 2).
 - `WebSite.inLanguage` stays the page's language; it varies by page for one
   `@id`. Flagged to the structured-data work, not changed here.
 
@@ -238,7 +260,11 @@ the title-link guidance names "Home" as a vague title to avoid.
   there is no ending ("Humanify Studio", or "Humanify Studio | Human expertise
   for AI-made work"). `og:title`, when no social title is set, is the same
   text. A real name ("Industrial pumps for breweries") is kept as typed and
-  takes the site's ending like every page. A composed main part
+  takes the site's ending like every page. `og:title` never shows the
+  vague name, even when a search title of its own is set: without a social
+  title it is that title's main part, or the site's title when that part is
+  vague too (review round 1: a typed search title had left links showing
+  "Home"). A composed main part
   (`compose-values-from-fields`, which lands first) is the builder's choice
   and is kept ("Home in Helsinki"); "Make the title specific" and "Say what
   the site offers" still judge the resolved text.
@@ -252,7 +278,12 @@ the title-link guidance names "Home" as a vague title to avoid.
   and this change waited for it). The slogan is never a description: a
   tagline is not a description. No other page gets a site-wide description.
 - The "Say what the site offers" check keeps asking for a real name; its
-  detail says what the page shares today.
+  detail says what the page shares today. While the site titles the page,
+  "Match the title to the main heading" is not listed: the site's name
+  rarely matches a heading, and the name is the one thing to fix.
+- "The site's name" counts Drupal's own site name in the default language
+  too, beside the identity name (else the Site name) and the alternate
+  names (review round 2).
 
 ### D11. Site kinds: variants, not rules
 
@@ -330,6 +361,16 @@ change core configuration with its own access, staging and undo rules.
   new.
 - Rollback: reverting the code restores today's output after a cache rebuild;
   a stored alternate-name member is dropped by read-mode cleaning.
+
+## Known limits (review round 2)
+
+- The dialog reads the home page's state when it loads, when the target
+  changes and when Canvas sets a homepage. A site name or front page setting
+  changed elsewhere (a translated site name, Basic site settings) shows after
+  the editor reloads.
+- The address rules judge the current front page only. When a French-only
+  setting leaves `/` opening nothing, the English version of that page lists
+  nothing; Site › Home page says that `/` doesn't open a page.
 
 ## Open Questions
 

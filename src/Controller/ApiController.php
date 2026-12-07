@@ -8,6 +8,7 @@ use Drupal\canvas\AutoSave\AutoSaveManager;
 use Drupal\canvas\Controller\AutoSaveValidateTrait;
 use Drupal\canvas\Entity\ContentTemplate;
 use Drupal\canvas\Entity\Page;
+use Drupal\canvas_metatag\FrontPage;
 use Drupal\canvas_metatag\RegistryStrings;
 use Drupal\canvas_metatag\Resolver;
 use Drupal\canvas_metatag\SchemaGraph;
@@ -39,8 +40,10 @@ use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\Core\State\StateInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Url;
+use Drupal\language\ConfigurableLanguageManagerInterface;
 use Drupal\locale\StringStorageInterface;
 use Drupal\media\Plugin\media\Source\Image;
+use Drupal\path_alias\AliasRepositoryInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -126,6 +129,8 @@ final class ApiController implements ContainerInjectionInterface {
     private readonly StateInterface $state,
     #[Autowire(service: 'extension.list.module')]
     private readonly ModuleExtensionList $moduleList,
+    private readonly FrontPage $frontPage,
+    private readonly AliasRepositoryInterface $aliasRepository,
   ) {}
 
   /**
@@ -216,7 +221,10 @@ final class ApiController implements ContainerInjectionInterface {
       'can' => [
         'target' => $context['can'],
         'site' => $this->currentUser->hasPermission('administer canvas metatag'),
+        // The front page setting is site configuration (design D13).
+        'site_config' => $this->currentUser->hasPermission('administer site configuration'),
       ],
+      'home' => $this->home($entity, $request),
       'capabilities' => ['ai' => $capabilities['ai'] ?? NULL],
       'site' => [
         'identity' => $identity,
@@ -350,7 +358,11 @@ final class ApiController implements ContainerInjectionInterface {
       'site_alt' => $site['alt'] ?? '',
       // Whether Site › Sharing offers the front page as a sample.
       'home' => $this->frontPage() !== NULL,
-      'host' => $this->currentUser->hasPermission('administer canvas metatag') ? $this->state->get('canvas_metatag.share_host') : NULL,
+      // Not once pages use the address each visitor typed and no frontend
+      // fetches Drupal: the host one fetched it at addresses no image then.
+      'host' => $this->currentUser->hasPermission('administer canvas metatag') && $this->resolver->origin($cacheability)['source'] !== 'request'
+        ? $this->state->get('canvas_metatag.share_host')
+        : NULL,
     ];
   }
 
@@ -433,7 +445,7 @@ final class ApiController implements ContainerInjectionInterface {
       'image' => $image,
       'shows' => $shows,
       // The title and description the link shows beside it.
-      'title' => (string) $card['title'],
+      'title' => (string) ($front !== NULL ? $meta['og:title'] ?? '' : $card['title']),
       'description' => $description,
       // An SVG logo is never drawn: cards show its initial.
       'svg' => str_ends_with(strtolower($brand['logo']['uri'] ?? $brand['logo']['path'] ?? ''), '.svg'),
@@ -487,7 +499,12 @@ final class ApiController implements ContainerInjectionInterface {
     $public = $this->fileUrlGenerator->generateAbsoluteString('public://');
     $path = parse_url($url, PHP_URL_PATH);
     $base = (string) parse_url($public, PHP_URL_PATH);
-    $uri = is_string($path) && str_starts_with($path, $base) ? 'public://' . rawurldecode(substr($path, strlen($base))) : NULL;
+    // A file of this site only: an address on another host is no local file,
+    // whatever its path.
+    $host = parse_url($url, PHP_URL_HOST);
+    $here = $host === NULL
+      || (strtolower($host) === strtolower((string) parse_url($public, PHP_URL_HOST)) && parse_url($url, PHP_URL_PORT) === parse_url($public, PHP_URL_PORT));
+    $uri = $here && is_string($path) && str_starts_with($path, $base) ? 'public://' . rawurldecode(substr($path, strlen($base))) : NULL;
     $files = $uri === NULL ? [] : $this->entityTypeManager->getStorage('file')->loadByProperties(['uri' => $uri]);
     $file = reset($files);
     $media = NULL;
@@ -515,16 +532,14 @@ final class ApiController implements ContainerInjectionInterface {
    * The front page an anonymous visitor sees, when the module makes its head.
    */
   private function frontPage(): ?ContentEntityInterface {
-    // The front page setting holds a system path or its alias.
-    $front = (string) $this->configFactory->get('system.site')->get('page.front');
-    $url = str_starts_with($front, '/') ? Url::fromUserInput($front) : NULL;
-    $route = $url?->isRouted() ? $url->getRouteName() : '';
-    if (!preg_match('/^entity\.(canvas_page|node)\.canonical$/', $route, $match)) {
+    $langcode = $this->languageManager->getCurrentLanguage(LanguageInterface::TYPE_CONTENT)->getId();
+    $front = $this->frontPage->entities()[$langcode] ?? NULL;
+    if ($front === NULL || !in_array($front['entity_type'], ['canvas_page', 'node'], TRUE)) {
       return NULL;
     }
-    $entity = $this->entityTypeManager->getStorage($match[1])->load($url->getRouteParameters()[$match[1]] ?? 0);
+    $entity = $this->entityTypeManager->getStorage($front['entity_type'])->load($front['id']);
     $entity = $entity instanceof ContentEntityInterface ? $this->entityRepository->getTranslationFromContext($entity) : NULL;
-    return $entity instanceof ContentEntityInterface && $this->resolver->owns($entity) && $entity->access('view', new AnonymousUserSession()) ? $entity : NULL;
+    return $entity instanceof ContentEntityInterface && $this->frontPage->isFront($entity) && $this->resolver->owns($entity) && $entity->access('view', new AnonymousUserSession()) ? $entity : NULL;
   }
 
   /**
@@ -939,11 +954,14 @@ final class ApiController implements ContainerInjectionInterface {
       $kept = [];
       foreach ($sent['tags'] as $index => $row) {
         $paths = array_flip(preg_grep('/^tags\.' . preg_quote((string) $index, '/') . '(\.|$)/', $rows) ?: []);
-        $read = is_array($row) ? Values::readTags([$row], $scope) : [];
+        $altered = [];
+        $read = is_array($row) ? Values::readTags([$row], $scope, $altered) : [];
         if (!$paths) {
           $kept[] = $row;
         }
-        elseif ($read && $in($read[0], $current['tags'] ?? [])) {
+        // Not a row cleaning changed: a value cut back to the stored one is
+        // new text lost, not the stored row sent back.
+        elseif ($read && !$altered && $in($read[0], $current['tags'] ?? [])) {
           $kept[] = $row;
           $carriedRows[] = [$read[0], array_intersect_key($errors, $paths)];
           $errors = array_diff_key($errors, $paths);
@@ -1107,6 +1125,9 @@ final class ApiController implements ContainerInjectionInterface {
         'from_default' => $layers['from_default'],
         'refused' => self::refused(Values::decode($entity->get('canvas_metatag')->value), 'page', $type),
         'source' => $source,
+        // Whether it is, becomes or stops being the home page (front-page).
+        'front' => $this->frontPage->state($page),
+        'governs_front' => NULL,
       ],
       'can' => $update && $this->currentUser->hasPermission('edit canvas metatag'),
       'entity' => $entity,
@@ -1174,12 +1195,179 @@ final class ApiController implements ContainerInjectionInterface {
         'from_default' => [],
         'refused' => self::refused($values, 'template'),
         'source' => NULL,
+        // The previewed node is the home page.
+        'front' => $node !== NULL && $this->frontPage->isFront($node) ? 'current' : NULL,
+        'governs_front' => $this->governsFront($template),
       ],
       'can' => $update && $this->currentUser->hasPermission('edit canvas metatag'),
       'entity' => $node,
       'draft' => $update,
       'vocabulary' => ['node', $template->getTargetBundle()],
     ];
+  }
+
+  /**
+   * The front node a template renders, or NULL.
+   *
+   * @return array{nid: string, label: string}|null
+   *   The node of the template's type that is the front page, in the
+   *   editor's language first, when its Full template is this one.
+   */
+  private function governsFront(ContentTemplate $template): ?array {
+    $map = $this->frontPage->entities();
+    $langcode = $this->languageManager->getCurrentLanguage(LanguageInterface::TYPE_CONTENT)->getId();
+    foreach (array_unique([$langcode, ...array_keys($map)]) as $one) {
+      $front = $map[$one] ?? NULL;
+      if (($front['entity_type'] ?? NULL) !== 'node') {
+        continue;
+      }
+      $node = $this->entityTypeManager->getStorage('node')->load($front['id']);
+      if ($node instanceof ContentEntityInterface && ContentTemplate::loadForEntity($node, 'full')?->id() === $template->id()) {
+        $node = $node->hasTranslation((string) $one) ? $node->getTranslation((string) $one) : $node;
+        return ['nid' => (string) $node->id(), 'label' => (string) $node->label()];
+      }
+    }
+    return NULL;
+  }
+
+  /**
+   * What Site and the checks need to know about the site's home page.
+   *
+   * @return array
+   *   `pages`: the front page by langcode (entity type, id, label, whether
+   *   the module owns its head, its template and type name for a node);
+   *   `alias`: the setting when it holds an alias, `permanent`: the system
+   *   path it leads to; `at_root`: the public base is a host root;
+   *   `missing`: the language roots that open nothing while the front page
+   *   has a published version there; `prefix`: the default language's URL
+   *   prefix on a site that negotiates languages by prefix, else NULL;
+   *   `site_name`: the Site name in the default language without overrides,
+   *   `names_differ`: a translation of it differs; `slogan`: Drupal's
+   *   slogan in the previewed entity's language, and `words` its vague words;
+   *   `page_alias`: a Canvas page's stored alias in its language, the one
+   *   Canvas's Page data shows (the newest), else NULL; `staged`: the name
+   *   of the page Canvas will make the home page when it publishes, in that
+   *   language, else NULL.
+   */
+  private function home(?ContentEntityInterface $entity, Request $request): array {
+    $map = $this->frontPage->entities();
+    $default = $this->languageManager->getDefaultLanguage()->getId();
+    // The language the entity is served in: a language-neutral one in the
+    // default language, as the resolver reads it (Resolver::head()).
+    $served = $entity === NULL || $entity->language()->isLocked() ? $default : $entity->language()->getId();
+    $settings = $this->frontPage->settings();
+    $pages = [];
+    foreach ($map as $langcode => $front) {
+      $found = $this->entityTypeManager->getStorage($front['entity_type'])->load($front['id']);
+      if (!$found instanceof ContentEntityInterface) {
+        continue;
+      }
+      $found = $found->hasTranslation((string) $langcode) ? $found->getTranslation((string) $langcode) : $found;
+      $owned = $this->resolver->owns($found);
+      $node = $found->getEntityTypeId() === 'node';
+      $pages[$langcode] = [
+        'entity_type' => $front['entity_type'],
+        'id' => $front['id'],
+        'label' => (string) $found->label(),
+        'owned' => $owned,
+        'template' => $owned && $node ? ContentTemplate::loadForEntity($found, 'full')?->id() : NULL,
+        'type' => $node ? (string) $this->entityTypeManager->getStorage('node_type')->load($found->bundle())?->label() : NULL,
+      ];
+    }
+    // The default language's front page, else the first language's; the
+    // setting read is that language's.
+    $first_langcode = isset($map[$default]) ? $default : (string) (array_key_first($map) ?? $default);
+    $first = $map[$first_langcode] ?? NULL;
+    // The roots of languages the front page is published in that open
+    // nothing ("Page not found").
+    $missing = [];
+    $front_entity = $first === NULL ? NULL : $this->entityTypeManager->getStorage($first['entity_type'])->load($first['id']);
+    $base = $request->getBaseUrl();
+    foreach ($front_entity instanceof ContentEntityInterface ? array_keys($front_entity->getTranslationLanguages()) : [] as $langcode) {
+      $translation = $front_entity->getTranslation($langcode);
+      if (!isset($map[$langcode]) && isset($settings[$langcode]) && (!$translation instanceof EntityPublishedInterface || $translation->isPublished()) && !$this->frontPage->opens($langcode)) {
+        $root = Url::fromRoute('<front>', [], ['language' => $translation->language()])->toString(TRUE)->getGeneratedUrl();
+        $path = $base !== '' && str_starts_with($root, $base) ? substr($root, strlen($base)) : $root;
+        $missing[] = ['langcode' => $langcode, 'path' => $path];
+      }
+    }
+    $path = (string) parse_url($this->resolver->origin(new CacheableMetadata())['url'], PHP_URL_PATH);
+    $name = (string) $this->configFactory->get('system.site')->getOriginal('name', FALSE);
+    $differ = FALSE;
+    if ($this->languageManager instanceof ConfigurableLanguageManagerInterface) {
+      foreach (array_keys($this->languageManager->getLanguages()) as $langcode) {
+        $translated = $this->languageManager->getLanguageConfigOverride($langcode, 'system.site')->get('name');
+        $differ = $differ || (is_string($translated) && $translated !== '' && $translated !== $name);
+      }
+    }
+    // Only where the content language is negotiated by URL prefix.
+    $negotiation = $this->configFactory->get('language.negotiation');
+    $types = $this->configFactory->get('language.types');
+    $content = in_array(LanguageInterface::TYPE_CONTENT, (array) $types->get('configurable'), TRUE) ? LanguageInterface::TYPE_CONTENT : LanguageInterface::TYPE_INTERFACE;
+    $prefixed = $this->moduleHandler->moduleExists('language')
+      && $negotiation->get('url.source') === 'path_prefix'
+      && isset(((array) $types->get("negotiation.$content.enabled"))['language-url']);
+    $prefix = (string) ($negotiation->get("url.prefixes.$default") ?? '');
+    // The setting the entity's language reads, which its live alias is
+    // compared with; else the first language's.
+    $alias_langcode = isset($map[$served]) ? $served : $first_langcode;
+    return [
+      'pages' => (object) $pages,
+      'alias' => !empty($map[$alias_langcode]['alias']) ? (string) strtok($settings[$alias_langcode] ?? '', '?#') : NULL,
+      // None when each language has its own home page: only the alias
+      // gives each language its own, and one system path would not.
+      'permanent' => count(array_unique(array_column($map, 'path'))) > 1 ? NULL : $first['path'] ?? NULL,
+      'at_root' => trim($path, '/') === '',
+      'missing' => $missing,
+      'prefix' => $prefixed && $prefix !== '' ? $prefix : NULL,
+      'site_name' => $name,
+      'names_differ' => $differ,
+      'slogan' => $this->resolver->inLanguage($served, fn (): string => (string) $this->configFactory->get('system.site')->get('slogan')),
+      // The names that say nothing in that language: the dialog judges a
+      // home page's live name with them (Values::vague()).
+      'words' => Values::vagueWords($served),
+      // The setting may name an older alias the page still has: only moving
+      // the alias the setting names stops the home page from opening.
+      'page_alias' => $this->pageAlias($entity),
+      'staged' => $this->stagedHome($map[$alias_langcode] ?? NULL, $alias_langcode),
+    ];
+  }
+
+  /**
+   * The name of the page Canvas makes the home page when it publishes.
+   *
+   * NULL while nothing is staged, or the staged page is the current one.
+   *
+   * @param array|null $current
+   *   The language's front page now (FrontPage::entities()).
+   * @param string $langcode
+   *   The language.
+   */
+  private function stagedHome(?array $current, string $langcode): ?string {
+    $next = $this->frontPage->next()[$langcode] ?? NULL;
+    $same = $current !== NULL && $next !== NULL && $next['entity_type'] === $current['entity_type'] && $next['id'] === $current['id'];
+    if ($next === NULL || $same) {
+      return NULL;
+    }
+    $found = $this->entityTypeManager->getStorage($next['entity_type'])->load($next['id']);
+    if (!$found instanceof ContentEntityInterface) {
+      return NULL;
+    }
+    return (string) ($found->hasTranslation($langcode) ? $found->getTranslation($langcode) : $found)->label();
+  }
+
+  /**
+   * A Canvas page's stored alias in its language, or NULL.
+   *
+   * Read from the alias storage as the path field reads it, not from the
+   * entity: a draft's path is what the editor typed, not what is stored.
+   */
+  private function pageAlias(?ContentEntityInterface $entity): ?string {
+    if ($entity === NULL || $entity->getEntityTypeId() !== Page::ENTITY_TYPE_ID || $entity->isNew()) {
+      return NULL;
+    }
+    $found = $this->aliasRepository->lookupBySystemPath('/' . $entity->toUrl()->getInternalPath(), $entity->language()->getId());
+    return $found['alias'] ?? NULL;
   }
 
   /**
@@ -1203,18 +1391,17 @@ final class ApiController implements ContainerInjectionInterface {
   /**
    * A page to preview the site settings with when the editor shows none.
    *
-   * The front page when it is a Canvas page, else the published page that
+   * The front page in the editor's language when it is a published Canvas
+   * page or an owned node the user may view, else the published page that
    * changed last.
    */
   private function anyPage(): ?ContentEntityInterface {
+    $front = $this->frontPage();
+    if ($front !== NULL && (!$front instanceof EntityPublishedInterface || $front->isPublished()) && $front->access('view')) {
+      return $front;
+    }
     $storage = $this->entityTypeManager->getStorage(Page::ENTITY_TYPE_ID);
     $ids = $storage->getQuery()->accessCheck(TRUE)->condition('status', 1)->sort('changed', 'DESC')->range(0, 1)->execute();
-    // The front page setting holds a system path or its alias.
-    $front = (string) $this->configFactory->get('system.site')->get('page.front');
-    $front = str_starts_with($front, '/') ? Url::fromUserInput($front) : NULL;
-    if ($front?->isRouted() && $front->getRouteName() === 'entity.canvas_page.canonical') {
-      array_unshift($ids, $front->getRouteParameters()[Page::ENTITY_TYPE_ID]);
-    }
     foreach ($storage->loadMultiple($ids) as $page) {
       $page = $this->entityRepository->getTranslationFromContext($page);
       if ($page instanceof Page && $page->isPublished() && $page->access('view')) {

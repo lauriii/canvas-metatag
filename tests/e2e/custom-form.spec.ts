@@ -509,12 +509,12 @@ test('Escape goes back to Output, also with text not saved and after Discard', a
     await expect(page.locator(SEO_IFRAME)).toHaveCount(1);
   };
   // Text after the JSON, then Tab past the sheet's last stop: not saved,
-  // focus on the sheet's title, never on the editor behind, and Escape goes
-  // back.
+  // focus goes round to Back, the sheet's first control, never to the editor
+  // behind, and Escape goes back.
   await tab(frame, 'JSON').click();
   await own.getByRole('textbox', { name: 'JSON-LD' }).fill('{"@type": "Thing", "name": "Lamp"} more');
   await page.keyboard.press('Tab');
-  await expect(own.getByRole('heading', { name: UI.schema.ownJsonLd })).toBeFocused();
+  await expect(own.getByRole('button', { name: 'Back to Output', exact: true })).toBeFocused();
   expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('IFRAME');
   await expect(own.getByText('Not saved.', { exact: true })).toBeVisible();
   await backOnOutput();

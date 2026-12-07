@@ -17,6 +17,7 @@ function editorState(over: Json = {}): Json {
         'title[0][value]': 'Pricing',
         'path[0][alias]': '/pricing',
         'path[0][pid]': '9',
+        'path[0][langcode]': 'en',
         'description[0][value]': 'Plans.',
       },
     },
@@ -252,13 +253,21 @@ describe('context', () => {
       title: 'Pricing',
       description: 'Plans.',
       alias: '/pricing',
+      langcode: 'en',
     });
     fake.set({ pageData: { present: {} } });
     expect(host.inputs()).toEqual({
       title: undefined,
       description: undefined,
       alias: undefined,
+      langcode: undefined,
     });
+    // The entity's language widget names the form's translation, not the
+    // alias's language (language-neutral here).
+    fake.set({ pageData: { present: { 'title[0][value]': 'Etusivu', 'langcode[0][value]': 'fi', 'path[0][langcode]': 'und' } } });
+    expect(host.inputs()?.langcode).toBe('fi');
+    fake.set({ pageData: { present: { 'path[0][langcode]': 'und' } } });
+    expect(host.inputs()?.langcode).toBe('und');
     fake.set({
       ui: { currentRoute: { pathname: '/template/node/article/full/11' } },
     });
@@ -419,6 +428,7 @@ describe('subscribe()', () => {
       inputs: false,
       roundTrip: false,
       conflict: false,
+      homepage: false,
     };
 
     // The pending-changes poll: the store fires, nothing we watch changed.
@@ -433,17 +443,29 @@ describe('subscribe()', () => {
     fake.set({ pageDataOwner: null });
     fake.set({ ui: { currentRoute: { pathname: '/editor/canvas_page/9' } } });
     fake.set({ queryError: { latestError: { status: '409' } } });
+    // "Set as homepage" changes only Canvas's configuration slice, then
+    // stores its staged update: read again once it is stored.
+    fake.set({ configuration: { homepagePath: '/page/9' } });
+    const mutation = (status: string, at?: number) => ({
+      contentApi: { mutations: { r1: { endpointName: 'setStagedConfig', status, ...(at && { fulfilledTimeStamp: at }) } } },
+    });
+    fake.set(mutation('pending'));
+    fake.set(mutation('fulfilled', 1700000000000));
+    // Another mutation of Canvas's content API: nothing.
+    fake.set({ contentApi: { mutations: { r1: { endpointName: 'setStagedConfig', status: 'fulfilled', fulfilledTimeStamp: 1700000000000 }, r2: { endpointName: 'updateContent', status: 'fulfilled', fulfilledTimeStamp: 1700000001000 } } } });
     expect(changes).toEqual([
       { ...quiet, inputs: true },
       { ...quiet, roundTrip: true },
       { ...quiet, context: true },
       { ...quiet, context: true },
       { ...quiet, conflict: true },
+      { ...quiet, homepage: true },
+      { ...quiet, homepage: true },
     ]);
 
     stop();
     fake.set({ pageDataOwner: { entityType: 'canvas_page', entityId: '9' } });
-    expect(changes).toHaveLength(5);
+    expect(changes).toHaveLength(7);
   });
 
   it('conflict(): the editor reported a 409', () => {
