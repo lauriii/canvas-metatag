@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: 8734b85f-a6c8-4430-8977-2a10c4baba9c
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    738b275c-fda4-4a85-8987-1f6a445479ba: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: 'Halla Coffee Roasters logo'
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'Halla Coffee Roasters'
+      title: ''
+      width: 1495
+      height: 480
+      entity: 738b275c-fda4-4a85-8987-1f6a445479ba

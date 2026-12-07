@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: 0478db71-f4a7-4679-85fc-d20518e591ba
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: guide-travelpress.jpg
+  uri:
+    -
+      value: 'public://halla/guide-travelpress.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 92257
+  status:
+    -
+      value: true

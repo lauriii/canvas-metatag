@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: b99b7c9d-249a-43fe-8164-048a943c7b7f
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: wholesale.jpg
+  uri:
+    -
+      value: 'public://halla/wholesale.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 153534
+  status:
+    -
+      value: true

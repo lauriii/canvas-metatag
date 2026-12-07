@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: f30d2cb3-5707-489a-846d-f5e2f3df3086
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    964f40b3-2546-43a9-8acc-fb40180d0caf: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: 'Journal pricing'
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'An open jute sack of green coffee beans'
+      title: ''
+      width: 1200
+      height: 900
+      entity: 964f40b3-2546-43a9-8acc-fb40180d0caf

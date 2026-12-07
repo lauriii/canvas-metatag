@@ -1,0 +1,70 @@
+_meta:
+  version: '1.0'
+  entity_type: node
+  uuid: 1f27893c-70de-4260-8ee8-f9b898a447dc
+  bundle: venue
+  default_langcode: en-gb
+  depends:
+    7b686c08-1f3a-44bb-821b-b5535f455f75: media
+default:
+  created:
+    -
+      value: 1777903200
+  changed:
+    -
+      value: 1777903200
+  revision_uid:
+    -
+      target_id: 1
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'Halla Kallio'
+  promote:
+    -
+      value: false
+  sticky:
+    -
+      value: false
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      alias: /visit/kallio
+      langcode: en-gb
+  body:
+    -
+      value: |-
+        <p>Halla Kallio opened in October 2025 on a corner of Vaasankatu, in what used to be a hardware shop. It is smaller and louder than Punavuori, with a counter and stools along the windows, and busiest between eight and nine, when the street walks to work.</p>
+        <p>We serve espresso from the house blend and one single origin, two filter coffees and pastries baked every morning a few streets away. Beans from the shop are on the shelf by the door.</p>
+        <p>Our latte art evenings are held here, after closing. Dogs are welcome; so are prams, though the door is narrow.</p>
+      format: canvas_html_block
+      summary: 'A small, busy neighbourhood café on Vaasankatu in Kallio, Helsinki, three minutes from Sörnäinen metro. Open every day.'
+  field_address:
+    -
+      langcode: ''
+      country_code: FI
+      administrative_area: ''
+      locality: Helsinki
+      dependent_locality: ''
+      postal_code: '00500'
+      sorting_code: ''
+      address_line1: 'Vaasankatu 9'
+      address_line2: ''
+  field_directions:
+    -
+      value: 'Vaasankatu 9, 00500 Helsinki. Three minutes from Sörnäinen metro station; trams 3 and 9 stop at the end of the street.'
+  field_hours:
+    -
+      value: |-
+        Mon–Fri 7:30–18:00
+        Sat–Sun 9:00–17:00
+  field_photo:
+    -
+      entity: 7b686c08-1f3a-44bb-821b-b5535f455f75

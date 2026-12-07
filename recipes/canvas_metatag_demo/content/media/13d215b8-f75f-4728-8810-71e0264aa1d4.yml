@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: 13d215b8-f75f-4728-8810-71e0264aa1d4
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    453237b6-c94d-488a-8316-b13ff30fb94a: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: 'Guides hero'
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'Two glass pour-over brewers on a wooden bar'
+      title: ''
+      width: 1200
+      height: 675
+      entity: 453237b6-c94d-488a-8316-b13ff30fb94a

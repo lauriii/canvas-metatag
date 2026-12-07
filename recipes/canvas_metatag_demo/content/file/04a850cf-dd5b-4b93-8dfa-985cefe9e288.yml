@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: 04a850cf-dd5b-4b93-8dfa-985cefe9e288
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: cafe-punavuori.jpg
+  uri:
+    -
+      value: 'public://halla/cafe-punavuori.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 128576
+  status:
+    -
+      value: true

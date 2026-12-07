@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: 16a52c96-338f-456b-8e6a-35352bcefdce
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    cca3c6e1-f8c5-42f6-8aa0-4bab649737db: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: 'Events cta'
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'Steel milk jugs and rows of glasses set out on a wooden bar'
+      title: ''
+      width: 1200
+      height: 675
+      entity: cca3c6e1-f8c5-42f6-8aa0-4bab649737db

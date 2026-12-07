@@ -1,0 +1,78 @@
+_meta:
+  version: '1.0'
+  entity_type: node
+  uuid: 14d258f3-a6ac-40e8-8686-51527e121cc9
+  bundle: product
+  default_langcode: en-gb
+  depends:
+    bff851fa-afbe-460d-86e9-862abcabaa37: taxonomy_term
+    57e7aa98-f426-41ef-88fe-7748924ed403: canvas_page
+    271f5237-cdab-46cb-8d1d-3254804b9178: media
+    31a3de5e-0c90-41b3-8c4e-d5d1235df44d: media
+default:
+  created:
+    -
+      value: 1792828800
+  changed:
+    -
+      value: 1792828800
+  revision_uid:
+    -
+      target_id: 1
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'Gooseneck kettle 0.8 l'
+  promote:
+    -
+      value: false
+  sticky:
+    -
+      value: false
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      alias: /shop/gooseneck-kettle
+      langcode: en-gb
+  body:
+    -
+      value: |-
+        <p>A narrow spout lets you pour slowly and exactly where you want, which matters more for pour-over than any other piece of kit. Holds 0.8 litres, enough for two large cups.</p>
+        <p>The lid stays cool enough to lift without a cloth, and the handle sits far enough back to keep your knuckles away from the steam.</p>
+      format: canvas_html_block
+      summary: 'A 0.8 litre gooseneck kettle with a slow, precise spout for pour-over, in steel with a copper finish.'
+  field_category:
+    -
+      entity: bff851fa-afbe-460d-86e9-862abcabaa37
+  field_cta:
+    -
+      title: 'Buy in our cafés'
+      options: {  }
+      target_uuid: 57e7aa98-f426-41ef-88fe-7748924ed403
+  field_gallery:
+    -
+      entity: 271f5237-cdab-46cb-8d1d-3254804b9178
+    -
+      entity: 31a3de5e-0c90-41b3-8c4e-d5d1235df44d
+  field_price:
+    -
+      value: '54.00'
+  field_price_label:
+    -
+      value: €54
+  field_sku:
+    -
+      value: HAL-GEA-KET-08
+  field_stock:
+    -
+      value: InStock
+  field_tasting_notes:
+    -
+      value: 'Stainless steel with a copper finish. Works on gas, electric and induction.'

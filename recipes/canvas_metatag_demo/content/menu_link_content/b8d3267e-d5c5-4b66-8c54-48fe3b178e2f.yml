@@ -1,0 +1,42 @@
+_meta:
+  version: '1.0'
+  entity_type: menu_link_content
+  uuid: b8d3267e-d5c5-4b66-8c54-48fe3b178e2f
+  bundle: menu_link_content
+  default_langcode: en-gb
+  depends:
+    b6a56ada-ff51-4ede-8077-87cfe50740a3: menu_link_content
+    1f27893c-70de-4260-8ee8-f9b898a447dc: node
+default:
+  enabled:
+    -
+      value: true
+  title:
+    -
+      value: 'Halla Kallio'
+  menu_name:
+    -
+      value: main
+  link:
+    -
+      title: null
+      options: {  }
+      target_uuid: 1f27893c-70de-4260-8ee8-f9b898a447dc
+  external:
+    -
+      value: false
+  rediscover:
+    -
+      value: true
+  weight:
+    -
+      value: 1
+  expanded:
+    -
+      value: true
+  parent:
+    -
+      value: 'menu_link_content:b6a56ada-ff51-4ede-8077-87cfe50740a3'
+  revision_translation_affected:
+    -
+      value: true

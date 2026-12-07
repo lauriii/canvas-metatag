@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: 30a2bf56-4e95-46c4-8932-4e87a4334ae0
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    655377cc-c6e8-4aed-8c48-4996af9b9dc3: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: 'Dripper cone'
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'Ground coffee in a paper filter in a glass cone dripper'
+      title: ''
+      width: 1200
+      height: 799
+      entity: 655377cc-c6e8-4aed-8c48-4996af9b9dc3

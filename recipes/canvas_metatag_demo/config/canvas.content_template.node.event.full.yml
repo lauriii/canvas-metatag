@@ -1,0 +1,324 @@
+langcode: en-gb
+status: true
+dependencies:
+  config:
+    - canvas.component.block.system_breadcrumb_block
+    - canvas.component.sdc.mercury.button
+    - canvas.component.sdc.mercury.group
+    - canvas.component.sdc.mercury.heading
+    - canvas.component.sdc.mercury.hero-side-by-side
+    - canvas.component.sdc.mercury.section
+    - canvas.component.sdc.mercury.text
+    - core.entity_view_mode.node.full
+    - field.field.media.image.field_media_image
+    - field.field.node.event.body
+    - field.field.node.event.field_poster
+    - field.field.node.event.field_tickets
+    - field.field.node.event.field_venue
+    - field.field.node.event.field_when
+    - image.style.canvas_parametrized_width
+    - media.type.image
+    - node.type.event
+    - node.type.venue
+  module:
+    - canvas_metatag
+    - file
+    - media
+    - node
+    - options
+third_party_settings:
+  canvas_metatag:
+    values:
+      schema:
+        type: Event
+        props:
+          startDate:
+            source:
+              expression: 'ℹ︎␜entity:node:event␝field_starts␞␟value'
+              sourceType: entity-field
+          endDate:
+            source:
+              expression: 'ℹ︎␜entity:node:event␝field_ends␞␟value'
+              sourceType: entity-field
+          location:
+            source:
+              expression: 'ℹ︎␜entity:node:event␝field_venue␞␟entity␜␜entity:node␝title␞␟value'
+              sourceType: entity-field
+          performer:
+            source:
+              expression: 'ℹ︎␜entity:node:event␝field_performers␞␟entity␜␜entity:node␝title␞␟value'
+              sourceType: entity-field
+          organizer:
+            fact: identity
+          eventStatus:
+            source:
+              expression: 'ℹ︎␜entity:node:event␝field_event_status␞␟value'
+              sourceType: entity-field
+          offers_price:
+            source:
+              expression: 'ℹ︎␜entity:node:event␝field_ticket_price␞␟value'
+              sourceType: entity-field
+          offers_priceCurrency:
+            text: EUR
+          offers_availability:
+            text: InStock
+          offers_url:
+            source:
+              expression: 'ℹ︎␜entity:node:event␝field_tickets␞␟uri'
+              sourceType: entity-field
+id: node.event.full
+content_entity_type_id: node
+content_entity_type_bundle: event
+content_entity_type_view_mode: full
+component_tree:
+  05cd93cd-2c34-4918-814f-44c1f4390e94:
+    uuid: 05cd93cd-2c34-4918-814f-44c1f4390e94
+    component_id: sdc.mercury.section
+    component_version: 1f01ba3a17e7acd1
+    inputs:
+      width: 100%
+      columns: '100'
+      mobile_columns: '1'
+      margin_block_start: '20'
+      margin_block_end: '0'
+      padding_block_start: '0'
+      padding_block_end: '0'
+      section_header: false
+      section_footer: false
+  bee27586-13d2-4f2b-8330-0b9fa3a34357:
+    parent_uuid: 05cd93cd-2c34-4918-814f-44c1f4390e94
+    slot: main_slot
+    uuid: bee27586-13d2-4f2b-8330-0b9fa3a34357
+    component_id: block.system_breadcrumb_block
+    component_version: 0d7e961dd03aa710
+    inputs:
+      label: Breadcrumbs
+      label_display: '0'
+  6373ff7f-2835-42d9-879f-5ec35abd6b74:
+    uuid: 6373ff7f-2835-42d9-879f-5ec35abd6b74
+    component_id: sdc.mercury.section
+    component_version: 1f01ba3a17e7acd1
+    inputs:
+      width: 100%
+      columns: '100'
+      mobile_columns: '1'
+      margin_block_start: '20'
+      margin_block_end: '0'
+      padding_block_start: '0'
+      padding_block_end: '0'
+      section_header: false
+      section_footer: false
+  8d591a22-9ad7-444a-8c5d-b95f0e1bf3d9:
+    parent_uuid: 6373ff7f-2835-42d9-879f-5ec35abd6b74
+    slot: main_slot
+    uuid: 8d591a22-9ad7-444a-8c5d-b95f0e1bf3d9
+    component_id: sdc.mercury.hero-side-by-side
+    component_version: efbeb21fce767b10
+    inputs:
+      hero_flex_gap: large
+      justify_content: center
+      hero_flex_direction_mobile: vertical
+      padding_block_start: '16'
+      padding_block_end: '32'
+      image_size: '4:3'
+      image_position: right
+      image_radius: large
+      media:
+        sourceType: entity-field
+        expression: 'ℹ︎␜entity:node:event␝field_poster␞␟entity␜␜entity:media:image␝field_media_image␞␟{src↠src_with_alternate_widths,alt↠alt,width↠width,height↠height}'
+  348157b7-29e5-41f0-8af3-ce1d6fb7b6c2:
+    parent_uuid: 8d591a22-9ad7-444a-8c5d-b95f0e1bf3d9
+    slot: hero_slot
+    uuid: 348157b7-29e5-41f0-8af3-ce1d6fb7b6c2
+    component_id: sdc.mercury.heading
+    component_version: 9ba4baa1476e5856
+    inputs:
+      heading_text:
+        sourceType: entity-field
+        expression: 'ℹ︎␜entity:node:event␝title␞␟value'
+      level: 1
+      text_size: heading-responsive-5xl
+      text_color: default
+      align: left
+  92592858-8e4e-45fd-86aa-08abd0639644:
+    parent_uuid: 8d591a22-9ad7-444a-8c5d-b95f0e1bf3d9
+    slot: hero_slot
+    uuid: 92592858-8e4e-45fd-86aa-08abd0639644
+    component_id: sdc.mercury.heading
+    component_version: 9ba4baa1476e5856
+    inputs:
+      heading_text:
+        sourceType: entity-field
+        expression: 'ℹ︎␜entity:node:event␝field_when␞␟value'
+      level: 2
+      text_size: heading-responsive-xl
+      text_color: primary
+      align: left
+  6422395f-1318-4cc2-8f54-439da4167bb8:
+    parent_uuid: 8d591a22-9ad7-444a-8c5d-b95f0e1bf3d9
+    slot: hero_slot
+    uuid: 6422395f-1318-4cc2-8f54-439da4167bb8
+    component_id: sdc.mercury.text
+    component_version: 16c79c28a4108f9b
+    inputs:
+      text:
+        sourceType: entity-field
+        expression: 'ℹ︎␜entity:node:event␝body␞␟summary_processed'
+      text_size: text-lg
+      text_color: default
+  82d50bb0-b5fd-44dd-8708-01b503acd801:
+    parent_uuid: 8d591a22-9ad7-444a-8c5d-b95f0e1bf3d9
+    slot: hero_slot
+    uuid: 82d50bb0-b5fd-44dd-8708-01b503acd801
+    component_id: sdc.mercury.group
+    component_version: bc70b6c5dbe37a22
+    inputs:
+      flex_direction: row
+      flex_gap: md
+      items_align: center
+      flex_align: start
+  842657f0-e775-4456-8e37-4d33763f8cd4:
+    parent_uuid: 82d50bb0-b5fd-44dd-8708-01b503acd801
+    slot: group_slot
+    uuid: 842657f0-e775-4456-8e37-4d33763f8cd4
+    component_id: sdc.mercury.button
+    component_version: 0ca665b3987e81dd
+    inputs:
+      variant: primary
+      label: 'Book a place'
+      href:
+        sourceType: entity-field
+        expression: 'ℹ︎␜entity:node:event␝field_tickets␞␟url'
+      size: large
+  f21dbd58-7d84-41c4-84cb-5726ae16058f:
+    parent_uuid: 82d50bb0-b5fd-44dd-8708-01b503acd801
+    slot: group_slot
+    uuid: f21dbd58-7d84-41c4-84cb-5726ae16058f
+    component_id: sdc.mercury.button
+    component_version: 0ca665b3987e81dd
+    inputs:
+      variant: secondary
+      label:
+        sourceType: entity-field
+        expression: 'ℹ︎␜entity:node:event␝field_venue␞␟entity␜␜entity:node␝title␞␟value'
+      href:
+        sourceType: entity-field
+        expression: 'ℹ︎␜entity:node:event␝field_venue␞␟url'
+      size: large
+  c591342c-f1bb-4d61-8a3e-09bce408c76c:
+    uuid: c591342c-f1bb-4d61-8a3e-09bce408c76c
+    component_id: sdc.mercury.section
+    component_version: 1f01ba3a17e7acd1
+    inputs:
+      width: 90%
+      columns: 67-33
+      mobile_columns: '1'
+      margin_block_start: '32'
+      margin_block_end: '64'
+      padding_block_start: '0'
+      padding_block_end: '0'
+      section_header: false
+      section_footer: false
+  131b2665-d4a0-4e27-8131-ff1abb052826:
+    parent_uuid: c591342c-f1bb-4d61-8a3e-09bce408c76c
+    slot: main_slot
+    uuid: 131b2665-d4a0-4e27-8131-ff1abb052826
+    component_id: sdc.mercury.text
+    component_version: 16c79c28a4108f9b
+    inputs:
+      text:
+        sourceType: entity-field
+        expression: 'ℹ︎␜entity:node:event␝body␞␟processed'
+      text_size: text-lg
+      text_color: default
+  b523d934-1b15-4b6a-8f3c-0a478673e3a5:
+    parent_uuid: c591342c-f1bb-4d61-8a3e-09bce408c76c
+    slot: main_slot
+    uuid: b523d934-1b15-4b6a-8f3c-0a478673e3a5
+    component_id: sdc.mercury.group
+    component_version: bc70b6c5dbe37a22
+    inputs:
+      flex_direction: column
+      flex_gap: lg
+      items_align: start
+      flex_align: start
+      radius: lg
+      padding: md
+      background: secondary
+  6f1abd91-b8fe-4b5a-880b-7bde2983a0d8:
+    parent_uuid: b523d934-1b15-4b6a-8f3c-0a478673e3a5
+    slot: group_slot
+    uuid: 6f1abd91-b8fe-4b5a-880b-7bde2983a0d8
+    component_id: sdc.mercury.group
+    component_version: bc70b6c5dbe37a22
+    inputs:
+      flex_direction: column
+      flex_gap: sm
+      items_align: start
+      flex_align: start
+  6d560c72-01ee-43e0-879d-40022c56511f:
+    parent_uuid: 6f1abd91-b8fe-4b5a-880b-7bde2983a0d8
+    slot: group_slot
+    uuid: 6d560c72-01ee-43e0-879d-40022c56511f
+    component_id: sdc.mercury.heading
+    component_version: 9ba4baa1476e5856
+    inputs:
+      heading_text: When
+      level: 3
+      text_size: heading-responsive-lg
+      text_color: muted
+      align: left
+  28d29c81-fecd-4236-8026-df52644e5098:
+    parent_uuid: 6f1abd91-b8fe-4b5a-880b-7bde2983a0d8
+    slot: group_slot
+    uuid: 28d29c81-fecd-4236-8026-df52644e5098
+    component_id: sdc.mercury.heading
+    component_version: 9ba4baa1476e5856
+    inputs:
+      heading_text:
+        sourceType: entity-field
+        expression: 'ℹ︎␜entity:node:event␝field_when␞␟value'
+      level: 4
+      text_size: heading-responsive-xl
+      text_color: default
+      align: left
+  2b936840-79d3-441d-8ac7-efcdb67b4768:
+    parent_uuid: b523d934-1b15-4b6a-8f3c-0a478673e3a5
+    slot: group_slot
+    uuid: 2b936840-79d3-441d-8ac7-efcdb67b4768
+    component_id: sdc.mercury.group
+    component_version: bc70b6c5dbe37a22
+    inputs:
+      flex_direction: column
+      flex_gap: sm
+      items_align: start
+      flex_align: start
+  cbed145f-bc6f-47f9-868d-9a35c33eb4d5:
+    parent_uuid: 2b936840-79d3-441d-8ac7-efcdb67b4768
+    slot: group_slot
+    uuid: cbed145f-bc6f-47f9-868d-9a35c33eb4d5
+    component_id: sdc.mercury.heading
+    component_version: 9ba4baa1476e5856
+    inputs:
+      heading_text: Where
+      level: 3
+      text_size: heading-responsive-lg
+      text_color: muted
+      align: left
+  0bf3f70d-4b8b-412e-8d71-fbbcc6027044:
+    parent_uuid: 2b936840-79d3-441d-8ac7-efcdb67b4768
+    slot: group_slot
+    uuid: 0bf3f70d-4b8b-412e-8d71-fbbcc6027044
+    component_id: sdc.mercury.heading
+    component_version: 9ba4baa1476e5856
+    inputs:
+      heading_text:
+        sourceType: entity-field
+        expression: 'ℹ︎␜entity:node:event␝field_venue␞␟entity␜␜entity:node␝title␞␟value'
+      level: 4
+      text_size: heading-responsive-xl
+      text_color: default
+      align: left
+exposed_slots: {  }
+page_variant: null
+

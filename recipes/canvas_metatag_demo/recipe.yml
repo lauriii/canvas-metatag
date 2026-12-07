@@ -1,0 +1,606 @@
+name: 'Halla Coffee Roasters'
+description: 'A demo site for Canvas Metatag: a fictional Helsinki coffee roaster with a shop, two cafés, events, brew guides, a journal, a team and job postings, built with Canvas and the Mercury theme.'
+type: Site
+recipes:
+  - canvas_metatag_demo_base
+config:
+  actions:
+    system.site:
+      simpleConfigUpdate:
+        name: 'Halla Coffee Roasters'
+        slogan: 'Light roasts from Helsinki'
+        mail: hello@halla-coffee.example
+        # British English, the copy's spelling (the language comes with the base recipe).
+        default_langcode: en-gb
+        # The home page by its permanent address (README "The home page").
+        page.front: /page/2
+    canvas.settings:
+      simpleConfigUpdate:
+        default_page_variant: halla_site
+    mercury.settings:
+      simpleConfigUpdate:
+        logo.use_default: false
+        logo.path: 'public://halla/halla-logo.png'
+        favicon.use_default: false
+        favicon.path: 'public://halla/halla-mark.png'
+        favicon.mimetype: image/png
+    canvas_metatag.site:
+      simpleConfigUpdate:
+        identity.name: 'Halla Coffee Roasters'
+        # The frost mark's media item, imported with this recipe's content.
+        identity.logo: 4a6e018e-1851-4eef-87c3-004a2668126b
+        identity.description: 'A specialty coffee roaster in Helsinki with two cafés, in Punavuori and Kallio.'
+        # Profiles follow the footer's Bluesky button, so the profile the
+        # site claims stays in step with the footer, reads plainly
+        # (bsky.app/profile/halla-coffee.example), and no page starts with
+        # "Match your button's profiles": profiles that follow a component
+        # are never compared with it.
+        identity.links:
+          same_as:
+            source: region
+            uuid: ef9cee08-77b9-4a71-8c6b-b20a4aea8685
+            props: [href]
+        currency: EUR
+    canvas.brand_kit.global:
+      setMultiple:
+        - property_name: fonts
+          value:
+            # The files are imported by canvas_metatag_demo_base, before this.
+            - id: d989323c-1c43-43f4-8a8a-b2ff3c866a23
+              family: Fraunces
+              uri: 'public://halla/fonts/fraunces-latin.woff2'
+              format: woff2
+              weight: '300 800'
+              style: normal
+              axes:
+                - tag: opsz
+                  name: 'Optical size'
+                  min: 9.0
+                  max: 144.0
+                  default: 144.0
+                - tag: wght
+                  name: Weight
+                  min: 300.0
+                  max: 800.0
+                  default: 600.0
+            # Mercury declares its Inter for latin-ext only; this face covers latin.
+            - id: 4c11973c-127d-4d9a-8f77-31346b4f8cf0
+              family: Inter
+              uri: 'public://halla/fonts/inter-latin.woff2'
+              format: woff2
+              weight: '100 900'
+              style: normal
+              axes:
+                - tag: wght
+                  name: Weight
+                  min: 100.0
+                  max: 900.0
+                  default: 400.0
+    canvas.asset_library.global:
+      setMultiple:
+        - property_name: css
+          value:
+            original: |
+                /*
+                 * Halla Coffee Roasters: the brand over Mercury's tokens.
+                 *
+                 * Warm paper, espresso text, roasted-copper actions and a pale sage accent.
+                 * Headings in Fraunces and text in Inter, both from the brand kit: Mercury's
+                 * own Inter face is declared for latin-ext only, so plain text fell back to Arial.
+                 * ":root:root" outranks Mercury's ":root", whose theme CSS loads later.
+                 */
+                :root:root {
+                  --background: oklch(0.975 0.012 80);
+                  --foreground: oklch(0.24 0.025 50);
+                  --card: oklch(0.955 0.016 78);
+                  --card-foreground: oklch(0.24 0.025 50);
+                  --primary: oklch(0.47 0.12 42);
+                  --primary-foreground: oklch(0.985 0.008 80);
+                  --secondary: oklch(0.93 0.022 75);
+                  --secondary-foreground: oklch(0.24 0.025 50);
+                  --muted: oklch(0.955 0.015 75);
+                  --muted-foreground: oklch(0.45 0.025 55);
+                  --accent: oklch(0.92 0.03 145);
+                  --accent-foreground: oklch(0.26 0.03 150);
+                  --border: oklch(0.88 0.02 70);
+                  --input: oklch(0.88 0.02 70);
+                  --ring: oklch(0.47 0.12 42);
+                  --radius: 0.375rem;
+                  --font-sans: "Fraunces", Georgia, "Times New Roman", serif;
+                  --shadow-color: oklch(0.3 0.03 50);
+                  --shadow-xs: 0 1px 2px 0 oklch(0.3 0.03 50 / 0.05);
+                  --shadow-sm: 0 1px 2px 0 oklch(0.3 0.03 50 / 0.06), 0 1px 3px 0 oklch(0.3 0.03 50 / 0.05);
+                  --shadow: 0 1px 3px 0 oklch(0.3 0.03 50 / 0.06), 0 2px 6px -1px oklch(0.3 0.03 50 / 0.06);
+                  --shadow-md: 0 2px 4px 0 oklch(0.3 0.03 50 / 0.06), 0 6px 12px -2px oklch(0.3 0.03 50 / 0.07);
+                  --shadow-lg: 0 4px 8px 0 oklch(0.3 0.03 50 / 0.06), 0 12px 24px -4px oklch(0.3 0.03 50 / 0.08);
+                }
+
+                body {
+                  background-color: var(--background);
+                  color: var(--foreground);
+                }
+
+                /* Fraunces sets its optical size from the font size; large headings a touch tighter. */
+                h1, h2, h3, h4,
+                [class*="heading-responsive-"] {
+                  font-optical-sizing: auto;
+                  font-weight: 600;
+                  letter-spacing: 0;
+                }
+                h1,
+                h2[class*="heading-responsive-4xl"],
+                h2[class*="heading-responsive-3xl"] {
+                  letter-spacing: -0.012em;
+                  text-wrap: balance;
+                }
+
+                /* The logo is a wide wordmark: size it by height. */
+                .navbar--logo .branding,
+                .navbar--modal-logo .branding {
+                  height: 2.75rem;
+                  width: auto;
+                }
+                .site-footer .branding {
+                  height: 3rem;
+                  width: auto;
+                }
+                .branding img {
+                  height: 100%;
+                  width: auto;
+                  max-width: none;
+                }
+
+                /* Links in running text read as links. */
+                .text-content a,
+                main p a {
+                  color: var(--primary);
+                  text-decoration: underline;
+                  text-underline-offset: 0.15em;
+                }
+
+                /* Lists in bodies (brew guides, jobs) get their markers back. */
+                main ol,
+                main ul {
+                  padding-inline-start: 1.25em;
+                }
+                main ol {
+                  list-style: decimal;
+                }
+                main ul {
+                  list-style: disc;
+                }
+                main li + li {
+                  margin-top: 0.4em;
+                }
+                nav ul,
+                .navbar ul,
+                .site-footer ul {
+                  list-style: none;
+                  padding-inline-start: 0;
+                }
+
+                /* Long plain-text values (hours) keep their line breaks. */
+                .whitespace-pre-line,
+                h4 {
+                  white-space: pre-line;
+                }
+
+                /* Fact panels beside a body: small labels, readable values. */
+                .bg-secondary h3 {
+                  font-family: var(--font-body);
+                  font-size: 0.8125rem;
+                  font-weight: 600;
+                  letter-spacing: 0.08em;
+                  text-transform: uppercase;
+                  color: var(--muted-foreground);
+                }
+                .bg-secondary h4 {
+                  font-family: var(--font-body);
+                  font-size: 1.0625rem;
+                  font-weight: 500;
+                  line-height: 1.5;
+                }
+
+                /* Rows of buttons wrap on narrow screens instead of squeezing their labels. */
+                .flex.bg-none.flex-row {
+                  flex-wrap: wrap;
+                }
+                a.rounded-lg.leading-tight,
+                button.rounded-lg.leading-tight {
+                  white-space: nowrap;
+                }
+
+                /*
+                 * One left edge for the whole page: the header's. Wide sections use the full
+                 * container; narrow ones keep a reading width, aligned to the same edge.
+                 */
+                @media (min-width: 64rem) {
+                  section.cq-full > .container > .lg\:max-w-9\/10,
+                  section.cq-full > .container > .lg\:max-w-8\/10 {
+                    max-width: 100%;
+                  }
+                  section.cq-full > .container > .lg\:max-w-3\/4 {
+                    max-width: 54rem;
+                    margin-inline-start: 0;
+                  }
+                }
+
+                /* Secondary buttons: a copper outline, in the warm palette. */
+                a.rounded-lg.bg-accent,
+                button.rounded-lg.bg-accent {
+                  background-color: transparent;
+                  color: var(--primary);
+                  box-shadow: inset 0 0 0 1.5px var(--primary);
+                }
+                a.rounded-lg.bg-accent:hover,
+                button.rounded-lg.bg-accent:hover {
+                  background-color: oklch(0.47 0.12 42 / 0.08);
+                }
+                /* Over a photo: a light outline. */
+                a.rounded-lg.bg-accent-foreground {
+                  background-color: transparent;
+                  border-color: oklch(0.985 0.008 80 / 0.85);
+                  color: oklch(0.985 0.008 80);
+                }
+                a.rounded-lg.bg-accent-foreground:hover {
+                  background-color: oklch(0.985 0.008 80 / 0.12);
+                }
+
+                /* Footer links read as links, not tags; the row stays on the left. */
+                .site-footer a.rounded-lg {
+                  padding: 0;
+                  background: none;
+                  box-shadow: none;
+                  color: var(--foreground);
+                  font-size: 1rem;
+                  text-decoration: underline;
+                  text-decoration-color: oklch(0.47 0.12 42 / 0.5);
+                  text-underline-offset: 0.2em;
+                }
+                .site-footer a.rounded-lg:hover {
+                  background: none;
+                  color: var(--primary);
+                }
+                .site-footer .flex-row {
+                  justify-content: flex-start;
+                  column-gap: 1.5rem;
+                }
+
+                /* Feature cards: icon and heading at the same height across a row. */
+                .\@container.p-6 > .flex.h-full.flex-col.justify-center {
+                  justify-content: flex-start;
+                }
+
+                /* Quotes: a copper mark above the words, not under them. */
+                blockquote.blockquote {
+                  margin-inline-start: 0;
+                  padding-top: 2.75rem;
+                }
+                blockquote.blockquote > svg {
+                  inset-inline-start: -0.5rem;
+                  top: -0.5rem;
+                  width: 3.5rem;
+                  height: 3.5rem;
+                  color: oklch(0.47 0.12 42 / 0.4);
+                }
+
+                /* An address in running text never breaks. */
+                .font-body a[href^="mailto:"] {
+                  white-space: nowrap;
+                }
+
+                /* Subheadings in bodies (brew guides, jobs) in the heading face. */
+                .font-body p:has(> strong:only-child) {
+                  margin-top: 1.5em;
+                }
+                .font-body p > strong:only-child {
+                  font-family: var(--font-sans);
+                  font-size: 1.375rem;
+                  font-weight: 600;
+                }
+
+                /* Event and journal cards: the date (and café) as a line above the title. */
+                .view-halla-events .views-row h3 + p,
+                .view-halla-journal .views-row h3 + p {
+                  order: -1;
+                  font-size: 0.8125rem;
+                  font-weight: 600;
+                  letter-spacing: 0.08em;
+                  text-transform: uppercase;
+                  color: var(--primary);
+                }
+
+                /* Team cards: portrait crops. */
+                .view-halla-team .aspect-video {
+                  aspect-ratio: 4 / 5;
+                }
+
+                /* Articles: one centred reading column for the title, the photo and the text. */
+                @media (min-width: 64rem) {
+                  .page-node-type-article section.cq-full > .container > .lg\:max-w-3\/4 {
+                    max-width: 46rem;
+                    margin-inline: auto;
+                  }
+                }
+
+                /* The standfirst: between the title and the text in size, in the text colour. */
+                .page-node-type-article h1 + h2 {
+                  color: var(--foreground);
+                  font-size: 1.375rem;
+                  font-weight: 400;
+                  line-height: 1.4;
+                }
+                @media (min-width: 64rem) {
+                  .page-node-type-article h1 + h2 {
+                    font-size: 1.5rem;
+                  }
+                }
+
+                /* The byline: small and quiet, in the text face. */
+                .page-node-type-article h1 ~ div > h3 {
+                  font-family: var(--font-body);
+                  font-size: 0.9375rem;
+                  font-weight: 500;
+                }
+            compiled: |
+                /*
+                 * Halla Coffee Roasters: the brand over Mercury's tokens.
+                 *
+                 * Warm paper, espresso text, roasted-copper actions and a pale sage accent.
+                 * Headings in Fraunces and text in Inter, both from the brand kit: Mercury's
+                 * own Inter face is declared for latin-ext only, so plain text fell back to Arial.
+                 * ":root:root" outranks Mercury's ":root", whose theme CSS loads later.
+                 */
+                :root:root {
+                  --background: oklch(0.975 0.012 80);
+                  --foreground: oklch(0.24 0.025 50);
+                  --card: oklch(0.955 0.016 78);
+                  --card-foreground: oklch(0.24 0.025 50);
+                  --primary: oklch(0.47 0.12 42);
+                  --primary-foreground: oklch(0.985 0.008 80);
+                  --secondary: oklch(0.93 0.022 75);
+                  --secondary-foreground: oklch(0.24 0.025 50);
+                  --muted: oklch(0.955 0.015 75);
+                  --muted-foreground: oklch(0.45 0.025 55);
+                  --accent: oklch(0.92 0.03 145);
+                  --accent-foreground: oklch(0.26 0.03 150);
+                  --border: oklch(0.88 0.02 70);
+                  --input: oklch(0.88 0.02 70);
+                  --ring: oklch(0.47 0.12 42);
+                  --radius: 0.375rem;
+                  --font-sans: "Fraunces", Georgia, "Times New Roman", serif;
+                  --shadow-color: oklch(0.3 0.03 50);
+                  --shadow-xs: 0 1px 2px 0 oklch(0.3 0.03 50 / 0.05);
+                  --shadow-sm: 0 1px 2px 0 oklch(0.3 0.03 50 / 0.06), 0 1px 3px 0 oklch(0.3 0.03 50 / 0.05);
+                  --shadow: 0 1px 3px 0 oklch(0.3 0.03 50 / 0.06), 0 2px 6px -1px oklch(0.3 0.03 50 / 0.06);
+                  --shadow-md: 0 2px 4px 0 oklch(0.3 0.03 50 / 0.06), 0 6px 12px -2px oklch(0.3 0.03 50 / 0.07);
+                  --shadow-lg: 0 4px 8px 0 oklch(0.3 0.03 50 / 0.06), 0 12px 24px -4px oklch(0.3 0.03 50 / 0.08);
+                }
+
+                body {
+                  background-color: var(--background);
+                  color: var(--foreground);
+                }
+
+                /* Fraunces sets its optical size from the font size; large headings a touch tighter. */
+                h1, h2, h3, h4,
+                [class*="heading-responsive-"] {
+                  font-optical-sizing: auto;
+                  font-weight: 600;
+                  letter-spacing: 0;
+                }
+                h1,
+                h2[class*="heading-responsive-4xl"],
+                h2[class*="heading-responsive-3xl"] {
+                  letter-spacing: -0.012em;
+                  text-wrap: balance;
+                }
+
+                /* The logo is a wide wordmark: size it by height. */
+                .navbar--logo .branding,
+                .navbar--modal-logo .branding {
+                  height: 2.75rem;
+                  width: auto;
+                }
+                .site-footer .branding {
+                  height: 3rem;
+                  width: auto;
+                }
+                .branding img {
+                  height: 100%;
+                  width: auto;
+                  max-width: none;
+                }
+
+                /* Links in running text read as links. */
+                .text-content a,
+                main p a {
+                  color: var(--primary);
+                  text-decoration: underline;
+                  text-underline-offset: 0.15em;
+                }
+
+                /* Lists in bodies (brew guides, jobs) get their markers back. */
+                main ol,
+                main ul {
+                  padding-inline-start: 1.25em;
+                }
+                main ol {
+                  list-style: decimal;
+                }
+                main ul {
+                  list-style: disc;
+                }
+                main li + li {
+                  margin-top: 0.4em;
+                }
+                nav ul,
+                .navbar ul,
+                .site-footer ul {
+                  list-style: none;
+                  padding-inline-start: 0;
+                }
+
+                /* Long plain-text values (hours) keep their line breaks. */
+                .whitespace-pre-line,
+                h4 {
+                  white-space: pre-line;
+                }
+
+                /* Fact panels beside a body: small labels, readable values. */
+                .bg-secondary h3 {
+                  font-family: var(--font-body);
+                  font-size: 0.8125rem;
+                  font-weight: 600;
+                  letter-spacing: 0.08em;
+                  text-transform: uppercase;
+                  color: var(--muted-foreground);
+                }
+                .bg-secondary h4 {
+                  font-family: var(--font-body);
+                  font-size: 1.0625rem;
+                  font-weight: 500;
+                  line-height: 1.5;
+                }
+
+                /* Rows of buttons wrap on narrow screens instead of squeezing their labels. */
+                .flex.bg-none.flex-row {
+                  flex-wrap: wrap;
+                }
+                a.rounded-lg.leading-tight,
+                button.rounded-lg.leading-tight {
+                  white-space: nowrap;
+                }
+
+                /*
+                 * One left edge for the whole page: the header's. Wide sections use the full
+                 * container; narrow ones keep a reading width, aligned to the same edge.
+                 */
+                @media (min-width: 64rem) {
+                  section.cq-full > .container > .lg\:max-w-9\/10,
+                  section.cq-full > .container > .lg\:max-w-8\/10 {
+                    max-width: 100%;
+                  }
+                  section.cq-full > .container > .lg\:max-w-3\/4 {
+                    max-width: 54rem;
+                    margin-inline-start: 0;
+                  }
+                }
+
+                /* Secondary buttons: a copper outline, in the warm palette. */
+                a.rounded-lg.bg-accent,
+                button.rounded-lg.bg-accent {
+                  background-color: transparent;
+                  color: var(--primary);
+                  box-shadow: inset 0 0 0 1.5px var(--primary);
+                }
+                a.rounded-lg.bg-accent:hover,
+                button.rounded-lg.bg-accent:hover {
+                  background-color: oklch(0.47 0.12 42 / 0.08);
+                }
+                /* Over a photo: a light outline. */
+                a.rounded-lg.bg-accent-foreground {
+                  background-color: transparent;
+                  border-color: oklch(0.985 0.008 80 / 0.85);
+                  color: oklch(0.985 0.008 80);
+                }
+                a.rounded-lg.bg-accent-foreground:hover {
+                  background-color: oklch(0.985 0.008 80 / 0.12);
+                }
+
+                /* Footer links read as links, not tags; the row stays on the left. */
+                .site-footer a.rounded-lg {
+                  padding: 0;
+                  background: none;
+                  box-shadow: none;
+                  color: var(--foreground);
+                  font-size: 1rem;
+                  text-decoration: underline;
+                  text-decoration-color: oklch(0.47 0.12 42 / 0.5);
+                  text-underline-offset: 0.2em;
+                }
+                .site-footer a.rounded-lg:hover {
+                  background: none;
+                  color: var(--primary);
+                }
+                .site-footer .flex-row {
+                  justify-content: flex-start;
+                  column-gap: 1.5rem;
+                }
+
+                /* Feature cards: icon and heading at the same height across a row. */
+                .\@container.p-6 > .flex.h-full.flex-col.justify-center {
+                  justify-content: flex-start;
+                }
+
+                /* Quotes: a copper mark above the words, not under them. */
+                blockquote.blockquote {
+                  margin-inline-start: 0;
+                  padding-top: 2.75rem;
+                }
+                blockquote.blockquote > svg {
+                  inset-inline-start: -0.5rem;
+                  top: -0.5rem;
+                  width: 3.5rem;
+                  height: 3.5rem;
+                  color: oklch(0.47 0.12 42 / 0.4);
+                }
+
+                /* An address in running text never breaks. */
+                .font-body a[href^="mailto:"] {
+                  white-space: nowrap;
+                }
+
+                /* Subheadings in bodies (brew guides, jobs) in the heading face. */
+                .font-body p:has(> strong:only-child) {
+                  margin-top: 1.5em;
+                }
+                .font-body p > strong:only-child {
+                  font-family: var(--font-sans);
+                  font-size: 1.375rem;
+                  font-weight: 600;
+                }
+
+                /* Event and journal cards: the date (and café) as a line above the title. */
+                .view-halla-events .views-row h3 + p,
+                .view-halla-journal .views-row h3 + p {
+                  order: -1;
+                  font-size: 0.8125rem;
+                  font-weight: 600;
+                  letter-spacing: 0.08em;
+                  text-transform: uppercase;
+                  color: var(--primary);
+                }
+
+                /* Team cards: portrait crops. */
+                .view-halla-team .aspect-video {
+                  aspect-ratio: 4 / 5;
+                }
+
+                /* Articles: one centred reading column for the title, the photo and the text. */
+                @media (min-width: 64rem) {
+                  .page-node-type-article section.cq-full > .container > .lg\:max-w-3\/4 {
+                    max-width: 46rem;
+                    margin-inline: auto;
+                  }
+                }
+
+                /* The standfirst: between the title and the text in size, in the text colour. */
+                .page-node-type-article h1 + h2 {
+                  color: var(--foreground);
+                  font-size: 1.375rem;
+                  font-weight: 400;
+                  line-height: 1.4;
+                }
+                @media (min-width: 64rem) {
+                  .page-node-type-article h1 + h2 {
+                    font-size: 1.5rem;
+                  }
+                }
+
+                /* The byline: small and quiet, in the text face. */
+                .page-node-type-article h1 ~ div > h3 {
+                  font-family: var(--font-body);
+                  font-size: 0.9375rem;
+                  font-weight: 500;
+                }

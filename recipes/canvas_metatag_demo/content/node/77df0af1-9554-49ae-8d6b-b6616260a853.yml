@@ -1,0 +1,72 @@
+_meta:
+  version: '1.0'
+  entity_type: node
+  uuid: 77df0af1-9554-49ae-8d6b-b6616260a853
+  bundle: article
+  default_langcode: en-gb
+  depends:
+    4095ea3b-22dd-4b2b-87a2-effd49b67fe9: node
+    b27a58c0-ad0f-49a3-8bd3-e0ec153168a3: file
+    2c18f9a7-de66-4959-8a21-b2baf08ef227: taxonomy_term
+    a2dfa22a-7ff9-4ec0-8f6a-dff66d8b4446: taxonomy_term
+default:
+  created:
+    -
+      value: 1794985200
+  changed:
+    -
+      value: 1794985200
+  revision_uid:
+    -
+      target_id: 1
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'Why we roast lighter in winter'
+  promote:
+    -
+      value: true
+  sticky:
+    -
+      value: false
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      alias: /journal/why-we-roast-lighter-in-winter
+      langcode: en-gb
+  body:
+    -
+      value: |-
+        <p>Every winter someone asks whether our coffee has changed. It has, a little. From November to March we roast our filter coffees lighter than in summer.</p>
+        <p>The new harvest from Ethiopia and Kenya arrives fresh, dense and full of moisture, and needs a gentler start in the roaster. The roastery itself is colder, so the drum takes longer to heat and the air coming in is dry. Roasting to the same colour as in July would taste flat.</p>
+        <p>So we slow the first minutes down, stop the roast a few degrees earlier and cup every batch the next morning. The result is brighter and sweeter, which suits a dark Helsinki afternoon better than you might think.</p>
+      format: canvas_html_block
+      summary: 'Fresh crop coffees, dry air and a cold roastery all change the roast. Here is what we adjust.'
+  field_author:
+    -
+      entity: 4095ea3b-22dd-4b2b-87a2-effd49b67fe9
+  field_date_shown:
+    -
+      value: '18 November 2026'
+  field_image:
+    -
+      alt: "Roasted beans in a roaster's cooling tray, the stirring arm above them"
+      title: ''
+      width: 1200
+      height: 675
+      entity: b27a58c0-ad0f-49a3-8bd3-e0ec153168a3
+  field_summary:
+    -
+      value: 'Fresh crop coffees, dry air and a cold roastery all change the roast. Here is what we adjust.'
+  field_tags:
+    -
+      entity: 2c18f9a7-de66-4959-8a21-b2baf08ef227
+    -
+      entity: a2dfa22a-7ff9-4ec0-8f6a-dff66d8b4446

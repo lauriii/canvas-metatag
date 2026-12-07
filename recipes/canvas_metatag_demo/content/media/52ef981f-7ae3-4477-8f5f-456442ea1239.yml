@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: 52ef981f-7ae3-4477-8f5f-456442ea1239
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    46202c56-ba8b-4e77-8c96-273be02bf9ea: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: 'Latte art'
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'A barista pouring a leaf of latte art into a white cup'
+      title: ''
+      width: 1200
+      height: 900
+      entity: 46202c56-ba8b-4e77-8c96-273be02bf9ea

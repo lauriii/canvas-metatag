@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: b59b9071-fc78-44e6-8687-00c5cde35a61
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: huila-sack.jpg
+  uri:
+    -
+      value: 'public://halla/huila-sack.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 163901
+  status:
+    -
+      value: true

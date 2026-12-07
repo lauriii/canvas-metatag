@@ -1,0 +1,8 @@
+langcode: en
+status: true
+dependencies: {  }
+id: en-gb
+label: 'English (British)'
+direction: ltr
+weight: -1
+locked: false

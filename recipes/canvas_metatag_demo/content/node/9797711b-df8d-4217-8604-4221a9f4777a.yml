@@ -1,0 +1,71 @@
+_meta:
+  version: '1.0'
+  entity_type: node
+  uuid: 9797711b-df8d-4217-8604-4221a9f4777a
+  bundle: job_posting
+  default_langcode: en-gb
+  depends:
+    429866f8-abb3-40c1-8817-130f51ec6c8f: node
+default:
+  created:
+    -
+      value: 1795766400
+  changed:
+    -
+      value: 1795766400
+  revision_uid:
+    -
+      target_id: 1
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'Production roaster'
+  promote:
+    -
+      value: false
+  sticky:
+    -
+      value: false
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      alias: /careers/production-roaster
+      langcode: en-gb
+  body:
+    -
+      value: |-
+        <p>We roast about 600 kilos a week and need a second roaster. You will work with Aino on our 15-kilo drum roaster in Punavuori: roasting to profile, cupping every batch the next morning, and packing wholesale orders for the cafés and offices we roast for.</p>
+        <p>Experience on a production roaster is a plus. More important are care, a steady hand with a logbook and a good sense of taste. We will teach you the rest.</p>
+        <p><strong>What we offer</strong></p>
+        <ul><li>€3,100 a month, full time, permanent after a four-month trial period</li><li>Occupational health care and a sports and culture benefit</li><li>A trip to origin with Mikko after your first year</li></ul>
+        <p>Apply by 15 February 2027 to <a href="mailto:jobs@halla-coffee.example">jobs@halla-coffee.example</a>.</p>
+      format: canvas_html_block
+      summary: 'Roast, cup and pack our coffee with Aino, on the roaster behind the bar in Punavuori.'
+  field_employment_type:
+    -
+      value: FULL_TIME
+  field_location:
+    -
+      entity: 429866f8-abb3-40c1-8817-130f51ec6c8f
+  field_salary:
+    -
+      value: '3100.00'
+  field_salary_unit:
+    -
+      value: MONTH
+  field_summary:
+    -
+      value: 'Roast, cup and pack our coffee with Aino, on the roaster behind the bar in Punavuori.'
+  field_terms:
+    -
+      value: 'Full time · €3,100 a month'
+  field_valid_through:
+    -
+      value: '2027-02-15'

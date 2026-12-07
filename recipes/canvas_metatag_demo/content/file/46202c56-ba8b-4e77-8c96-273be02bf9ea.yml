@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: 46202c56-ba8b-4e77-8c96-273be02bf9ea
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: latte-art.jpg
+  uri:
+    -
+      value: 'public://halla/latte-art.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 121258
+  status:
+    -
+      value: true

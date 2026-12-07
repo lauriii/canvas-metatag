@@ -1,0 +1,43 @@
+langcode: en-gb
+status: true
+dependencies:
+  config:
+    - canvas.component.sdc.mercury.card
+    - core.entity_view_mode.node.teaser
+    - field.field.node.article.field_date_shown
+    - field.field.node.article.field_image
+    - image.style.canvas_parametrized_width
+    - node.type.article
+  module:
+    - file
+    - node
+    - options
+id: node.article.teaser
+content_entity_type_id: node
+content_entity_type_bundle: article
+content_entity_type_view_mode: teaser
+component_tree:
+  7461d289-e122-4373-8ad2-7336559c7bf6:
+    uuid: 7461d289-e122-4373-8ad2-7336559c7bf6
+    component_id: sdc.mercury.card
+    component_version: 4845f8d7164d4523
+    inputs:
+      background: default
+      style: framed
+      orientation: vertical
+      heading_text:
+        sourceType: entity-field
+        expression: 'ℹ︎␜entity:node:article␝title␞␟value'
+      level: 3
+      url:
+        sourceType: host-entity-url
+        absolute: false
+      media:
+        sourceType: entity-field
+        expression: 'ℹ︎␜entity:node:article␝field_image␞␟{src↠src_with_alternate_widths,alt↠alt,width↠width,height↠height}'
+      text:
+        sourceType: entity-field
+        expression: 'ℹ︎␜entity:node:article␝field_date_shown␞␟value'
+exposed_slots: {  }
+page_variant: null
+

@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: 1ca823c0-f1e1-4aab-84f9-1d33c4a8b407
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: cafe-kallio.jpg
+  uri:
+    -
+      value: 'public://halla/cafe-kallio.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 186840
+  status:
+    -
+      value: true

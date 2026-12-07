@@ -1,0 +1,476 @@
+_meta:
+  version: '1.0'
+  entity_type: canvas_page
+  uuid: 389b4daf-a608-47ab-8a6c-5a8e37c6d870
+  default_langcode: en-gb
+  depends:
+    cfbb78c2-35e7-4820-81e2-1f829684b100: file
+    f358710e-fb68-481b-8c01-a18b742592de: media
+    8beb5923-f9df-426c-8ddb-926782d02d5a: file
+    13aa1180-44b0-4052-8fdc-f40fd773e3e4: media
+    5dcfcbda-54b1-49a4-8cbe-b2bcd11cdc97: file
+    271f5237-cdab-46cb-8d1d-3254804b9178: media
+default:
+  status:
+    -
+      value: true
+  owner:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'Specialty coffee roasted in Helsinki'
+  description:
+    -
+      value: 'Light, seasonal coffee roasted in Helsinki and poured in our two cafés. Shop beans and gear, book a cupping or read our brew guides.'
+  components:
+    -
+      uuid: e772fa4a-57a1-48c7-8aa7-2024fefc658b
+      component_id: sdc.mercury.hero-billboard
+      inputs:
+        media:
+          CANVAS_ENTITY_REFERENCE:
+            target_uuid: f358710e-fb68-481b-8c01-a18b742592de
+            target_type: media
+        height: full
+        flex_position: bottom-left
+        overlay_opacity: 60%
+        object_position: center
+        overlap_navbar: false
+    -
+      parent_uuid: e772fa4a-57a1-48c7-8aa7-2024fefc658b
+      slot: hero_slot
+      uuid: 1e79c399-adc5-48e6-8617-c49d57610837
+      component_id: sdc.mercury.heading
+      inputs:
+        heading_text: 'Light roasts from a dark-winter city'
+        level: 1
+        text_size: heading-responsive-7xl
+        text_color: inverted
+        align: left
+    -
+      parent_uuid: e772fa4a-57a1-48c7-8aa7-2024fefc658b
+      slot: hero_slot
+      uuid: dec5398c-b878-47e3-8c9b-d6ef4c8418c2
+      component_id: sdc.mercury.text
+      inputs:
+        text:
+          value: '<p>We roast small batches every week in Helsinki and pour them in our two cafés, in Punavuori and Kallio.</p>'
+          format: canvas_html_block
+        text_size: text-xl
+        text_color: inverted
+    -
+      parent_uuid: e772fa4a-57a1-48c7-8aa7-2024fefc658b
+      slot: hero_slot
+      uuid: 6ccabff9-4c8f-4f3b-89bb-aa7030181172
+      component_id: sdc.mercury.group
+      inputs:
+        flex_direction: row
+        flex_gap: md
+        items_align: start
+        flex_align: start
+    -
+      parent_uuid: 6ccabff9-4c8f-4f3b-89bb-aa7030181172
+      slot: group_slot
+      uuid: e810d2d1-c08f-4c73-862b-a7510b752a08
+      component_id: sdc.mercury.button
+      inputs:
+        label: 'Shop coffee'
+        href: /shop
+        variant: primary
+        size: large
+    -
+      parent_uuid: 6ccabff9-4c8f-4f3b-89bb-aa7030181172
+      slot: group_slot
+      uuid: ac89bd5c-6554-4b01-8ec4-42009d3685a1
+      component_id: sdc.mercury.button
+      inputs:
+        label: 'Visit a café'
+        href: /visit
+        variant: secondary-inverted
+        size: large
+    -
+      uuid: 24bfe64a-a09e-4ce3-88f0-eb25fc42e354
+      component_id: sdc.mercury.section
+      inputs:
+        columns: 33-33-33
+        width: 90%
+        mobile_columns: '1'
+        margin_block_start: '64'
+        margin_block_end: '64'
+        padding_block_start: '0'
+        padding_block_end: '0'
+        section_header: false
+        section_footer: false
+    -
+      parent_uuid: 24bfe64a-a09e-4ce3-88f0-eb25fc42e354
+      slot: main_slot
+      uuid: 432b160a-13d7-4b16-8cea-1056dda9c5ab
+      component_id: sdc.mercury.card-icon
+      inputs:
+        icon: coffee-bean
+        text: 'Roasted every week'
+        description:
+          value: '<p>Every coffee is roasted on Tuesdays and Thursdays and on the shelf the next morning.</p>'
+          format: canvas_html_block
+        url: /shop
+        icon_size: large
+        icon_style: primary_background
+        background_color: background
+        text_align: left
+        icon_align: left
+        border_radius: large
+    -
+      parent_uuid: 24bfe64a-a09e-4ce3-88f0-eb25fc42e354
+      slot: main_slot
+      uuid: ef7f815a-f23f-4d95-8669-c90a14715584
+      component_id: sdc.mercury.card-icon
+      inputs:
+        icon: map-pin
+        text: 'Two cafés'
+        description:
+          value: '<p>Punavuori, with the roaster behind the bar, and a neighbourhood café in Kallio.</p>'
+          format: canvas_html_block
+        url: /visit
+        icon_size: large
+        icon_style: primary_background
+        background_color: background
+        text_align: left
+        icon_align: left
+        border_radius: large
+    -
+      parent_uuid: 24bfe64a-a09e-4ce3-88f0-eb25fc42e354
+      slot: main_slot
+      uuid: 78dd7f35-2677-4504-88a8-fecc29c6a1ba
+      component_id: sdc.mercury.card-icon
+      inputs:
+        icon: calendar-star
+        text: 'Cuppings and classes'
+        description:
+          value: '<p>Learn to taste, brew and pour with the people who roast your coffee.</p>'
+          format: canvas_html_block
+        url: /events
+        icon_size: large
+        icon_style: primary_background
+        background_color: background
+        text_align: left
+        icon_align: left
+        border_radius: large
+    -
+      uuid: a2a11bb7-f10d-4c69-880c-fe62a2904b33
+      component_id: sdc.mercury.section
+      inputs:
+        views_columns: 33-33-33
+        width: 90%
+        margin_block_start: '0'
+        columns: '100'
+        mobile_columns: '1'
+        margin_block_end: '64'
+        padding_block_start: '0'
+        padding_block_end: '0'
+        section_header: true
+        section_footer: true
+    -
+      parent_uuid: a2a11bb7-f10d-4c69-880c-fe62a2904b33
+      slot: main_slot
+      uuid: 839022ea-8743-440b-8c6a-b8702c01a886
+      component_id: block.views_block.halla_products-featured
+      inputs:
+        label_display: '0'
+        label: 'Shop: Featured'
+        views_label: ''
+        items_per_page: null
+    -
+      parent_uuid: a2a11bb7-f10d-4c69-880c-fe62a2904b33
+      slot: header_slot
+      uuid: a4b34793-f0f1-4bcc-8986-d70462402296
+      component_id: sdc.mercury.heading
+      inputs:
+        heading_text: 'Fresh off the roaster'
+        level: 2
+        text_size: heading-responsive-4xl
+        text_color: default
+        align: left
+    -
+      parent_uuid: a2a11bb7-f10d-4c69-880c-fe62a2904b33
+      slot: header_slot
+      uuid: 1e58e985-bec8-420b-8d9e-4afb47bd6587
+      component_id: sdc.mercury.text
+      inputs:
+        text:
+          value: '<p>Three coffees we are drinking this month. Roasted light, for filter and espresso.</p>'
+          format: canvas_html_block
+        text_size: text-lg
+        text_color: default
+    -
+      parent_uuid: a2a11bb7-f10d-4c69-880c-fe62a2904b33
+      slot: footer_slot
+      uuid: 50051e08-b47c-4d64-87ca-45d74112d761
+      component_id: sdc.mercury.button
+      inputs:
+        label: 'See all coffee and gear'
+        href: /shop
+        variant: secondary
+        size: medium
+    -
+      uuid: 5859d72f-8eb6-4c9c-8279-b96557a39199
+      component_id: sdc.mercury.section
+      inputs:
+        background_color: secondary
+        margin_block_start: '0'
+        margin_block_end: '0'
+        width: 100%
+        columns: '100'
+        mobile_columns: '1'
+        padding_block_start: '0'
+        padding_block_end: '0'
+        section_header: false
+        section_footer: false
+    -
+      parent_uuid: 5859d72f-8eb6-4c9c-8279-b96557a39199
+      slot: main_slot
+      uuid: abe43e50-fdad-4726-844e-18f3d36350d7
+      component_id: sdc.mercury.hero-side-by-side
+      inputs:
+        hero_flex_direction_mobile: vertical
+        media:
+          CANVAS_ENTITY_REFERENCE:
+            target_uuid: 13aa1180-44b0-4052-8fdc-f40fd773e3e4
+            target_type: media
+        image_size: '4:3'
+        image_position: right
+        image_radius: large
+        padding_block_start: '64'
+        padding_block_end: '64'
+        justify_content: center
+        hero_flex_gap: large
+    -
+      parent_uuid: abe43e50-fdad-4726-844e-18f3d36350d7
+      slot: hero_slot
+      uuid: 8094e689-def1-43ae-8073-c8cfbebcc97d
+      component_id: sdc.mercury.heading
+      inputs:
+        heading_text: 'A roaster behind the bar'
+        level: 2
+        text_size: heading-responsive-4xl
+        text_color: default
+        align: left
+    -
+      parent_uuid: abe43e50-fdad-4726-844e-18f3d36350d7
+      slot: hero_slot
+      uuid: c95f2fa3-97b6-4a89-8c9d-c1ef925553c9
+      component_id: sdc.mercury.text
+      inputs:
+        text:
+          value: "<p>Our roaster sits behind the counter in Punavuori. On roasting days you can watch the week's coffee drop into the cooling tray while you wait for your cup, and ask whoever is roasting what they are tasting.</p>"
+          format: canvas_html_block
+        text_size: text-lg
+        text_color: default
+    -
+      parent_uuid: abe43e50-fdad-4726-844e-18f3d36350d7
+      slot: hero_slot
+      uuid: 49876a57-c170-46c3-861c-8ea2f618a4c7
+      component_id: sdc.mercury.button
+      inputs:
+        label: 'Read our story'
+        href: /about
+        variant: secondary
+        size: medium
+    -
+      uuid: 1be13e34-bd32-4fb4-8f4d-1ae8d2bc00e2
+      component_id: sdc.mercury.section
+      inputs:
+        views_columns: 50-50
+        width: 90%
+        columns: '100'
+        mobile_columns: '1'
+        margin_block_start: '64'
+        margin_block_end: '64'
+        padding_block_start: '0'
+        padding_block_end: '0'
+        section_header: true
+        section_footer: false
+    -
+      parent_uuid: 1be13e34-bd32-4fb4-8f4d-1ae8d2bc00e2
+      slot: main_slot
+      uuid: 575264b7-3daf-4eb1-8c3f-f7562d8570ed
+      component_id: block.views_block.halla_cafes-all
+      inputs:
+        label_display: '0'
+        label: 'Cafés: All cafés'
+        views_label: ''
+        items_per_page: null
+    -
+      parent_uuid: 1be13e34-bd32-4fb4-8f4d-1ae8d2bc00e2
+      slot: header_slot
+      uuid: 8fe8412c-d763-4bfb-8f52-a5679a2d140a
+      component_id: sdc.mercury.heading
+      inputs:
+        heading_text: 'Visit us'
+        level: 2
+        text_size: heading-responsive-4xl
+        text_color: default
+        align: left
+    -
+      parent_uuid: 1be13e34-bd32-4fb4-8f4d-1ae8d2bc00e2
+      slot: header_slot
+      uuid: e88d04e9-1a5e-4efd-8f98-1b11dc5de5d2
+      component_id: sdc.mercury.text
+      inputs:
+        text:
+          value: '<p>Both cafés are open every day. The coffee on the shop shelf is on the bar too.</p>'
+          format: canvas_html_block
+        text_size: text-lg
+        text_color: default
+    -
+      uuid: 9eeab624-64ee-4673-8ee7-2492da3583a4
+      component_id: sdc.mercury.section
+      inputs:
+        views_columns: 33-33-33
+        width: 90%
+        margin_block_start: '0'
+        columns: '100'
+        mobile_columns: '1'
+        margin_block_end: '64'
+        padding_block_start: '0'
+        padding_block_end: '0'
+        section_header: true
+        section_footer: true
+    -
+      parent_uuid: 9eeab624-64ee-4673-8ee7-2492da3583a4
+      slot: main_slot
+      uuid: 268223d7-37fe-49d6-8fbc-a803387c93c8
+      component_id: block.views_block.halla_events-next
+      inputs:
+        label_display: '0'
+        label: 'Events: Next three'
+        views_label: ''
+        items_per_page: null
+    -
+      parent_uuid: 9eeab624-64ee-4673-8ee7-2492da3583a4
+      slot: header_slot
+      uuid: 4fe4199e-3376-4874-8783-2cbc3c47eb3f
+      component_id: sdc.mercury.heading
+      inputs:
+        heading_text: 'Upcoming events'
+        level: 2
+        text_size: heading-responsive-4xl
+        text_color: default
+        align: left
+    -
+      parent_uuid: 9eeab624-64ee-4673-8ee7-2492da3583a4
+      slot: footer_slot
+      uuid: dbd076ca-d2ef-47b0-80ab-0d04ea1a1dc8
+      component_id: sdc.mercury.button
+      inputs:
+        label: 'All events'
+        href: /events
+        variant: secondary
+        size: medium
+    -
+      uuid: 7c88e4ee-a49c-44d3-84f4-d32738f8d438
+      component_id: sdc.mercury.section
+      inputs:
+        columns: 50-50
+        width: 90%
+        margin_block_start: '0'
+        mobile_columns: '1'
+        margin_block_end: '64'
+        padding_block_start: '0'
+        padding_block_end: '0'
+        section_header: false
+        section_footer: false
+    -
+      parent_uuid: 7c88e4ee-a49c-44d3-84f4-d32738f8d438
+      slot: main_slot
+      uuid: e73d6799-fe27-41f5-8b06-703c09d735dc
+      component_id: sdc.mercury.blockquote
+      inputs:
+        text: 'The Guji tastes like blueberry jam. I did not believe it until I tried it, and now I buy a bag every two weeks.'
+        cite_name: Liisa
+        cite_text: 'Kallio regular'
+    -
+      parent_uuid: 7c88e4ee-a49c-44d3-84f4-d32738f8d438
+      slot: main_slot
+      uuid: 4c9eaaa2-16cb-4ff0-8f6e-58074409b246
+      component_id: sdc.mercury.blockquote
+      inputs:
+        text: 'I came to the latte art evening unable to steam milk and left pouring a passable heart. Joel is a patient teacher.'
+        cite_name: Tomas
+        cite_text: 'Latte art evening, spring 2026'
+    -
+      uuid: ceca8ae3-60b3-4465-8238-4c47467f51b9
+      component_id: sdc.mercury.section
+      inputs:
+        views_columns: 33-33-33
+        width: 90%
+        margin_block_start: '0'
+        columns: '100'
+        mobile_columns: '1'
+        margin_block_end: '64'
+        padding_block_start: '0'
+        padding_block_end: '0'
+        section_header: true
+        section_footer: true
+    -
+      parent_uuid: ceca8ae3-60b3-4465-8238-4c47467f51b9
+      slot: main_slot
+      uuid: 80fe18a6-ad1b-4d8e-87fb-65fd58f50967
+      component_id: block.views_block.halla_journal-latest
+      inputs:
+        label_display: '0'
+        label: 'Journal: Latest'
+        views_label: ''
+        items_per_page: null
+    -
+      parent_uuid: ceca8ae3-60b3-4465-8238-4c47467f51b9
+      slot: header_slot
+      uuid: 2e9897c3-acbc-4f14-8093-762685052b99
+      component_id: sdc.mercury.heading
+      inputs:
+        heading_text: 'From the journal'
+        level: 2
+        text_size: heading-responsive-4xl
+        text_color: default
+        align: left
+    -
+      parent_uuid: ceca8ae3-60b3-4465-8238-4c47467f51b9
+      slot: footer_slot
+      uuid: f9cd7dcf-d30b-41a5-8520-1f1bd30b1e90
+      component_id: sdc.mercury.button
+      inputs:
+        label: 'Read the journal'
+        href: /journal
+        variant: secondary
+        size: medium
+    -
+      uuid: f7f22fb3-da51-4822-81fa-dddaa87403b3
+      component_id: sdc.mercury.cta
+      inputs:
+        heading_text: 'Learn to brew at home'
+        level: 2
+        text: 'Four guides, from a quick pour-over to cold brew made the night before. Written by the people who train our baristas.'
+        text_align: center
+        background_color: inverted
+        overlay_opacity: 60%
+        media:
+          CANVAS_ENTITY_REFERENCE:
+            target_uuid: 271f5237-cdab-46cb-8d1d-3254804b9178
+            target_type: media
+    -
+      parent_uuid: f7f22fb3-da51-4822-81fa-dddaa87403b3
+      slot: actions
+      uuid: 0b6090d6-3aa1-4946-8912-93b5b59de701
+      component_id: sdc.mercury.button
+      inputs:
+        label: 'Read the brew guides'
+        href: /brew-guides
+        variant: primary
+        size: large
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  revision_translation_affected:
+    -
+      value: true

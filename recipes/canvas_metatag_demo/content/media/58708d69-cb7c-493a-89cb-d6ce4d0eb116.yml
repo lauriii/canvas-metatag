@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: 58708d69-cb7c-493a-89cb-d6ce4d0eb116
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    a96c274d-d8e9-41f3-837d-02ac62e8c18c: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: 'Roastery tray'
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: "A drum roaster's cooling tray full of medium-roast beans"
+      title: ''
+      width: 1200
+      height: 799
+      entity: a96c274d-d8e9-41f3-837d-02ac62e8c18c

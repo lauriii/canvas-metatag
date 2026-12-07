@@ -1,0 +1,85 @@
+_meta:
+  version: '1.0'
+  entity_type: node
+  uuid: 26247561-3d67-449c-8120-e40ab74f869a
+  bundle: recipe
+  default_langcode: en-gb
+  depends:
+    1b86b134-3919-4377-8030-22d14c5c8843: media
+default:
+  created:
+    -
+      value: 1790582400
+  changed:
+    -
+      value: 1790582400
+  revision_uid:
+    -
+      target_id: 1
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'Travel press'
+  promote:
+    -
+      value: false
+  sticky:
+    -
+      value: false
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      alias: /brew-guides/travel-press
+      langcode: en-gb
+  body:
+    -
+      value: '<p><strong>What you need</strong></p><ul><li>15 g coffee, medium</li><li>240 g water at about 90 °C</li><li>1 paper filter</li><li>A plunger travel press</li></ul><p><strong>Method</strong></p><ol><li>Put a paper filter in the cap, rinse it with hot water and screw it on.</li><li>Set the press on your mug, add 15 g of coffee and pour in 240 g of water.</li><li>Stir three times, put the plunger in to stop it dripping and wait one minute.</li><li>Swirl gently and press down slowly over 30 seconds, stopping when you hear a hiss.</li></ol>'
+      format: canvas_html_block
+      summary: 'A clean, sweet cup in about two minutes from a plunger travel press, the brewer that fits in a bag.'
+  field_cook_minutes:
+    -
+      value: 2
+  field_ingredients:
+    -
+      value: '15 g coffee, medium'
+    -
+      value: '240 g water at about 90 °C'
+    -
+      value: '1 paper filter'
+    -
+      value: 'A plunger travel press'
+  field_photo:
+    -
+      entity: 1b86b134-3919-4377-8030-22d14c5c8843
+  field_prep_minutes:
+    -
+      value: 3
+  field_ratio:
+    -
+      value: '15 g coffee to 240 g water'
+  field_steps:
+    -
+      value: 'Put a paper filter in the cap, rinse it with hot water and screw it on.'
+      format: plain_text
+    -
+      value: 'Set the press on your mug, add 15 g of coffee and pour in 240 g of water.'
+      format: plain_text
+    -
+      value: 'Stir three times, put the plunger in to stop it dripping and wait one minute.'
+      format: plain_text
+    -
+      value: 'Swirl gently and press down slowly over 30 seconds, stopping when you hear a hiss.'
+      format: plain_text
+  field_summary:
+    -
+      value: 'A clean, sweet cup in about two minutes from a plunger travel press, the brewer that fits in a bag.'
+  field_yield:
+    -
+      value: '1 cup, about 220 ml'

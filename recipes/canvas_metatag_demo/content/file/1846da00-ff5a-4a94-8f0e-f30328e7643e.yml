@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: 1846da00-ff5a-4a94-8f0e-f30328e7643e
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: person-aino.jpg
+  uri:
+    -
+      value: 'public://halla/person-aino.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 129387
+  status:
+    -
+      value: true

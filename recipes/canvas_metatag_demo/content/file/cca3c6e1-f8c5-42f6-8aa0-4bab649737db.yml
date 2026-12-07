@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: cca3c6e1-f8c5-42f6-8aa0-4bab649737db
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: events-cta.jpg
+  uri:
+    -
+      value: 'public://halla/events-cta.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 142251
+  status:
+    -
+      value: true

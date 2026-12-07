@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: 962e2e0c-89c7-44af-895a-d58df72456b2
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: visit-hero.jpg
+  uri:
+    -
+      value: 'public://halla/visit-hero.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 161163
+  status:
+    -
+      value: true

@@ -1,0 +1,38 @@
+_meta:
+  version: '1.0'
+  entity_type: menu_link_content
+  uuid: ab76a175-be87-4d8d-85a6-3cb912979205
+  bundle: menu_link_content
+  default_langcode: en-gb
+  depends:
+    7698e931-bc93-427b-860c-332886d8a6b4: canvas_page
+default:
+  enabled:
+    -
+      value: true
+  title:
+    -
+      value: Privacy
+  menu_name:
+    -
+      value: footer
+  link:
+    -
+      title: null
+      options: {  }
+      target_uuid: 7698e931-bc93-427b-860c-332886d8a6b4
+  external:
+    -
+      value: false
+  rediscover:
+    -
+      value: true
+  weight:
+    -
+      value: 4
+  expanded:
+    -
+      value: true
+  revision_translation_affected:
+    -
+      value: true

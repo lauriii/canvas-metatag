@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: 1b86b134-3919-4377-8030-22d14c5c8843
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    0478db71-f4a7-4679-85fc-d20518e591ba: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: 'Guide travelpress'
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'Hot water poured from a kettle into a plunger brewer on a mug'
+      title: ''
+      width: 1200
+      height: 900
+      entity: 0478db71-f4a7-4679-85fc-d20518e591ba

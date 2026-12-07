@@ -1,0 +1,78 @@
+_meta:
+  version: '1.0'
+  entity_type: node
+  uuid: 1f1c32d0-8b79-4739-8863-5187b7ef4018
+  bundle: product
+  default_langcode: en-gb
+  depends:
+    bff851fa-afbe-460d-86e9-862abcabaa37: taxonomy_term
+    57e7aa98-f426-41ef-88fe-7748924ed403: canvas_page
+    30a2bf56-4e95-46c4-8932-4e87a4334ae0: media
+    3201b8d6-c804-4156-8bfc-425241896321: media
+default:
+  created:
+    -
+      value: 1793001600
+  changed:
+    -
+      value: 1793001600
+  revision_uid:
+    -
+      target_id: 1
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'Glass cone dripper'
+  promote:
+    -
+      value: false
+  sticky:
+    -
+      value: false
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      alias: /shop/glass-cone-dripper
+      langcode: en-gb
+  body:
+    -
+      value: |-
+        <p>The dripper on our filter bar, in heat-resistant borosilicate glass. You can watch the bed as it drains, so you see at once whether the grind is right. Takes standard size 02 paper filters, white or unbleached.</p>
+        <p>Glass gives up heat faster than ceramic, so rinse it well with hot water before you brew. It is dishwasher safe and does not hold on to old flavours.</p>
+      format: canvas_html_block
+      summary: 'The glass cone dripper from our filter bar, for one or two cups. You can see the bed as it drains. Takes size 02 paper filters.'
+  field_category:
+    -
+      entity: bff851fa-afbe-460d-86e9-862abcabaa37
+  field_cta:
+    -
+      title: 'Buy in our cafés'
+      options: {  }
+      target_uuid: 57e7aa98-f426-41ef-88fe-7748924ed403
+  field_gallery:
+    -
+      entity: 30a2bf56-4e95-46c4-8932-4e87a4334ae0
+    -
+      entity: 3201b8d6-c804-4156-8bfc-425241896321
+  field_price:
+    -
+      value: '32.00'
+  field_price_label:
+    -
+      value: €32
+  field_sku:
+    -
+      value: HAL-GEA-CON-01
+  field_stock:
+    -
+      value: InStock
+  field_tasting_notes:
+    -
+      value: 'Heat-resistant borosilicate glass, for one or two cups. Takes size 02 paper filters.'

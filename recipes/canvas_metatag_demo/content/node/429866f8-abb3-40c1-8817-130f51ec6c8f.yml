@@ -1,0 +1,70 @@
+_meta:
+  version: '1.0'
+  entity_type: node
+  uuid: 429866f8-abb3-40c1-8817-130f51ec6c8f
+  bundle: venue
+  default_langcode: en-gb
+  depends:
+    07ba15c3-1b62-477e-8159-5523190d3736: media
+default:
+  created:
+    -
+      value: 1777899600
+  changed:
+    -
+      value: 1777899600
+  revision_uid:
+    -
+      target_id: 1
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'Halla Punavuori'
+  promote:
+    -
+      value: false
+  sticky:
+    -
+      value: false
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      alias: /visit/punavuori
+      langcode: en-gb
+  body:
+    -
+      value: |-
+        <p>Our first café opened in 2021 in a former print shop on Fredrikinkatu. The roaster sits behind the bar, so on Tuesdays and Thursdays you can watch the week's coffee come out of the drum while you wait for yours.</p>
+        <p>There are twenty seats, a long table and benches under the windows, and a filter bar where we brew every coffee on the shelf to order. Laptops are welcome before noon, and at the long table all day.</p>
+        <p>Cuppings, classes and talks are held here, in the back room. The step at the door has a ramp; the toilet is accessible.</p>
+      format: canvas_html_block
+      summary: 'Our first café and roastery, on Fredrikinkatu in Punavuori, Helsinki. Open every day, with the roaster running behind the bar.'
+  field_address:
+    -
+      langcode: ''
+      country_code: FI
+      administrative_area: ''
+      locality: Helsinki
+      dependent_locality: ''
+      postal_code: '00120'
+      sorting_code: ''
+      address_line1: 'Fredrikinkatu 27'
+      address_line2: ''
+  field_directions:
+    -
+      value: 'Fredrikinkatu 27, 00120 Helsinki. Trams 1 and 3 stop two minutes away; there is bike parking by the door.'
+  field_hours:
+    -
+      value: |-
+        Mon–Fri 7:30–18:00
+        Sat–Sun 9:00–17:00
+  field_photo:
+    -
+      entity: 07ba15c3-1b62-477e-8159-5523190d3736

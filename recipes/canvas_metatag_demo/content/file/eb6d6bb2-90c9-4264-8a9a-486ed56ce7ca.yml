@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: eb6d6bb2-90c9-4264-8a9a-486ed56ce7ca
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: espresso-portafilter.jpg
+  uri:
+    -
+      value: 'public://halla/espresso-portafilter.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 85017
+  status:
+    -
+      value: true

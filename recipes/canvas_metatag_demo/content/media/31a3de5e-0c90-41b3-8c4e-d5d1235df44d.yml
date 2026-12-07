@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: 31a3de5e-0c90-41b3-8c4e-d5d1235df44d
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    42c662e7-f083-4416-868e-20b301156990: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: Cappuccino
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'A cappuccino with latte art in a blue cup on a wooden table'
+      title: ''
+      width: 1200
+      height: 900
+      entity: 42c662e7-f083-4416-868e-20b301156990

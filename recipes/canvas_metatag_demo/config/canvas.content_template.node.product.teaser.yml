@@ -1,0 +1,46 @@
+langcode: en-gb
+status: true
+dependencies:
+  config:
+    - canvas.component.sdc.mercury.card
+    - core.entity_view_mode.node.teaser
+    - field.field.media.image.field_media_image
+    - field.field.node.product.field_gallery
+    - field.field.node.product.field_price_label
+    - image.style.canvas_parametrized_width
+    - media.type.image
+    - node.type.product
+  module:
+    - file
+    - media
+    - node
+    - options
+id: node.product.teaser
+content_entity_type_id: node
+content_entity_type_bundle: product
+content_entity_type_view_mode: teaser
+component_tree:
+  da2fd55a-b44c-4ae2-8e7b-03d367b2655d:
+    uuid: da2fd55a-b44c-4ae2-8e7b-03d367b2655d
+    component_id: sdc.mercury.card
+    component_version: 4845f8d7164d4523
+    inputs:
+      background: default
+      style: framed
+      orientation: vertical
+      heading_text:
+        sourceType: entity-field
+        expression: 'ℹ︎␜entity:node:product␝title␞␟value'
+      level: 3
+      url:
+        sourceType: host-entity-url
+        absolute: false
+      media:
+        sourceType: entity-field
+        expression: 'ℹ︎␜entity:node:product␝field_gallery␞0␟entity␜␜entity:media:image␝field_media_image␞␟{src↠src_with_alternate_widths,alt↠alt,width↠width,height↠height}'
+      text:
+        sourceType: entity-field
+        expression: 'ℹ︎␜entity:node:product␝field_price_label␞␟value'
+exposed_slots: {  }
+page_variant: null
+
