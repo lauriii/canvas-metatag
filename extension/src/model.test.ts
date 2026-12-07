@@ -92,6 +92,7 @@ import {
   unsent,
   unsentSchema,
   view,
+  workingPaths,
 } from './model';
 import type {
   Action,
@@ -104,6 +105,7 @@ import type {
   SourceRow,
   State,
   StatePayload,
+  TagRow,
   Target,
   Value,
   Verdict,
@@ -287,6 +289,48 @@ describe('layers', () => {
       robots: { noindex: true, max_image_preview: 'large' },
     });
     expect(cascade({ title: t('T'), title_end: t('') }, { title_end: t('S') })).toEqual({ title: t('T'), title_end: t('') });
+  });
+
+  it('cascade() merges every robots directive of the shared fixture one by one', () => {
+    for (const row of (textCases as unknown as { robots: { name: string; site: Robots; target: Robots; expect: Robots }[] }).robots) {
+      expect(cascade({ robots: row.target }, { robots: row.site }).robots, row.name).toEqual(row.expect);
+    }
+  });
+
+  it('keeps an other tag being added in the working copy, never in what is sent', () => {
+    const adding: SeoValues = { tags: [{ element: 'meta', attr: 'name', key: 'rating', value: t('general') }, { element: 'meta', attr: 'name', key: '' }, { element: 'meta', attr: 'name', key: 'note' }] };
+    expect(prune(adding).tags).toHaveLength(3);
+    expect(prune(adding, true).tags).toEqual([{ element: 'meta', attr: 'name', key: 'rating', value: t('general') }]);
+    expect(canon(adding)).toBe(canon({ tags: [{ element: 'meta', attr: 'name', key: 'rating', value: t('general') }] }));
+    expect(draftPayload(adding, {}, []).tags).toHaveLength(1);
+    // A key turned off has no value of its own.
+    expect(prune({ tags: [{ element: 'meta', attr: 'name', key: 'rating', off: true }] }, true).tags).toHaveLength(1);
+  });
+
+  it('never puts another row\'s value in a refused row, once rows moved', () => {
+    const row = (key: string, text: string): TagRow => ({ element: 'meta', attr: 'name', key, value: t(text) });
+    const server: SeoValues = { tags: [row('x', 'X'), row('y', 'Y')] };
+    // X removed and B added before the write: the server refuses B's value
+    // at the working copy's tags.1, where it stores Y.
+    const payload = draftPayload({ tags: [row('y', 'Y'), row('b', 'B')] }, server, ['tags.1.value']);
+    expect(payload.tags).toEqual([row('y', 'Y')]);
+    expect(JSON.stringify(payload)).not.toContain('"b"');
+    // Edited in place: the stored value comes back, as for any field.
+    expect(draftPayload({ tags: [row('x', 'bad'), row('y', 'Y')] }, server, ['tags.0.value']).tags).toEqual(server.tags);
+    // A refused key keeps the stored key only for the same value.
+    expect(draftPayload({ tags: [{ ...row('x', 'X'), key: 'x[1]' }] }, server, ['tags.0.key']).tags).toEqual([row('x', 'X')]);
+    expect(draftPayload({ tags: [row('z[1]', 'Z')] }, server, ['tags.0.key']).tags).toBeUndefined();
+    // The server's numbers still map to the working copy's rows.
+    expect(workingPaths({ 'tags.1.value': 'Bad.' }, [row('y', 'Y'), {}, row('c', 'C')])).toEqual({ 'tags.2.value': 'Bad.' });
+  });
+
+  it('getPath() and setPath() reach a row of a list', () => {
+    const values: SeoValues = { tags: [{ element: 'meta', attr: 'name', key: 'a', value: t('1') }, { element: 'meta', attr: 'name', key: 'b', value: t('2') }] };
+    expect(getPath(values, 'tags.1.value')).toEqual(t('2'));
+    const next = setPath(values, 'tags.1.value', t('3'));
+    expect(Array.isArray(next.tags)).toBe(true);
+    expect(next.tags?.[1]).toEqual({ element: 'meta', attr: 'name', key: 'b', value: t('3') });
+    expect(values.tags?.[1].value).toEqual(t('2'));
   });
 
   it('source() walks target, default-language version, site, fallback', () => {
@@ -1243,6 +1287,13 @@ function harness(stored: SeoValues = {}) {
 }
 
 describe('saveDraft()', () => {
+  it('writes nothing when what would be sent is what the server holds (a row added and left empty)', async () => {
+    const sim = harness({ title: t('Plans') });
+    sim.dispatch(edit('tags', [{ element: 'meta', attr: 'name', key: '' }]));
+    expect(await saveDraft(sim.io)).toBe('unchanged');
+    expect(sim.puts).toEqual([]);
+  });
+
   it('confirmed: one write, the server truth is replaced, the inputs are not', async () => {
     const sim = harness();
     // A trailing space is the user's text and stays the user's text.
@@ -1683,6 +1734,12 @@ describe('footer and strips', () => {
         actions: ['discard', 'hide'],
       },
     );
+    // A removed verification code warns; hiding the site, the bigger change,
+    // is said first.
+    const coded = run(ready({ site: { ...payload().site, identity: { ...payload().site.identity, verification: [{ name: 'a-verification', code: 'abc' }] } } }), { type: 'scope', scope: 'site' });
+    const removed = run(coded, edit('identity.verification', [], 'site'));
+    expect(at(removed).text).toBe('Removing a code can disconnect the site from that service.');
+    expect(at(run(removed, edit('values.robots.noindex', true, 'site'))).text).toBe('This asks search engines to drop every page.');
     const saved = run(dirty, {
       type: 'siteSaved',
       payload: payload({ site: dirty.edits.site }),

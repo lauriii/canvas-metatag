@@ -172,20 +172,16 @@ final class CanvasMetatagHooks {
     // Tag and attribute names are ours and the values are plain text; the
     // render system escapes them. Links go to html_head, not html_head_link,
     // so that no Link headers are sent.
-    // A key names one element: a row that repeats (og:locale:alternate, an
-    // icon of another size) is told apart by its value.
-    foreach ($resolved['head']['meta'] as $meta) {
-      $key = $meta['name'] ?? $meta['property'];
-      $attachments['#attached']['html_head'][] = [
-        ['#tag' => 'meta', '#attributes' => $meta],
-        'canvas_metatag:' . $key . ($key === 'og:locale:alternate' ? ':' . $meta['content'] : ''),
-      ];
-    }
-    foreach ($resolved['head']['link'] as $link) {
-      $attachments['#attached']['html_head'][] = [
-        ['#tag' => 'link', '#attributes' => $link],
-        'canvas_metatag:' . $link['rel'] . (isset($link['hreflang']) ? ':' . $link['hreflang'] : '') . (isset($link['sizes']) ? ':' . $link['sizes'] : ''),
-      ];
+    // Core keeps one element per key: each row is keyed by its list and
+    // position, so rows that share a name (two codes for one service) are
+    // all emitted, in order.
+    foreach (['meta', 'link'] as $list) {
+      foreach ($resolved['head'][$list] as $index => $row) {
+        $attachments['#attached']['html_head'][] = [
+          ['#tag' => $list, '#attributes' => $row],
+          "canvas_metatag:$list:$index",
+        ];
+      }
     }
     if ($head['json_ld'] !== NULL) {
       $attachments['#attached']['html_head'][] = [

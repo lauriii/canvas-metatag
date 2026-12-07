@@ -17,6 +17,7 @@ import {
   typeOf,
 } from './model';
 import { durationText, partNoun, plainText } from './controls';
+import { AI_USE_FROM, aiUseContents, aiUseNotYet, dayWords, nowIn, stopDay, stopPassed } from './tags';
 import { dateWords, itemName } from './readback';
 import { emptyWords, linkedField, shapeNeed } from './custom/sheet';
 import type {
@@ -130,6 +131,10 @@ export interface ChecksInput {
   unsaved?: boolean;
   /** How the site makes share images. */
   share?: ShareInfo;
+  /** Now in the site's time zone (YYYY-MM-DDTHH:MM, or a day alone); absent: now. */
+  today?: string;
+  /** Administrators: the Metatag module's default image (StatePayload `metatag_image`). */
+  metatagImage?: { url: string; media: string | null } | null;
 }
 
 const GENERIC = ['home', 'homepage', 'untitled', 'page', 'new page', 'welcome'];
@@ -919,6 +924,7 @@ export function checks(input: ChecksInput): Issue[] {
   }
 
   issues.push(...sharingRows(input, page));
+  issues.push(...headRows(input, Page));
 
   // The page content, read from the live preview.
   if (!facts) {
@@ -992,6 +998,100 @@ function scriptOf(title: string): string {
     [/\p{Script=Ethiopic}/u, 'Ethiopic'],
   ];
   return scripts.find(([pattern]) => pattern.test(title))?.[1] ?? '';
+}
+
+/**
+ * The stop date, AI use before its date, tags from the Metatag module, codes
+ * the home page lacks and the Metatag module's image (seo-checks). Only a
+ * passed stop date is counted.
+ */
+export function headRows(input: ChecksInput, Page: string): Issue[] {
+  const { effective, resolved, site } = input;
+  const rows: Issue[] = [];
+  // Now, in the site's time zone (a day alone in tests).
+  const now = input.today ?? nowIn(site.timezone);
+  const day = now.slice(0, 10);
+  const robots = resolved?.head.meta.find((row) => row.name === 'robots')?.content;
+  // A linked date is the previewed item's, as the head carries it; a date
+  // and time passes at that minute, a date at the end of its day.
+  const stop = stopDay(effective.expires, robots);
+  const passed = stop !== null && stopPassed(stop, now);
+  // A stop date that follows a field passes item by item, as the type asks:
+  // good to know for the previewed item, never a fix for the whole type.
+  const linked = !!effective.expires && !('text' in effective.expires);
+  if (stop && input.published && passed && linked) {
+    rows.push({
+      id: 'stop-passed-linked',
+      severity: 'info',
+      message: `Stopped showing after ${dayWords(stop)}`,
+      detail: `The stop date follows a field, so each item leaves search after its own date. ${Page} has passed its date.`,
+      jump: { scope: 'target', tab: 'search', field: 'expires' },
+    });
+  } else if (stop && input.published && passed) {
+    rows.push({
+      id: 'stop-passed',
+      severity: 'fix',
+      message: 'Remove the stop date',
+      detail: `${Page} stopped showing in search after ${dayWords(stop)}.`,
+      jump: { scope: 'target', tab: 'search', field: 'expires' },
+      fix: { label: 'Remove the stop date', apply: (values) => ({ ...values, expires: undefined }) },
+    });
+  } else if (stop && !passed) {
+    rows.push({
+      id: 'stop-ahead',
+      severity: 'info',
+      message: `Stops showing after ${dayWords(stop)}`,
+      detail: `After that, search engines are asked to stop showing ${Page.toLowerCase()}.`,
+      jump: { scope: 'target', tab: 'search', field: 'expires' },
+    });
+  }
+  if (aiUseNotYet(day) && aiUseContents(effective.robots).length) {
+    rows.push({
+      id: 'ai-use-not-yet',
+      severity: 'info',
+      message: `AI use is read from ${dayWords(AI_USE_FROM)}`,
+      detail: 'Until then no search engine reads these settings.',
+      jump: { scope: 'target', tab: 'search', field: effective.robots?.ai_answers && effective.robots.ai_answers !== 'allow' ? 'robots.ai_answers' : 'robots.ai_training' },
+    });
+  }
+  const metatag = (resolved?.sources ?? []).filter((one) => one.source === 'metatag').map((one) => resolved!.head[one.list][one.index]);
+  if (metatag.length) {
+    const keys = metatag.map((row) => row.name ?? row.property ?? row.rel ?? '');
+    rows.push({
+      id: 'metatag-tags',
+      severity: 'info',
+      message: metatag.length === 1 ? '1 tag comes from the Metatag module' : `${metatag.length} tags come from the Metatag module`,
+      detail: `${andList(keys)}. Turn ${metatag.length === 1 ? 'it' : 'any of them'} off in Other tags, or change ${metatag.length === 1 ? 'it' : 'them'} in the Metatag module.`,
+      fix: { label: 'View output', output: true },
+    });
+  }
+  if (input.can.site && (site.identity.verification ?? []).length && input.share && !input.share.home) {
+    rows.push({
+      id: 'verification-home',
+      severity: 'info',
+      message: 'Verification codes are not on the home page',
+      detail: 'The home page is not a Canvas page or content shown through a content template, so SEO does not make its head. Services that check the home page will not find the codes.',
+      jump: { scope: 'site', tab: 'identity', field: 'identity.verification' },
+    });
+  }
+  // Not once the site has an image of its own for pages without one.
+  const image = input.can.site && !(site.identity.share_fallback === 'image' && site.identity.default_image !== '') ? input.metatagImage : null;
+  if (image) {
+    rows.push({
+      id: 'metatag-image',
+      severity: 'info',
+      message: "Pages no longer share the Metatag module's image",
+      detail: 'SEO shares its own images. Use the Metatag image for pages without one.',
+      jump: { scope: 'site', tab: 'identity', field: 'identity.share_fallback' },
+      // A media item is chosen with it; an address that is none leads to
+      // "Use this image", to choose it there.
+      fix: {
+        label: 'Use it for pages without an image',
+        site: { path: 'identity.share_fallback', value: 'image', ...(image.media ? { also: { path: 'identity.default_image', value: image.media } } : {}) },
+      },
+    });
+  }
+  return rows;
 }
 
 /**

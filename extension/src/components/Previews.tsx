@@ -20,6 +20,7 @@ import {
   smallCard,
   sharedImage,
 } from '../model';
+import { nowIn, stopCaption, stopDay } from '../tags';
 import { PICKED } from './MediaPicker';
 import { Crumbs, IconBtn, InfoTip, Sk, SparkleIcon } from './ui';
 
@@ -210,6 +211,10 @@ export function SearchPreview() {
     label: target.label,
     hidden: view.hidden,
   });
+  const stopsText = stopCaption(
+    stopDay(view.effective.expires, server.resolved?.head.meta.find((row) => row.name === 'robots')?.content),
+    nowIn(server.site.timezone),
+  );
   const on = (path: 'title' | 'description') =>
     focusField === path ||
     (trial !== null && trial[path] !== view.texts[path]) ||
@@ -233,6 +238,7 @@ export function SearchPreview() {
             )}
             {note.suffix && <span>· {note.suffix}</span>}
             {view.hidden && <span>· Hidden from search</span>}
+            {stopsText && <span>· {stopsText}</span>}
           </>
         )
       }

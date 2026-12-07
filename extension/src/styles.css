@@ -2640,6 +2640,13 @@ button.seo-row:focus-visible {
   font-family: var(--code-font-family);
   font-size: 11.5px;
 }
+/* A directive under its label is the detail the row exists to show: it
+   wraps in a narrow frame (200 % zoom), never cut. */
+.seo-row-label > small > code:only-child {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .seo-row-end {
   display: flex;
   flex: none;
@@ -2669,6 +2676,20 @@ button.seo-row:focus-visible {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.seo-row-value > span.seo-row-more {
+  flex: none;
+  margin-left: -2px;
+}
+/* A row that opens something: its label keeps its words whole, and its
+   value takes what is left, cut with an ellipsis. */
+button.seo-row > .seo-row-label {
+  flex: 0 1 auto;
+  min-width: min-content;
+}
+button.seo-row > .seo-row-value {
+  flex: 1 1 0;
+  justify-content: flex-end;
+}
 .seo-row-value > svg {
   flex: none;
   color: var(--gray-9);
@@ -2695,16 +2716,19 @@ button.seo-row:focus-visible {
   align-items: center;
   gap: 8px;
   min-width: 0;
-  height: 20px;
+  min-height: 20px;
 }
 /* A 24 px button in a 20 px line: the row keeps its height. */
 .seo-row-head > .seo-aside,
 .seo-label-row > .seo-aside {
   height: 20px;
 }
+/* A long label wraps beside its control (200 % zoom), never under it. */
 .seo-row-head > label {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   border-radius: 4px;
+  overflow-wrap: break-word;
 }
 .seo-row .seo-guide {
   flex-basis: 100%;
@@ -2728,6 +2752,14 @@ button.seo-row:focus-visible {
 /* Switch, segmented. */
 .seo-app .rt-SwitchRoot:where(:not([data-state="checked"])) {
   background-color: var(--gray-a5);
+}
+/* One ring, the dialog's, round like the switch: the theme's own outline
+   is off. */
+.seo-app .rt-SwitchRoot {
+  border-radius: var(--switch-border-radius);
+}
+.seo-app .rt-SwitchRoot:focus-visible::before {
+  outline: none;
 }
 .seo-segmented.rt-SegmentedControlRoot {
   height: var(--seo-control-h);
@@ -5096,5 +5128,318 @@ button.seo-row:focus-visible {
   }
   .seo-crow[data-washed] {
     outline: 2px solid Highlight;
+  }
+}
+
+/* ── Advanced: video, stop date, AI use ── */
+.seo-stop {
+  display: flex;
+  gap: var(--seo-2);
+}
+/* The date takes the room, never less than its digits and picker need; the
+   time a fixed width. */
+.seo-stop > input[type="date"] {
+  flex: 1 1 auto;
+  min-width: 148px;
+}
+.seo-stop > input[type="time"] {
+  flex: 0 0 112px;
+}
+.seo-stop > input::-webkit-calendar-picker-indicator {
+  border-radius: 4px;
+}
+.seo-stop > input::-webkit-calendar-picker-indicator:focus-visible {
+  outline: none;
+  box-shadow: var(--seo-ring);
+}
+/* A narrow frame (200 % zoom): field pairs stack, each full width. */
+@container seo (max-width: 360px) {
+  /* The editor's own pair rules come later in this file: these win by
+     being more specific. */
+  .seo-stop,
+  .seo-tag-editor .seo-tag-key {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .seo-stop > input[type="date"],
+  .seo-stop > input[type="time"],
+  .seo-tag-editor .seo-tag-key > .seo-input,
+  .seo-tag-editor .seo-tag-key > .seo-tag-attr {
+    flex: none;
+    width: 100%;
+    min-width: 0;
+  }
+}
+/* The label a pair of rows shares: a heading over them, in the list's
+   rhythm, never a row of its own. */
+.seo-row-group {
+  padding: 16px 16px 0;
+  box-shadow: inset 0 1px 0 var(--seo-line-soft);
+  color: var(--seo-ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+.seo-row-group + .seo-row,
+.seo-app .seo-disclosure-body > div > .seo-row-group + .seo-row {
+  box-shadow: none;
+}
+.seo-row-note + .seo-row {
+  box-shadow: inset 0 1px 0 var(--seo-line-soft);
+}
+
+/* ── Site › Services ── */
+.seo-codes {
+  margin: var(--seo-3) 0 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--seo-radius-surface);
+  box-shadow: inset 0 0 0 1px var(--seo-line);
+}
+.seo-code-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--seo-3);
+  min-height: var(--seo-row-h);
+  padding: 6px 6px 6px 16px;
+}
+.seo-code-row + .seo-code-row {
+  box-shadow: inset 0 1px 0 var(--seo-line-soft);
+}
+.seo-code-row > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.seo-code-row code,
+.seo-code-value {
+  font-family: var(--code-font-family);
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.seo-code-row code {
+  color: var(--seo-ink-2);
+}
+.seo-codes + .seo-field,
+.seo-codes + .seo-quiet {
+  margin-top: var(--seo-field-gap);
+}
+.seo-field + .seo-list,
+.seo-quiet + .seo-list {
+  margin-top: var(--seo-5);
+}
+
+/* ── Other tags ── */
+.seo-tags-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--seo-2);
+}
+.seo-tags-empty,
+.seo-tags-note {
+  margin: var(--seo-5) 0 0;
+  color: var(--seo-ink-2);
+  font-size: 13px;
+  line-height: 18px;
+}
+.seo-tags-note .seo-btn {
+  vertical-align: middle;
+}
+.seo-tags-group {
+  margin-top: var(--seo-5);
+}
+.seo-tags-group > h3 {
+  margin: 0 0 var(--seo-2);
+  color: var(--seo-ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+.seo-tags-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--seo-radius-surface);
+  box-shadow: inset 0 0 0 1px var(--seo-line);
+}
+.seo-tags-list > li + li {
+  box-shadow: inset 0 1px 0 var(--seo-line-soft);
+}
+.seo-tag {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--seo-3);
+  min-height: var(--seo-row-h);
+  padding: 0 12px 0 0;
+}
+.seo-tag-text {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  padding: 6px 0 6px 16px;
+  border-radius: var(--seo-radius-surface);
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+button.seo-tag-text {
+  cursor: pointer;
+}
+button.seo-tag-text:hover {
+  background: var(--seo-hover-row);
+}
+button.seo-tag-text:focus-visible {
+  box-shadow: var(--seo-ring-inset);
+}
+.seo-tag-text code {
+  color: var(--seo-ink-2);
+  font-family: var(--code-font-family);
+  font-size: 12px;
+  line-height: 18px;
+}
+.seo-tag-text small {
+  color: var(--seo-ink-2);
+  font-size: 12px;
+  line-height: 16px;
+}
+/* A sentence about the row ("Off on this page", "Replaced by the site")
+   steps back; only a real value reads in ink. */
+.seo-tag-text > span[data-state] {
+  color: var(--seo-ink-2);
+}
+.seo-tag-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+.seo-tag-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--seo-field-gap);
+  padding: 12px 12px 12px 16px;
+}
+.seo-tag-editor .seo-field {
+  margin: 0;
+}
+.seo-tag-key {
+  display: flex;
+  gap: var(--seo-2);
+  align-items: center;
+}
+.seo-tag-key > .seo-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* The attribute the name is written in: one width, so the name field does
+   not move when it changes. */
+.seo-tag-key > .seo-tag-attr {
+  flex: none;
+  width: 112px;
+}
+.seo-tag-link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--seo-field-gap);
+}
+.seo-tag-line {
+  margin: 0;
+}
+.seo-tag-line code,
+.seo-tags-review code {
+  display: block;
+  padding: 6px 12px;
+  border-radius: var(--seo-radius-card);
+  background: var(--gray-2);
+  box-shadow: inset 0 0 0 1px var(--gray-a3);
+  font-family: var(--code-font-family);
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.seo-tag-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--seo-2);
+}
+.seo-tags-paste .seo-field {
+  margin: 0;
+}
+.seo-tags-review-group {
+  margin-top: var(--seo-4);
+}
+.seo-tags-review-group > h3 {
+  margin: 0;
+  color: var(--seo-ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+.seo-tags-review {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Read: the snippet steps back to two lines; the outcome comes first. */
+.seo-tags-paste textarea[data-read] {
+  max-height: 52px;
+}
+.seo-tags-review > li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 0;
+}
+.seo-tags-review > li + li {
+  box-shadow: inset 0 1px 0 var(--seo-line-soft);
+}
+/* One quiet cue per verdict: what will be added reads in ink, with a check;
+   what is skipped steps back, its tag too. The cue hangs: a verdict that
+   wraps continues under its words. */
+.seo-tags-review > li:not([data-added]) code {
+  background: transparent;
+  color: var(--seo-ink-2);
+}
+/* Show and Go to Site read as they do in a field's guide: one look for one
+   action across the dialog. */
+.seo-tags-review .seo-meta .seo-btn {
+  margin: -4px 0 -4px 2px;
+  vertical-align: top;
+  color: var(--blue-11);
+}
+.seo-tags-review .seo-meta .seo-btn:hover {
+  color: var(--blue-12);
+}
+.seo-tags-paste .seo-creview-foot {
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+/* Why Add tag is off, beside it. */
+.seo-tags-full {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--seo-ink-2);
+  font-size: 12px;
+  line-height: 16px;
+}
+/* Where a group of inherited rows is changed: once, under its heading. */
+.seo-tags-group-note {
+  margin: -4px 0 var(--seo-2);
+  color: var(--seo-ink-2);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* Where an added tag comes from, under its value in Output. */
+@media (forced-colors: active) {
+  .seo-tags-list,
+  .seo-codes {
+    border: 1px solid CanvasText;
   }
 }

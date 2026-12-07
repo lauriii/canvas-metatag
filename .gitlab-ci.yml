@@ -28,8 +28,9 @@ variables:
   # own type check and tests (see the frontend job).
   SKIP_STYLELINT: '1'
   SKIP_ESLINT: '1'
-  # The built extension bundle is generated, so it is not spell checked.
-  _CSPELL_IGNORE_PATHS: 'extension/dist/*'
+  # The built extension bundle is generated, and the tag policy holds the
+  # protocol names services read (proposal.md): neither is spell checked.
+  _CSPELL_IGNORE_PATHS: 'extension/dist/*, data/head-tag-policy.json'
   # Lint jobs pass, keep them that way.
   _CSPELL_ALLOW_FAILURE: '0'
   _PHPCS_ALLOW_FAILURE: '0'
