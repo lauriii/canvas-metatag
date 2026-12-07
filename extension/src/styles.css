@@ -3804,6 +3804,12 @@ button.seo-row > .seo-row-value {
   border-radius: 4px;
   background: var(--gray-a3);
 }
+/* The address's path waits beside the host, on its line. */
+.seo-result-address .seo-sk {
+  display: inline-block;
+  margin-left: 6px;
+  vertical-align: -2px;
+}
 
 /* ── Small heights ── */
 @media (max-height: 420px) {
@@ -4560,7 +4566,9 @@ button.seo-row > .seo-row-value {
   color: var(--seo-ok);
 }
 .seo-cverdicts li[data-verdict="needs"] .seo-cverdict-icon,
-.seo-cverdicts li[data-verdict="needs"] .seo-cverdict-words {
+.seo-cverdicts li[data-verdict="needs"] .seo-cverdict-words,
+.seo-cverdicts li[data-verdict="not_needed"] .seo-cverdict-icon,
+.seo-cverdicts li[data-verdict="not_needed"] .seo-cverdict-words {
   color: var(--seo-improve);
 }
 .seo-cverdict-words {
@@ -4978,7 +4986,8 @@ button.seo-row > .seo-row-value {
 .seo-clist-row > .seo-meta {
   margin: 2px 0 0;
 }
-.seo-clist-row > .seo-meta[data-verdict="needs"] {
+.seo-clist-row > .seo-meta[data-verdict="needs"],
+.seo-clist-row > .seo-meta[data-verdict="not_needed"] {
   color: var(--seo-improve);
 }
 .seo-clist-menu {
@@ -5248,7 +5257,8 @@ button.seo-row > .seo-row-value {
   .seo-citem-short {
     display: inline;
   }
-  .seo-citem-short[data-verdict="needs"] {
+  .seo-citem-short[data-verdict="needs"],
+  .seo-citem-short[data-verdict="not_needed"] {
     color: var(--seo-improve);
   }
   .seo-citem > .seo-cverdicts:not([data-fix]) {

@@ -48,6 +48,10 @@ import {
   kinds,
   offered,
   leaveOut,
+  nothingCompared,
+  ownTrail,
+  removeHand,
+  secondTrail,
   changeKindText,
   proposalLossText,
   removed,
@@ -1738,17 +1742,6 @@ describe('footer and strips', () => {
     ).toBe('Draft of the Finnish version · goes live with the English version');
   });
 
-  it('says what it shows includes unpublished changes around the page', () => {
-    const around = (chrome_drafts: string[], over: Partial<StatePayload> = {}) =>
-      at(ready({ resolved: { head: { title: '', meta: [], link: [], script: [] }, image: null, schema: { ...EMPTY_SCHEMA, chrome_drafts } }, ...over }));
-    expect(around(['Chrome'])).toEqual({ dot: 'blue', text: 'Includes unpublished changes to “Chrome” · live once it is published', actions: ['output'] });
-    expect(around(['Header region', 'Footer region']).text).toBe('Includes unpublished changes to “Header region” and “Footer region” · live once they are published');
-    // None, or the page's own draft: as before.
-    expect(around([]).text).toBe('Matches the published page');
-    expect(around(['Chrome'], { target: target({ has_draft: true }) }).text).toBe('Draft · goes live when you publish the page');
-    expect(around(['Chrome'], { target: target({ published: false }) }).text).toBe("Not published yet · search engines can't see this page");
-  });
-
   it("a template's draft names its entry in Review changes; a page's does not", () => {
     const canvas_label = 'Article content items — Full content view';
     expect(at(ready({ target: target({ scope: 'template', has_draft: true, canvas_label }) }))).toEqual({
@@ -1988,6 +1981,68 @@ describe('footer and strips', () => {
     expect(stageVerdicts(report([{ feature: 'profile-page', node: page, verdict: 'ready' }]), main, page)).toEqual([{ feature: 'profile-page', node: page, verdict: 'ready' }]);
   });
 
+  it('a trail added by hand beside the page\'s own has no line, and is to remove', () => {
+    const main = 'https://example.com/about/team#primary';
+    const own = { feature: 'breadcrumb', node: 'https://example.com/about/team#breadcrumb', verdict: 'ready' as const };
+    const pasted = { feature: 'breadcrumb', node: null, at: 4, verdict: 'ready' as const };
+    const named = { feature: 'breadcrumb', node: 'https://example.com/about/team#trail', verdict: 'ready' as const };
+    const nodes = [
+      { id: own.node, type: 'BreadcrumbList', origin: 'page' as const, at: 2 },
+      { id: null, type: 'BreadcrumbList', origin: 'hand' as const, item: 0, at: 4 },
+      { id: named.node, type: 'BreadcrumbList', origin: 'hand' as const, item: 1, at: 5 },
+    ];
+    const report = { ...EMPTY_SCHEMA, nodes, features: [own, pasted, named] };
+    // Only the page's own line: no green "Can show" for the one added by hand.
+    expect(stageVerdicts(report, main, main)).toEqual([own]);
+    expect([own, pasted, named].map((verdict) => secondTrail(report, verdict))).toEqual([false, true, true]);
+    expect(ownTrail(report)).toEqual(nodes[0]);
+    // A trail inside another hand-added item, with an @id or without: its
+    // verdict is the item's, and keeps its line.
+    const nested = { ...report, nodes: [...nodes, { id: 'https://example.com/about/team#about', type: 'AboutPage', origin: 'hand' as const, item: 2, at: 6 }, { id: null, type: 'WebPage', origin: 'hand' as const, item: 3, at: 7 }] };
+    expect(secondTrail(nested, { feature: 'breadcrumb', node: 'https://example.com/about/team#about' })).toBe(false);
+    expect(secondTrail(nested, { feature: 'breadcrumb', node: null, at: 7 })).toBe(false);
+    // A top-level page has no trail of its own: the one added by hand is its line.
+    const top = { ...EMPTY_SCHEMA, nodes: nodes.slice(1), features: [pasted] };
+    expect(stageVerdicts(top, main, main)).toEqual([pasted]);
+    expect(secondTrail(top, pasted)).toBe(false);
+  });
+
+  it('removes the hand-added items a report names, keeping the rest', () => {
+    const base = 'https://example.com/team';
+    const trail = '{"@type": "BreadcrumbList", "itemListElement": []}';
+    const faq = '{"@type": "FAQPage", "@id": "#faq"}';
+    const custom = `[\n  ${trail},\n  ${faq}\n]`;
+    // By its place and type when it has no @id; the other item stays, as the
+    // sheet's own "Remove item" leaves it.
+    const kept = removeHand({ schema: { custom } }, [{ item: 0, id: null, type: 'BreadcrumbList' }], base)!.schema!.custom!;
+    expect(JSON.parse(kept)).toEqual([{ '@type': 'FAQPage', '@id': '#faq' }]);
+    // By its @id; the last one leaves no JSON-LD.
+    expect(removeHand({ schema: { custom: faq } }, [{ id: `${base}#faq`, type: 'FAQPage' }], base)!.schema!.custom).toBe('');
+    // Gone already (another item at its place): nothing to remove.
+    expect(removeHand({ schema: { custom: `[${faq}]` } }, [{ item: 0, id: null, type: 'BreadcrumbList' }], base)).toBeNull();
+    // A list written on one line: the last and a middle item go with their
+    // comma, the rest as written.
+    const jobs = { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Jobs' }] };
+    const lamps = { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Plain lamps' }] };
+    const person = { '@type': 'Person', name: 'Ada' };
+    const line = (items: unknown[]) => ({ schema: { custom: JSON.stringify(items) } });
+    expect(removeHand(line([jobs, lamps]), [{ item: 1, id: null, type: 'BreadcrumbList' }], base)!.schema!.custom).toBe(JSON.stringify([jobs]));
+    expect(removeHand(line([person, lamps]), [{ item: 1, id: null, type: 'BreadcrumbList' }], base)!.schema!.custom).toBe(JSON.stringify([person]));
+    expect(removeHand(line([person, lamps, jobs]), [{ item: 1, id: null, type: 'BreadcrumbList' }], base)!.schema!.custom).toBe(JSON.stringify([person, jobs]));
+    expect(removeHand(line([jobs, person, lamps]), [{ item: 0, id: null, type: 'BreadcrumbList' }, { item: 2, id: null, type: 'BreadcrumbList' }], base)!.schema!.custom).toBe(JSON.stringify([person]));
+    // Written over lines: the item's lines go, the rest stay as written.
+    expect(removeHand({ schema: { custom: `[\n  ${trail},\n  ${faq}\n]` } }, [{ id: `${base}#faq`, type: 'FAQPage' }], base)!.schema!.custom).toBe(`[\n  ${trail}\n]`);
+  });
+
+  it('claims no match when nothing set here is compared with the page', () => {
+    const hand = (type: string) => ({ ...EMPTY_SCHEMA, nodes: [{ id: null, type, origin: 'hand' as const, item: 0, at: 3 }] });
+    // A trail's names are never looked for: nothing was compared.
+    expect(nothingCompared({ custom: '{}' }, hand('BreadcrumbList'))).toBe(true);
+    expect(nothingCompared({ custom: '{}' }, hand('FAQPage'))).toBe(false);
+    expect(nothingCompared({ props: { name: { text: 'Lamp' } } }, null)).toBe(false);
+    expect(nothingCompared({}, null)).toBe(true);
+  });
+
   it('a change of kind keeps the details the new one has, and names the rest', () => {
     const product = ready({ target: target({ values: { schema: { type: 'Product', props: { name: t('Studio'), offers_price: t('120'), offers_priceCurrency: t('EUR'), billing: t('P1M'), sold_here: t('yes') } } } }) });
     const server = product.server!;
@@ -2080,7 +2135,6 @@ describe('footer and strips', () => {
     expect(leaveOut({ schema: { custom: moved } }, { item: 0, id: `${base}#gone`, type: 'FAQPage' }, base)).toBeNull();
   });
 });
-
 
 // What the components lean on.
 

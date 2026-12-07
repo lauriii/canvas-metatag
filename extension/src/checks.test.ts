@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-import { type ChecksInput, QUIET, checks, countIssues, identityGaps, isOwnNode, notYetText, rankImages, verdictText } from './checks';
+import { type ChecksInput, QUIET, checks, countIssues, identityGaps, isOwnNode, notYetText, proofWords, rankImages, verdictText } from './checks';
 import policyFile from '../../data/head-tag-policy.json';
 import vagueFile from '../../data/vague-words.json';
 import { EMPTY_SCHEMA, REGISTRY, RULES } from './data.test-helper';
@@ -954,6 +954,16 @@ describe('rules that need the page preview', () => {
     expect(notOnPage(setup({ address_addressLocality: { source: street.source } }))).toEqual(['schema-not-on-page:address']);
     expect(notOnPage(setup({ address_postalCode: { source: other.source }, address_addressCountry: { text: 'SE' } }))).toEqual([]);
     expect(notOnPage(setup({ name: { source: city.source } }))).toEqual(['schema-not-on-page:name']);
+    // A street linked to a field that is empty gives the head its default,
+    // the Address field's street: the page showing that street holds the
+    // address, though the city typed here is not on it.
+    const empty = field('field_line', 'Line', { value: '' });
+    const blank = (text: string): Setup => {
+      const one = setup({ address_streetAddress: { source: empty.source }, address_addressLocality: { text: 'Espoo' } }, text);
+      return { ...one, sources: [...(one.sources ?? []), empty] };
+    };
+    expect(notOnPage(blank('Visit us at Rantakatu 1.'))).toEqual([]);
+    expect(notOnPage(blank(''))).toEqual(['schema-not-on-page:address']);
     // A venue's parts linked through Venue › Address on an event: no
     // default of its own to match, judged as a link, once for the address.
     const hop = (property: string, label: string, address: SourceRow['address'], value: string) =>
@@ -1185,11 +1195,13 @@ describe('rules that need the page preview', () => {
 
     const skipped_parts: SkippedPart[] = [
       { uuid: 'a', component: 'js.pricing', label: 'Pricing table', owner: 'page', reason: 'prop-missing', prop: 'monthlyPrice', version: '3e9baf3c7cc35f84' },
-      { uuid: 'b', component: 'js.hero', label: 'Hero', owner: 'region', reason: 'error' },
+      { uuid: 'b', component: 'js.hero', label: 'Hero', owner: 'page', reason: 'error' },
       { uuid: 'c', component: 'p13n.case', label: 'Personalization Case', owner: 'page', reason: 'personalized' },
       { uuid: 'd', component: 'js.card', label: 'Card', owner: 'page', reason: 'cacheability' },
       { uuid: 'e', component: 'js.card', label: 'Card', owner: 'page', reason: 'access', prop: 'title' },
       { uuid: '', component: '', label: '', reason: 'error' },
+      // The breadcrumb builder failed: no component to name.
+      { uuid: '', component: 'breadcrumb', label: '', reason: 'error' },
     ];
     const rows = report({ skipped_parts }).filter((issue) => issue.id.startsWith('component-skipped:'));
     // Something to know, never counted: nothing in this dialog changes them.
@@ -1199,11 +1211,12 @@ describe('rules that need the page preview', () => {
     // remedy in the detail, the component named once.
     expect(rows.map((issue) => [issue.severity, issue.message, issue.detail])).toEqual([
       ['info', "The Pricing table's monthly price on this page is left out", 'The component is an older version without “Monthly price”. Replace it with the current version.'],
-      ['info', "The Hero around the page couldn't be read", 'Details are in the site log. The rest of the page is described as usual.'],
+      ['info', "The Hero on this page couldn't be read", 'Details are in the site log. The rest of the page is described as usual.'],
       ['info', 'The Card on this page is left out', 'What it shows changes for each visitor, or over time.'],
       // What visitors can't see: the outcome, never "publish the prop".
       ['info', "The Card's title on this page is left out", "Visitors can't see it."],
       ['info', "This page's components couldn't be read", 'Details are in the site log. The rest of the page is described as usual.'],
+      ['info', "This page's breadcrumb trail couldn't be read", 'Details are in the site log. The rest of the page is described as usual.'],
     ]);
     expect(rows[0].id).toBe('component-skipped:js.pricing:prop-missing:monthlyPrice:page');
     // Copies of one component skipped for one reason: one row with the count.
@@ -1225,15 +1238,16 @@ describe('rules that need the page preview', () => {
       report(
         {
           skipped_parts: [
-            { uuid: 'p', component: 'js.card', label: 'Card', owner: 'page', reason: 'cacheability' },
-            { uuid: 'q', component: 'js.card', label: 'Card', owner: 'region', reason: 'cacheability' },
-            { uuid: 'r', component: 'js.card', label: 'Card', owner: 'region', reason: 'access', prop: 'image' },
+            { uuid: 'p', component: 'js.card', label: 'Card', owner: 'item', reason: 'cacheability' },
+            { uuid: 'q', component: 'js.card', label: 'Card', owner: 'template', reason: 'cacheability' },
+            { uuid: 'r', component: 'js.card', label: 'Card', owner: 'template', reason: 'access', prop: 'image' },
           ],
         },
+        { scope: 'template', typeLabel: 'Article' },
       )
         .filter((issue) => issue.id.startsWith('component-skipped:'))
         .map((issue) => issue.message),
-    ).toEqual(['The Card on this page is left out', 'The Card around the page is left out', "The Card's image around the page is left out"]);
+    ).toEqual(['The Card on this article is left out', 'The Card in the Article template is left out', "The Card's image in the Article template is left out"]);
     // Where it is placed, in words.
     const placed = (owner: SkippedPart['owner']) =>
       report({ skipped_parts: [{ uuid: 'o', component: 'js.card', label: 'Card', owner, reason: 'prop-missing', prop: 'title' }] }, { scope: 'template', typeLabel: 'Article' }).find((issue) =>
@@ -1241,7 +1255,16 @@ describe('rules that need the page preview', () => {
       )?.message;
     expect(placed('template')).toBe("The Card's title in the Article template is left out");
     expect(placed('item')).toBe("The Card's title on this article is left out");
-    expect(placed('region')).toBe("The Card's title around the page is left out");
+    // The trail of the article previewed is that article's own.
+    expect(
+      report({ skipped_parts: [{ uuid: '', component: 'breadcrumb', label: '', reason: 'error' }] }, { scope: 'template', typeLabel: 'Article' }).find((issue) =>
+        issue.id.startsWith('component-skipped:'),
+      )?.message,
+    ).toBe("This article's breadcrumb trail couldn't be read");
+    // A trail that expires is left out, as a component that would is.
+    expect(
+      report({ skipped_parts: [{ uuid: '', component: 'breadcrumb', label: '', reason: 'cacheability' }] }).find((issue) => issue.id.startsWith('component-skipped:')),
+    ).toMatchObject({ message: "This page's breadcrumb trail is left out", detail: 'What it shows changes for each visitor, or over time.' });
     // Only for those who can change the site's settings.
     expect(report({ skipped_parts }, { can: { target: true, site: false } }).filter((issue) => issue.id.startsWith('component-skipped:'))).toEqual([]);
     // A trail added by hand with one item: what it needs, and where.
@@ -1259,6 +1282,138 @@ describe('rules that need the page preview', () => {
     // The page's own trail has two crumbs or more: it can show, and is no row.
     const trail = report({ features: [{ feature: 'breadcrumb', node: `${PAGE}#breadcrumb`, verdict: 'ready' }] });
     expect(trail.filter((issue) => /breadcrumb/.test(issue.id) || /Breadcrumb/.test(issue.message))).toEqual([]);
+    // A top-level page has no trail, and nothing is said about one.
+    expect(report({ features: [] }).filter((issue) => /breadcrumb/i.test(`${issue.id} ${issue.message} ${issue.detail ?? ''}`))).toEqual([]);
+    // Trails pasted by hand without an @id: each found by its place in the
+    // graph, each its own row.
+    const pasted = { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Careers' }] };
+    const pastedRows = checks(
+      input({
+        resolved: {
+          head: { title: '', meta: [], link: [], script: [{ type: 'application/ld+json', textContent: { '@graph': [pasted, pasted] } }] },
+          image: null,
+          schema: {
+            ...EMPTY_SCHEMA,
+            features: [0, 1].map((at) => ({ feature: 'breadcrumb', node: null, at, verdict: 'needs' as const, missing: [{ path: 'itemListElement.name', rule: 0 }] })),
+          },
+        },
+      }),
+    ).filter((issue) => issue.id.startsWith('feature-needs:'));
+    expect(pastedRows.map((issue) => issue.id)).toEqual(['feature-needs:0:itemListElement.name', 'feature-needs:1:itemListElement.name']);
+    expect(pastedRows[0]).toMatchObject({ message: 'Add a second named item to your breadcrumb trail', detail: 'You added this breadcrumb trail by hand. It can show in results once it has one.' });
+    // A trail with no named item: said the same way, for named items.
+    const empty = { '@type': 'BreadcrumbList', itemListElement: [] };
+    const emptyVerdict = { feature: 'breadcrumb', node: null, at: 0, verdict: 'needs' as const, missing: [{ path: 'itemListElement.name' }, { path: 'itemListElement.name', rule: 0 }] };
+    const emptyRow = checks(
+      input({
+        resolved: {
+          head: { title: '', meta: [], link: [], script: [{ type: 'application/ld+json', textContent: { '@graph': [empty] } }] },
+          image: null,
+          schema: { ...EMPTY_SCHEMA, features: [emptyVerdict] },
+        },
+      }),
+    ).filter((issue) => issue.id.startsWith('feature-needs:'));
+    expect(emptyRow).toHaveLength(1);
+    expect(emptyRow[0]).toMatchObject({ message: 'Add named items to your breadcrumb trail', detail: 'You added this breadcrumb trail by hand. It can show in results once it has two.' });
+
+    // A trail added by hand beside the page's own: the two compete, and the
+    // one added by hand is to remove. Its names need not be on the page: a
+    // trail is the page's place in the site.
+    const own = { '@type': 'BreadcrumbList', '@id': `${PAGE}#breadcrumb`, itemListElement: [] };
+    const ownNode = { id: `${PAGE}#breadcrumb`, type: 'BreadcrumbList', origin: 'page' as const, at: 0 };
+    const both = (scope: 'page' | 'template', items: Record<string, unknown>[] = [pasted]) =>
+      checks(
+        input({
+          target: { schema: { custom: JSON.stringify(items) } },
+          resolved: {
+            head: { title: '', meta: [], link: [], script: [{ type: 'application/ld+json', textContent: { '@graph': [own, ...items] } }] },
+            image: null,
+            schema: {
+              ...EMPTY_SCHEMA,
+              nodes: [ownNode, ...items.map((_, item) => ({ id: null, type: 'BreadcrumbList', origin: 'hand' as const, item, at: item + 1 }))],
+              // What it would need is not asked for: it is not needed.
+              features: [{ feature: 'breadcrumb', node: `${PAGE}#breadcrumb`, verdict: 'ready' }, ...items.map((_, item) => ({ feature: 'breadcrumb', node: null, at: item + 1, verdict: 'needs' as const, missing: [{ path: 'itemListElement.name', rule: 0 }] }))],
+            },
+          },
+          input: { facts: { h1: [], imagesWithoutAlt: [], text: 'Pricing' }, scope, typeLabel: 'Article' },
+        }),
+      );
+    const second = both('page').find((issue) => issue.id.startsWith('hand-trail:'));
+    expect(second).toMatchObject({
+      severity: 'improve',
+      message: 'Remove the breadcrumb trail added by hand',
+      detail: 'This page already describes its trail, from where it sits in your site.',
+      jump: { scope: 'target', tab: 'schema', field: 'schema.custom' },
+      fix: { label: 'Remove it' },
+    });
+    expect(both('template').find((issue) => issue.id.startsWith('hand-trail:'))?.detail).toBe('This article already describes its trail, from where it sits in your site.');
+    expect(both('page').map((issue) => issue.id)).not.toContain('hand-hidden:0');
+    expect(both('page').filter((issue) => issue.id.startsWith('feature-needs:'))).toEqual([]);
+    // One click removes it, the rest of the JSON-LD kept as written, and the
+    // bar says what was done.
+    const removal = second!.fix as { apply(values: SeoValues): SeoValues; undo(values: SeoValues): string };
+    const faq = { '@type': 'FAQPage', name: 'Questions' };
+    expect(removal.apply({ schema: { custom: JSON.stringify([pasted]) } }).schema?.custom).toBe('');
+    expect(JSON.parse(removal.apply({ schema: { custom: JSON.stringify([pasted, faq]) } }).schema!.custom!)).toEqual([faq]);
+    expect(removal.undo({})).toBe('Removed the breadcrumb trail added by hand');
+    // The JSON-LD no longer holds it: no fix that would do nothing.
+    expect(
+      checks(
+        input({
+          target: { schema: { custom: JSON.stringify([faq]) } },
+          resolved: {
+            head: { title: '', meta: [], link: [], script: [{ type: 'application/ld+json', textContent: { '@graph': [own, pasted] } }] },
+            image: null,
+            schema: { ...EMPTY_SCHEMA, nodes: [ownNode, { id: null, type: 'BreadcrumbList', origin: 'hand', item: 0, at: 1 }] },
+          },
+        }),
+      ).find((issue) => issue.id.startsWith('hand-trail:'))?.fix,
+    ).toBeUndefined();
+    // Two of them are told apart by their crumbs.
+    const jobs = { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Jobs' }, { '@type': 'ListItem', position: 2, name: 'Open roles' }] };
+    expect(both('page', [pasted, jobs]).filter((issue) => issue.id.startsWith('hand-trail:')).map((issue) => issue.message)).toEqual([
+      'Remove the breadcrumb trail “Careers” added by hand',
+      'Remove the breadcrumb trail “Jobs › Open roles” added by hand',
+    ]);
+    // Without the page's own trail (a top-level page), none.
+    expect(
+      checks(
+        input({
+          target: { schema: { custom: JSON.stringify([pasted]) } },
+          resolved: {
+            head: { title: '', meta: [], link: [], script: [{ type: 'application/ld+json', textContent: { '@graph': [pasted] } }] },
+            image: null,
+            schema: { ...EMPTY_SCHEMA, nodes: [{ id: null, type: 'BreadcrumbList', origin: 'hand', item: 0, at: 0 }] },
+          },
+        }),
+      ).some((issue) => issue.id.startsWith('hand-trail:')),
+    ).toBe(false);
+    // Each row is keyed by its trail, not its place: when the first goes,
+    // the second keeps its row (and the focus on it).
+    const trailIds = (items: Record<string, unknown>[]) => both('page', items).filter((issue) => issue.id.startsWith('hand-trail:')).map((issue) => issue.id);
+    const [, jobsId] = trailIds([pasted, jobs]);
+    expect(trailIds([jobs])).toEqual([jobsId]);
+    // Two alike are still two rows.
+    expect(new Set(trailIds([jobs, jobs])).size).toBe(2);
+    // A trail inside another item added by hand keeps its verdict and its
+    // row: it is no top-level trail to remove.
+    const about = { '@type': 'AboutPage', '@id': `${PAGE}#about`, breadcrumb: jobs };
+    const nested = checks(
+      input({
+        target: { schema: { custom: JSON.stringify([about]) } },
+        resolved: {
+          head: { title: '', meta: [], link: [], script: [{ type: 'application/ld+json', textContent: { '@graph': [own, about] } }] },
+          image: null,
+          schema: {
+            ...EMPTY_SCHEMA,
+            nodes: [ownNode, { id: `${PAGE}#about`, type: 'AboutPage', origin: 'hand', item: 0, at: 1 }],
+            features: [{ feature: 'breadcrumb', node: `${PAGE}#breadcrumb`, verdict: 'ready' }, { feature: 'breadcrumb', node: `${PAGE}#about`, verdict: 'needs', missing: [{ path: 'itemListElement.name', rule: 0 }] }],
+          },
+        },
+      }),
+    );
+    expect(nested.some((issue) => issue.id.startsWith('hand-trail:'))).toBe(false);
+    expect(nested.some((issue) => issue.id.startsWith('feature-needs:'))).toBe(true);
   });
 
   it('words what became of hand-added JSON-LD and added details', () => {
@@ -1471,6 +1626,20 @@ describe('rules that need the page preview', () => {
     const trail = `${PAGE}#trail`;
     expect(verdictText(server('WebPage'), { feature: 'breadcrumb', node: trail, verdict: 'needs', missing: [{ path: 'itemListElement.name', rule: 0 }] })).toBe('Needs a second named item');
     expect(verdictText(server('WebPage'), { feature: 'breadcrumb', node: trail, verdict: 'ready' })).toBe('Can show');
+    // A trail with no named item needs them, said once: never "and 1 more".
+    expect(verdictText(server('WebPage'), { feature: 'breadcrumb', node: null, at: 3, verdict: 'needs', missing: [{ path: 'itemListElement.name' }, { path: 'itemListElement.name', rule: 0 }] })).toBe('Needs named items');
+    // One added by hand beside the page's own: not needed, whatever it has.
+    expect(verdictText(server('WebPage'), { feature: 'breadcrumb', node: null, verdict: 'not_needed' })).toBe('Not needed: the page already describes its trail');
+    // The proof of the page's own trail: where it sits, then that it moves
+    // with it, in the scope's noun in both.
+    const where = RULES.features.breadcrumb.where;
+    expect(proofWords(server('WebPage'), where)).toEqual({ where: 'Where the page sits in your site, as a trail above its result instead of its address.', trail: 'It changes when the page moves.' });
+    expect(proofWords({ target: { scope: 'template', label: 'Article' } } as StatePayload, where)).toEqual({
+      where: 'Where the article sits in your site, as a trail above its result instead of its address.',
+      trail: 'It changes when the article moves.',
+    });
+    // In a template's view, in its noun.
+    expect(verdictText({ ...server('Article'), target: { scope: 'template', label: 'Article' } } as StatePayload, { feature: 'breadcrumb', node: null, verdict: 'not_needed' })).toBe('Not needed: the article already describes its trail');
     expect(verdictText(server('CollectionPage'), { feature: 'course-list', node, verdict: 'ready', count: 4, of: 4 })).toBe('Can show: 4 courses');
     expect(verdictText(server('CollectionPage'), { feature: 'course-list', node, verdict: 'needs', count: 2, of: 5, missing: [{ path: 'itemListElement' }] })).toBe(
       'Needs at least 3 courses: 2 of the 5 linked pages are complete courses',

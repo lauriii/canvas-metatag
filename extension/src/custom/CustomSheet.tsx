@@ -11,7 +11,7 @@ import { DropdownMenu, Tabs } from '@radix-ui/themes';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../App';
 import { leftOutText, verdictText } from '../checks';
-import { andList } from '../model';
+import { andList, ownTrail } from '../model';
 import { Sheet } from '../components/Header';
 import { copy } from '../components/Output';
 import { useRecheck } from '../components/ChecksSheet';
@@ -526,10 +526,16 @@ export function CustomSheet(props: { node?: CustomNode; start?: 'search'; from?:
   const pageTypes = server.extend_types?.['#webpage'] ?? [];
   const qaPage = [...pageTypes, ...typesOf(parse(state.edits.target.schema?.extend?.['#webpage'] ?? ''))].includes('QAPage');
   const asQuestion = (item: Item) => !props.node && qaPage && typesOf(item).includes('Question') && !!item['@id'] && item['@id'] === state.edits.target.schema?.main;
-  const verdictsOf = (item: Item): Verdict[] =>
-    asQuestion(item)
+  /** A top-level trail added by hand beside the page's own (model.ts `secondTrail()`). */
+  const secondHand = (item: Item) => !props.node && !!ownTrail(server.resolved?.schema) && typesOf(item).includes('BreadcrumbList');
+  const verdictsOf = (item: Item): Verdict[] => {
+    const verdicts = asQuestion(item)
       ? itemVerdicts({ '@type': 'QAPage', '@id': '#webpage', mainEntity: item }, graph, rules, false).filter((one) => one.feature === 'qa')
       : itemVerdicts(item, graph, rules, !props.node);
+    // A trail beside the page's own is not needed, whatever it has (Checks'
+    // "Remove the breadcrumb trail added by hand"), saved or not yet.
+    return secondHand(item) ? verdicts.map((one) => (one.feature === 'breadcrumb' ? { feature: one.feature, node: one.node, verdict: 'not_needed' } : one)) : verdicts;
+  };
   const words = (verdict: Verdict) => shapeNeed(verdict, rules) ?? verdictText(server, verdict);
   const forItem = template && previewing ? `For ${previewing}: ` : '';
   /** A name in a value, as this page or the previewed item fills it. */
@@ -608,7 +614,8 @@ export function CustomSheet(props: { node?: CustomNode; start?: 'search'; from?:
     // The main mark goes with its item (store()).
     const rest = list.filter((_, index) => index !== item);
     const next = rest.length === 0 ? '' : Array.isArray(data) ? set(textRef.current, [item], undefined) : '';
-    commit(next, `Removed the item “${label}”.`);
+    // A trail beside the page's own: said as Checks' "Remove it" says it.
+    commit(next, secondHand(list[item]) ? 'Removed the breadcrumb trail added by hand' : `Removed the item “${label}”.`);
     go(rest.length > 1 ? { kind: 'list' } : rest.length ? { kind: 'item', item: 0 } : { kind: 'search' }, rest.length > 1 ? `row:${Math.min(item, rest.length - 1)}` : rest.length ? 'level' : 'search');
   };
   const addType = (type: string) => {
@@ -990,7 +997,7 @@ export function CustomSheet(props: { node?: CustomNode; start?: 'search'; from?:
                     </p>
                   );
                 })}
-                <IssueLines index={index} readonly={readonly} onLeaveOut={() => leaveOut(index)} skip={verdictLines(item).some((one) => one.verdict === 'not_fit' && one.reason === 'own') ? ['hand-reviews'] : []} />
+                <IssueLines index={index} readonly={readonly} onLeaveOut={() => leaveOut(index)} skip={['hand-trail', ...(verdictLines(item).some((one) => one.verdict === 'not_fit' && one.reason === 'own') ? ['hand-reviews'] : [])]} />
                 {itemMenu(index, item)}
               </li>
             );
@@ -1091,6 +1098,9 @@ export function CustomSheet(props: { node?: CustomNode; start?: 'search'; from?:
             };
           }}
           verdictFix={(verdict) => {
+            if (verdict.verdict === 'not_needed') {
+              return readonly ? null : { label: 'Remove this trail', run: () => remove(index) };
+            }
             const fix = readonly ? null : asItem(verdict, item);
             return fix
               ? {
