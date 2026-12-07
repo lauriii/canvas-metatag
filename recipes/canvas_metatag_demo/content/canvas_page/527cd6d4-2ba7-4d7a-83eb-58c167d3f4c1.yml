@@ -1,0 +1,175 @@
+_meta:
+  version: '1.0'
+  entity_type: canvas_page
+  uuid: 527cd6d4-2ba7-4d7a-83eb-58c167d3f4c1
+  default_langcode: en-gb
+  depends:
+    aa329183-39eb-4de3-867c-352867617b72: file
+    d2c173ee-4eba-4972-8019-b7c0c2fae979: media
+default:
+  status:
+    -
+      value: true
+  owner:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'How we buy green coffee'
+  components:
+    -
+      uuid: 440b6df7-0936-41dc-8306-a51f624d1ef6
+      component_id: sdc.mercury.section
+      inputs:
+        width: 75%
+        margin_block_start: '64'
+        margin_block_end: '32'
+        columns: '100'
+        mobile_columns: '1'
+        padding_block_start: '0'
+        padding_block_end: '0'
+        section_header: false
+        section_footer: false
+    -
+      parent_uuid: 440b6df7-0936-41dc-8306-a51f624d1ef6
+      slot: main_slot
+      uuid: c189f5f5-4363-460d-8b63-89170bb4fa19
+      component_id: sdc.mercury.heading
+      inputs:
+        heading_text: 'How we buy green coffee'
+        level: 1
+        text_size: heading-responsive-6xl
+        text_color: default
+        align: left
+    -
+      parent_uuid: 440b6df7-0936-41dc-8306-a51f624d1ef6
+      slot: main_slot
+      uuid: c6f9a84a-cae3-415b-8719-969ad47545f4
+      component_id: sdc.mercury.text
+      inputs:
+        text:
+          value: '<p>We buy about a dozen coffees a year, from farms and washing stations we know by name. Mikko, our buyer, tastes around four hundred samples to find them.</p>'
+          format: canvas_html_block
+        text_size: text-xl
+        text_color: default
+    -
+      uuid: 86eee9c6-9003-463c-8f46-7979b6f677c0
+      component_id: sdc.mercury.section
+      inputs:
+        width: 90%
+        margin_block_start: '0'
+        margin_block_end: '32'
+        columns: '100'
+        mobile_columns: '1'
+        padding_block_start: '0'
+        padding_block_end: '0'
+        section_header: false
+        section_footer: false
+    -
+      parent_uuid: 86eee9c6-9003-463c-8f46-7979b6f677c0
+      slot: main_slot
+      uuid: 8aa46ce5-5f1b-42ec-8df1-1aa6ab5ca426
+      component_id: sdc.mercury.image
+      inputs:
+        media:
+          CANVAS_ENTITY_REFERENCE:
+            target_uuid: d2c173ee-4eba-4972-8019-b7c0c2fae979
+            target_type: media
+        size: '2:1'
+        radius: large
+    -
+      uuid: d30bb9e8-1162-4d70-8a20-cc4c309e692b
+      component_id: sdc.mercury.section
+      inputs:
+        columns: 33-33-33
+        width: 90%
+        margin_block_start: '0'
+        mobile_columns: '1'
+        margin_block_end: '64'
+        padding_block_start: '0'
+        padding_block_end: '0'
+        section_header: false
+        section_footer: false
+    -
+      parent_uuid: d30bb9e8-1162-4d70-8a20-cc4c309e692b
+      slot: main_slot
+      uuid: 26f3e9f1-3fd2-4a64-8dbd-832fa6b350e1
+      component_id: sdc.mercury.card-icon
+      inputs:
+        icon: eye-slash
+        text: 'Cupped blind'
+        description:
+          value: '<p>Samples are tasted without names or prices, so we choose with our mouths, not our spreadsheets.</p>'
+          format: canvas_html_block
+        url: /events
+        icon_size: large
+        icon_style: primary_background
+        background_color: background
+        text_align: left
+        icon_align: left
+        border_radius: large
+    -
+      parent_uuid: d30bb9e8-1162-4d70-8a20-cc4c309e692b
+      slot: main_slot
+      uuid: 7a8efeac-f3bd-44c4-8cb3-55a3d4864ff4
+      component_id: sdc.mercury.card-icon
+      inputs:
+        icon: handshake
+        text: 'Priced before harvest'
+        description:
+          value: '<p>We agree a price per kilo before the harvest, so farms know what they will be paid.</p>'
+          format: canvas_html_block
+        url: /journal/how-we-price-our-coffee
+        icon_size: large
+        icon_style: primary_background
+        background_color: background
+        text_align: left
+        icon_align: left
+        border_radius: large
+    -
+      parent_uuid: d30bb9e8-1162-4d70-8a20-cc4c309e692b
+      slot: main_slot
+      uuid: a2be720a-ccbf-465b-8e13-0dd0cd6ab75b
+      component_id: sdc.mercury.card-icon
+      inputs:
+        icon: scroll
+        text: 'Published on the wall'
+        description:
+          value: '<p>What we paid for each coffee is printed in both cafés and on every bag.</p>'
+          format: canvas_html_block
+        url: /visit
+        icon_size: large
+        icon_style: primary_background
+        background_color: background
+        text_align: left
+        icon_align: left
+        border_radius: large
+    -
+      uuid: 47b5fa72-9f90-46cc-8c28-252ce8ff6561
+      component_id: sdc.mercury.section
+      inputs:
+        width: 75%
+        columns: '100'
+        mobile_columns: '1'
+        margin_block_start: '64'
+        margin_block_end: '64'
+        padding_block_start: '0'
+        padding_block_end: '0'
+        section_header: false
+        section_footer: false
+    -
+      parent_uuid: 47b5fa72-9f90-46cc-8c28-252ce8ff6561
+      slot: main_slot
+      uuid: 460edcd4-fd73-450e-81ca-b43635f3d960
+      component_id: sdc.mercury.blockquote
+      inputs:
+        text: 'A good relationship with a farm is worth more than any single great lot. We would rather buy a good coffee from the same people for ten years.'
+        cite_name: 'Mikko Lehtinen'
+        cite_text: 'Green coffee buyer'
+  path:
+    -
+      alias: /about/sourcing
+      langcode: en-gb
+  revision_translation_affected:
+    -
+      value: true

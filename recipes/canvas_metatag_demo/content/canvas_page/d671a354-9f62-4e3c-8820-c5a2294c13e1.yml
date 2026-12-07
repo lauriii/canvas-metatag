@@ -1,0 +1,85 @@
+_meta:
+  version: '1.0'
+  entity_type: canvas_page
+  uuid: d671a354-9f62-4e3c-8820-c5a2294c13e1
+  default_langcode: en-gb
+default:
+  status:
+    -
+      value: true
+  owner:
+    -
+      target_id: 1
+  title:
+    -
+      value: Journal
+  description:
+    -
+      value: 'Notes from the roastery, the cafés and the farms Halla Coffee Roasters buys from.'
+  components:
+    -
+      uuid: 8477134a-d2c2-4f98-8c49-2dcee14b4042
+      component_id: sdc.mercury.section
+      inputs:
+        width: 90%
+        margin_block_start: '64'
+        margin_block_end: '32'
+        columns: '100'
+        mobile_columns: '1'
+        padding_block_start: '0'
+        padding_block_end: '0'
+        section_header: false
+        section_footer: false
+    -
+      parent_uuid: 8477134a-d2c2-4f98-8c49-2dcee14b4042
+      slot: main_slot
+      uuid: b3d6f6b7-0eb6-4f6d-8f91-b623e040e546
+      component_id: sdc.mercury.heading
+      inputs:
+        heading_text: Journal
+        level: 1
+        text_size: heading-responsive-7xl
+        text_color: default
+        align: left
+    -
+      parent_uuid: 8477134a-d2c2-4f98-8c49-2dcee14b4042
+      slot: main_slot
+      uuid: 308c1ff7-f579-4c40-87d3-7433ac203709
+      component_id: sdc.mercury.text
+      inputs:
+        text:
+          value: '<p>Notes from the roastery, the cafés and the farms we buy from.</p>'
+          format: canvas_html_block
+        text_size: text-xl
+        text_color: default
+    -
+      uuid: 5c2d8a0e-4c34-4a8f-8258-35afe91bd2b9
+      component_id: sdc.mercury.section
+      inputs:
+        views_columns: 33-33-33
+        width: 90%
+        margin_block_start: '0'
+        columns: '100'
+        mobile_columns: '1'
+        margin_block_end: '64'
+        padding_block_start: '0'
+        padding_block_end: '0'
+        section_header: false
+        section_footer: false
+    -
+      parent_uuid: 5c2d8a0e-4c34-4a8f-8258-35afe91bd2b9
+      slot: main_slot
+      uuid: feb4d5d2-ffdc-4b4f-885d-5cedbc65b64f
+      component_id: block.views_block.halla_journal-all
+      inputs:
+        label_display: '0'
+        label: 'Journal: All articles'
+        views_label: ''
+        items_per_page: null
+  path:
+    -
+      alias: /journal
+      langcode: en-gb
+  revision_translation_affected:
+    -
+      value: true

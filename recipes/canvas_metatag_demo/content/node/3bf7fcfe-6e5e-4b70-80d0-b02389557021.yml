@@ -1,0 +1,79 @@
+_meta:
+  version: '1.0'
+  entity_type: node
+  uuid: 3bf7fcfe-6e5e-4b70-80d0-b02389557021
+  bundle: product
+  default_langcode: en-gb
+  depends:
+    b6809dce-cbb5-4d6a-83df-38ee6d29f220: taxonomy_term
+    57e7aa98-f426-41ef-88fe-7748924ed403: canvas_page
+    f199cd1a-b5a3-4e1f-82be-f11a4b701dad: media
+    08a9a691-cd8f-45b4-86fb-68c5b46fe068: media
+default:
+  created:
+    -
+      value: 1793347200
+  changed:
+    -
+      value: 1793347200
+  revision_uid:
+    -
+      target_id: 1
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'Huila Pink Bourbon, Colombia'
+  promote:
+    -
+      value: false
+  sticky:
+    -
+      value: true
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      alias: /shop/huila-pink-bourbon-colombia
+      langcode: en-gb
+  body:
+    -
+      value: |-
+        <p>Pink Bourbon is a rare variety with pale pink cherries and a reputation for floral, citrusy cups. This lot comes from a group of twelve family farms in the hills above Pitalito, in the south of Huila, at around 1,700 metres.</p>
+        <p>Washed and dried on covered patios. Our third year buying from the same group, and the cleanest lot they have sent us.</p>
+        <p>Roasted every Tuesday in Helsinki. Best from a week to six weeks after roasting.</p>
+      format: canvas_html_block
+      summary: 'Red grapefruit, panela and rose: a rare Pink Bourbon from twelve family farms in southern Huila, Colombia.'
+  field_category:
+    -
+      entity: b6809dce-cbb5-4d6a-83df-38ee6d29f220
+  field_cta:
+    -
+      title: 'Buy in our cafés'
+      options: {  }
+      target_uuid: 57e7aa98-f426-41ef-88fe-7748924ed403
+  field_gallery:
+    -
+      entity: f199cd1a-b5a3-4e1f-82be-f11a4b701dad
+    -
+      entity: 08a9a691-cd8f-45b4-86fb-68c5b46fe068
+  field_price:
+    -
+      value: '18.00'
+  field_price_label:
+    -
+      value: '€18 · 250 g'
+  field_sku:
+    -
+      value: HAL-COL-HUI-250
+  field_stock:
+    -
+      value: InStock
+  field_tasting_notes:
+    -
+      value: 'Red grapefruit, panela and rose. Bright and juicy.'

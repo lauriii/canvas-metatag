@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: d2c173ee-4eba-4972-8019-b7c0c2fae979
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    aa329183-39eb-4de3-867c-352867617b72: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: Sourcing
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'A hand resting in a bowl of green coffee beans'
+      title: ''
+      width: 1200
+      height: 799
+      entity: aa329183-39eb-4de3-867c-352867617b72

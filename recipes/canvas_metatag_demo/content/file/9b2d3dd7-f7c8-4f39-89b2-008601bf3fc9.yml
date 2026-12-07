@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: 9b2d3dd7-f7c8-4f39-89b2-008601bf3fc9
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: grinder.jpg
+  uri:
+    -
+      value: 'public://halla/grinder.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 90876
+  status:
+    -
+      value: true

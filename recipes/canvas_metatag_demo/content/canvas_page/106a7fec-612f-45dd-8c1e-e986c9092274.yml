@@ -1,0 +1,106 @@
+_meta:
+  version: '1.0'
+  entity_type: canvas_page
+  uuid: 106a7fec-612f-45dd-8c1e-e986c9092274
+  default_langcode: en-gb
+  depends:
+    453237b6-c94d-488a-8316-b13ff30fb94a: file
+    13d215b8-f75f-4728-8810-71e0264aa1d4: media
+default:
+  status:
+    -
+      value: true
+  owner:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'Brew guides'
+  description:
+    -
+      value: 'Step-by-step coffee brewing guides from Halla Coffee Roasters: pour-over, French press, travel press and cold brew.'
+  components:
+    -
+      uuid: c2847c99-12e0-4812-845e-c823c831edca
+      component_id: sdc.mercury.section
+      inputs:
+        width: 100%
+        margin_block_start: '20'
+        margin_block_end: '0'
+        columns: '100'
+        mobile_columns: '1'
+        padding_block_start: '0'
+        padding_block_end: '0'
+        section_header: false
+        section_footer: false
+    -
+      parent_uuid: c2847c99-12e0-4812-845e-c823c831edca
+      slot: main_slot
+      uuid: 196dd62a-be83-44a8-8d9e-226c244d5f62
+      component_id: sdc.mercury.hero-side-by-side
+      inputs:
+        hero_flex_direction_mobile: vertical
+        media:
+          CANVAS_ENTITY_REFERENCE:
+            target_uuid: 13d215b8-f75f-4728-8810-71e0264aa1d4
+            target_type: media
+        image_size: '16:9'
+        image_position: right
+        image_radius: large
+        padding_block_start: '64'
+        padding_block_end: '32'
+        justify_content: center
+        hero_flex_gap: large
+    -
+      parent_uuid: 196dd62a-be83-44a8-8d9e-226c244d5f62
+      slot: hero_slot
+      uuid: 37678fd1-b4ab-42f0-8a53-f1c3c00a9d0e
+      component_id: sdc.mercury.heading
+      inputs:
+        heading_text: 'Brew guides'
+        level: 1
+        text_size: heading-responsive-7xl
+        text_color: default
+        align: left
+    -
+      parent_uuid: 196dd62a-be83-44a8-8d9e-226c244d5f62
+      slot: hero_slot
+      uuid: 72bae012-dd05-475c-829a-546406ba447f
+      component_id: sdc.mercury.text
+      inputs:
+        text:
+          value: '<p>How we brew at home. Each guide gives a recipe that works and tells you what to change when it does not.</p>'
+          format: canvas_html_block
+        text_size: text-xl
+        text_color: default
+    -
+      uuid: c826e337-620c-43d0-8f2d-435046f3d393
+      component_id: sdc.mercury.section
+      inputs:
+        views_columns: 50-50
+        width: 90%
+        columns: '100'
+        mobile_columns: '1'
+        margin_block_start: '64'
+        margin_block_end: '64'
+        padding_block_start: '0'
+        padding_block_end: '0'
+        section_header: false
+        section_footer: false
+    -
+      parent_uuid: c826e337-620c-43d0-8f2d-435046f3d393
+      slot: main_slot
+      uuid: 16a93de7-3308-46e4-89a0-9b8dac68abf6
+      component_id: block.views_block.halla_guides-all
+      inputs:
+        label_display: '0'
+        label: 'Brew guides: All guides'
+        views_label: ''
+        items_per_page: null
+  path:
+    -
+      alias: /brew-guides
+      langcode: en-gb
+  revision_translation_affected:
+    -
+      value: true

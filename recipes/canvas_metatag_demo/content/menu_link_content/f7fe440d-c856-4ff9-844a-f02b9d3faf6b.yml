@@ -1,0 +1,42 @@
+_meta:
+  version: '1.0'
+  entity_type: menu_link_content
+  uuid: f7fe440d-c856-4ff9-844a-f02b9d3faf6b
+  bundle: menu_link_content
+  default_langcode: en-gb
+  depends:
+    8f975f58-acf4-45e9-811d-55bce14a5b2f: menu_link_content
+    f27fad61-2eae-4533-8bc6-cae14e4c5e33: canvas_page
+default:
+  enabled:
+    -
+      value: true
+  title:
+    -
+      value: 'Our team'
+  menu_name:
+    -
+      value: main
+  link:
+    -
+      title: null
+      options: {  }
+      target_uuid: f27fad61-2eae-4533-8bc6-cae14e4c5e33
+  external:
+    -
+      value: false
+  rediscover:
+    -
+      value: true
+  weight:
+    -
+      value: 0
+  expanded:
+    -
+      value: true
+  parent:
+    -
+      value: 'menu_link_content:8f975f58-acf4-45e9-811d-55bce14a5b2f'
+  revision_translation_affected:
+    -
+      value: true

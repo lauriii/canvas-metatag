@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: 2e9913b2-68bb-4240-8218-d056e802242b
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: person-joel.jpg
+  uri:
+    -
+      value: 'public://halla/person-joel.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 93614
+  status:
+    -
+      value: true

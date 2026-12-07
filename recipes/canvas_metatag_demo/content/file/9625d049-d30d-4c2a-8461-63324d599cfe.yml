@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: 9625d049-d30d-4c2a-8461-63324d599cfe
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: shop-hero.jpg
+  uri:
+    -
+      value: 'public://halla/shop-hero.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 103005
+  status:
+    -
+      value: true

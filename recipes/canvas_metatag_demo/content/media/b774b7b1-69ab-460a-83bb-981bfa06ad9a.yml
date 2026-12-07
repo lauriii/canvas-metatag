@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: b774b7b1-69ab-460a-83bb-981bfa06ad9a
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    c39adef6-41b5-4c73-8cde-05dc53bdc750: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: 'Journal water'
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'Coffee poured from a glass server into stoneware cups, a glass of water beside them on a wooden table'
+      title: ''
+      width: 1200
+      height: 800
+      entity: c39adef6-41b5-4c73-8cde-05dc53bdc750

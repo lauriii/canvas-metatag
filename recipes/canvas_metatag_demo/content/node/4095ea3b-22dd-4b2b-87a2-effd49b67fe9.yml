@@ -1,0 +1,56 @@
+_meta:
+  version: '1.0'
+  entity_type: node
+  uuid: 4095ea3b-22dd-4b2b-87a2-effd49b67fe9
+  bundle: person
+  default_langcode: en-gb
+  depends:
+    cb1aa60d-7b53-4cb1-8f72-3835628d283a: media
+default:
+  created:
+    -
+      value: 1777885200
+  changed:
+    -
+      value: 1777885200
+  revision_uid:
+    -
+      target_id: 1
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'Aino Virtanen'
+  promote:
+    -
+      value: false
+  sticky:
+    -
+      value: false
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      alias: /about/team/aino-virtanen
+      langcode: en-gb
+  body:
+    -
+      value: |-
+        <p>Aino learned to roast on a two-kilo drum in a friend's garage, selling coffee to neighbours on Saturday mornings until the queue reached the street. Before that she spent eight years as a barista in Helsinki and Copenhagen, and still pulls shots in Punavuori when the roaster is cooling.</p>
+        <p>She roasts light, profiles every new coffee on a sample roaster first and keeps a notebook of every batch since the first one. Ask her about the winter of 2021, when the garage door froze shut.</p>
+      format: canvas_html_block
+      summary: 'Roasts every batch we sell. Started Halla in a borrowed garage in Sörnäinen in 2019.'
+  field_photo:
+    -
+      entity: cb1aa60d-7b53-4cb1-8f72-3835628d283a
+  field_role:
+    -
+      value: 'Head roaster and co-founder'
+  field_summary:
+    -
+      value: 'Roasts every batch we sell. Started Halla in a borrowed garage in Sörnäinen in 2019.'

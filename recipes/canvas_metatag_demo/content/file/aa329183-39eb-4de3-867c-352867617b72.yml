@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: aa329183-39eb-4de3-867c-352867617b72
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: sourcing.jpg
+  uri:
+    -
+      value: 'public://halla/sourcing.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 179461
+  status:
+    -
+      value: true

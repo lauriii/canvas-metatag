@@ -1,0 +1,84 @@
+_meta:
+  version: '1.0'
+  entity_type: node
+  uuid: 61fc0d2f-cca7-4821-8b1d-f1eb1fd4bdfc
+  bundle: event
+  default_langcode: en-gb
+  depends:
+    71758100-15ee-47bc-806c-3435475779bd: node
+    52ef981f-7ae3-4477-8f5f-456442ea1239: media
+    1f27893c-70de-4260-8ee8-f9b898a447dc: node
+default:
+  created:
+    -
+      value: 1794470400
+  changed:
+    -
+      value: 1794470400
+  revision_uid:
+    -
+      target_id: 1
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'Latte art evening'
+  promote:
+    -
+      value: false
+  sticky:
+    -
+      value: false
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      alias: /events/latte-art-evening
+      langcode: en-gb
+  body:
+    -
+      value: |-
+        <p>After closing, Joel turns the Kallio bar over to you. You will learn to steam milk to the right texture, then pour a heart, a tulip and, if the evening goes well, a rosetta.</p>
+        <p>Six places at €35 each, three to each of our two espresso machines. Bring an apron or borrow one of ours. Oat milk is available.</p>
+      format: canvas_html_block
+      summary: 'An evening at Halla Kallio after closing: steam milk on our machines and pour your first heart, tulip and rosetta.'
+  field_card_line:
+    -
+      value: 'Fri 12 February · 18:00 · Halla Kallio'
+  field_ends:
+    -
+      value: '2027-02-12T18:30:00'
+  field_event_status:
+    -
+      value: EventScheduled
+  field_performers:
+    -
+      entity: 71758100-15ee-47bc-806c-3435475779bd
+  field_poster:
+    -
+      entity: 52ef981f-7ae3-4477-8f5f-456442ea1239
+  field_starts:
+    -
+      value: '2027-02-12T16:00:00'
+  field_summary:
+    -
+      value: 'An evening at Halla Kallio after closing: steam milk on our machines and pour your first heart, tulip and rosetta.'
+  field_tickets:
+    -
+      uri: 'https://halla-coffee.example/tickets/latte-art-evening'
+      title: 'Book a place'
+      options: {  }
+  field_ticket_price:
+    -
+      value: '35.00'
+  field_venue:
+    -
+      entity: 1f27893c-70de-4260-8ee8-f9b898a447dc
+  field_when:
+    -
+      value: 'Friday 12 February 2027, 18:00–20:30'

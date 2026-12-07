@@ -1,0 +1,10 @@
+langcode: en
+status: true
+dependencies: {  }
+name: Event
+type: event
+description: 'A class, a cupping or a talk held at one of the cafés.'
+help: null
+new_revision: true
+preview_mode: 1
+display_submitted: false

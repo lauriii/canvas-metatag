@@ -1,0 +1,61 @@
+_meta:
+  version: '1.0'
+  entity_type: canvas_page
+  uuid: 7698e931-bc93-427b-860c-332886d8a6b4
+  default_langcode: en-gb
+default:
+  status:
+    -
+      value: true
+  owner:
+    -
+      target_id: 1
+  title:
+    -
+      value: Privacy
+  description:
+    -
+      value: 'How Halla Coffee Roasters handles the little personal data it keeps.'
+  components:
+    -
+      uuid: de2628dc-3ef2-4815-860c-975881303d00
+      component_id: sdc.mercury.section
+      inputs:
+        width: 75%
+        columns: '100'
+        mobile_columns: '1'
+        margin_block_start: '64'
+        margin_block_end: '64'
+        padding_block_start: '0'
+        padding_block_end: '0'
+        section_header: false
+        section_footer: false
+    -
+      parent_uuid: de2628dc-3ef2-4815-860c-975881303d00
+      slot: main_slot
+      uuid: 582df195-697c-4a2f-8b09-fc4c30e91acb
+      component_id: sdc.mercury.heading
+      inputs:
+        heading_text: Privacy
+        level: 1
+        text_size: heading-responsive-6xl
+        text_color: default
+        align: left
+    -
+      parent_uuid: de2628dc-3ef2-4815-860c-975881303d00
+      slot: main_slot
+      uuid: efcdeaa7-1c10-4c9b-8409-0cda408e39fa
+      component_id: sdc.mercury.text
+      inputs:
+        text:
+          value: '<p>This site does not use advertising or tracking cookies. We keep the email address you give us when you book an event or apply for a job only for as long as we need it, and never share it.</p><p>If you would like to see or remove what we hold about you, write to <a href="mailto:hello@halla-coffee.example">hello@halla-coffee.example</a>.</p>'
+          format: canvas_html_block
+        text_size: text-lg
+        text_color: default
+  path:
+    -
+      alias: /privacy
+      langcode: en-gb
+  revision_translation_affected:
+    -
+      value: true

@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: 8beb5923-f9df-426c-8ddb-926782d02d5a
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: roastery-drum.jpg
+  uri:
+    -
+      value: 'public://halla/roastery-drum.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 259898
+  status:
+    -
+      value: true

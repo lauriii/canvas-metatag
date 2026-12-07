@@ -1,0 +1,56 @@
+_meta:
+  version: '1.0'
+  entity_type: node
+  uuid: e902490c-52de-402f-8ccf-fadaa2f6fc48
+  bundle: person
+  default_langcode: en-gb
+  depends:
+    13c89c5a-5331-4912-80ce-f2b9b296f2d2: media
+default:
+  created:
+    -
+      value: 1777888800
+  changed:
+    -
+      value: 1777888800
+  revision_uid:
+    -
+      target_id: 1
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'Mikko Lehtinen'
+  promote:
+    -
+      value: false
+  sticky:
+    -
+      value: false
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      alias: /about/team/mikko-lehtinen
+      langcode: en-gb
+  body:
+    -
+      value: |-
+        <p>Mikko buys every green coffee we roast. He tastes around four hundred samples a year to choose about a dozen, and visits the farms and washing stations we buy from at harvest time.</p>
+        <p>He came to coffee from food science and still thinks in terms of moisture content and density, which the growers he works with find either reassuring or very funny.</p>
+      format: canvas_html_block
+      summary: 'Spends a month a year at origin and the rest of it at the cupping table.'
+  field_photo:
+    -
+      entity: 13c89c5a-5331-4912-80ce-f2b9b296f2d2
+  field_role:
+    -
+      value: 'Green coffee buyer'
+  field_summary:
+    -
+      value: 'Spends a month a year at origin and the rest of it at the cupping table.'

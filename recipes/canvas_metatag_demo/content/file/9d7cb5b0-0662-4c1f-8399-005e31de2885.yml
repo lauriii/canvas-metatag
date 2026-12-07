@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: 9d7cb5b0-0662-4c1f-8399-005e31de2885
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: person-sanna.jpg
+  uri:
+    -
+      value: 'public://halla/person-sanna.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 176695
+  status:
+    -
+      value: true

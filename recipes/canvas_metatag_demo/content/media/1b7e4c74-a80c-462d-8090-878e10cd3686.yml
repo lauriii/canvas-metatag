@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: 1b7e4c74-a80c-462d-8090-878e10cd3686
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    b658a33e-a20f-4cc3-82d5-798215a324a9: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: 'Huila cherries'
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'Two hands holding freshly picked red, yellow and green coffee cherries'
+      title: ''
+      width: 1200
+      height: 799
+      entity: b658a33e-a20f-4cc3-82d5-798215a324a9

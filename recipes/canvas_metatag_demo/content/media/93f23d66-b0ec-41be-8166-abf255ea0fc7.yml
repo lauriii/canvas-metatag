@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: 93f23d66-b0ec-41be-8166-abf255ea0fc7
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    765ef145-7744-43a9-8898-96ce459a9802: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: 'Espresso beans'
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'Dark espresso-roast coffee beans'
+      title: ''
+      width: 1200
+      height: 799
+      entity: 765ef145-7744-43a9-8898-96ce459a9802

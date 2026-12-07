@@ -1,0 +1,72 @@
+_meta:
+  version: '1.0'
+  entity_type: node
+  uuid: 6a8704cc-6ffa-4d8d-8efc-3017e87fbe7c
+  bundle: article
+  default_langcode: en-gb
+  depends:
+    e902490c-52de-402f-8ccf-fadaa2f6fc48: node
+    1a6fa800-fe27-426e-8be6-d29774057d91: file
+    0518377e-0ae9-45ee-8a54-fa6f6bae769a: taxonomy_term
+    aef8137a-5f1d-4e61-8aeb-90986947e113: taxonomy_term
+default:
+  created:
+    -
+      value: 1786690800
+  changed:
+    -
+      value: 1786690800
+  revision_uid:
+    -
+      target_id: 1
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'Meet the growers behind Pink Bourbon'
+  promote:
+    -
+      value: true
+  sticky:
+    -
+      value: false
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      alias: /journal/meet-the-growers-behind-pink-bourbon
+      langcode: en-gb
+  body:
+    -
+      value: |-
+        <p>Our Huila Pink Bourbon comes from twelve family farms in the hills above Pitalito. None of them is large enough to export alone, so they process and sell together, and share the premium the variety earns.</p>
+        <p>Pink Bourbon is fussy. The plants yield less than the common varieties and the cherries ripen unevenly, so picking takes longer. What you get for the trouble is a cup that tastes of grapefruit and rose.</p>
+        <p>This is our third year buying from the group. Each year they send us samples in June, we cup them in Helsinki and agree a price before the harvest is in, so the farms know what they will be paid.</p>
+      format: canvas_html_block
+      summary: 'Twelve family farms above Pitalito, and why we keep going back.'
+  field_author:
+    -
+      entity: e902490c-52de-402f-8ccf-fadaa2f6fc48
+  field_date_shown:
+    -
+      value: '14 August 2026'
+  field_image:
+    -
+      alt: 'Two cupped hands full of ripe red coffee cherries over a picking basket'
+      title: ''
+      width: 1200
+      height: 800
+      entity: 1a6fa800-fe27-426e-8be6-d29774057d91
+  field_summary:
+    -
+      value: 'Twelve family farms above Pitalito, and why we keep going back.'
+  field_tags:
+    -
+      entity: 0518377e-0ae9-45ee-8a54-fa6f6bae769a
+    -
+      entity: aef8137a-5f1d-4e61-8aeb-90986947e113

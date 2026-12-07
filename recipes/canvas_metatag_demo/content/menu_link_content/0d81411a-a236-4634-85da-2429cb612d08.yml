@@ -1,0 +1,38 @@
+_meta:
+  version: '1.0'
+  entity_type: menu_link_content
+  uuid: 0d81411a-a236-4634-85da-2429cb612d08
+  bundle: menu_link_content
+  default_langcode: en-gb
+  depends:
+    65075826-3351-48a6-861f-2a6aeb95bcc3: canvas_page
+default:
+  enabled:
+    -
+      value: true
+  title:
+    -
+      value: Wholesale
+  menu_name:
+    -
+      value: footer
+  link:
+    -
+      title: null
+      options: {  }
+      target_uuid: 65075826-3351-48a6-861f-2a6aeb95bcc3
+  external:
+    -
+      value: false
+  rediscover:
+    -
+      value: true
+  weight:
+    -
+      value: 1
+  expanded:
+    -
+      value: true
+  revision_translation_affected:
+    -
+      value: true

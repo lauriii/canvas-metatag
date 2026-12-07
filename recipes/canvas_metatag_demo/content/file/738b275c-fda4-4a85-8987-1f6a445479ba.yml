@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: 738b275c-fda4-4a85-8987-1f6a445479ba
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: halla-logo.png
+  uri:
+    -
+      value: 'public://halla/halla-logo.png'
+  filemime:
+    -
+      value: image/png
+  filesize:
+    -
+      value: 119492
+  status:
+    -
+      value: true

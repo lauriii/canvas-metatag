@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: b9833a7d-d18c-4625-8f63-4066ebf05008
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    8c5b5088-dcb3-4fbe-8492-b841190ce97b: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: Harvest
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'A hand turning coffee beans drying on a raised bed'
+      title: ''
+      width: 1200
+      height: 800
+      entity: 8c5b5088-dcb3-4fbe-8492-b841190ce97b

@@ -1,0 +1,143 @@
+_meta:
+  version: '1.0'
+  entity_type: canvas_page
+  uuid: f27fad61-2eae-4533-8bc6-cae14e4c5e33
+  default_langcode: en-gb
+  depends:
+    9e9416ba-19d3-4a3f-8066-ded92b954b58: file
+    6895adc5-1401-41dc-835d-7f710202e96c: media
+default:
+  status:
+    -
+      value: true
+  owner:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'Our team'
+  description:
+    -
+      value: 'The people who roast, buy, teach and pour at Halla Coffee Roasters in Helsinki.'
+  components:
+    -
+      uuid: d0d2e577-2604-478c-8522-d19433d13af0
+      component_id: sdc.mercury.hero-billboard
+      inputs:
+        media:
+          CANVAS_ENTITY_REFERENCE:
+            target_uuid: 6895adc5-1401-41dc-835d-7f710202e96c
+            target_type: media
+        height: ribbon
+        flex_position: center-left
+        overlay_opacity: 60%
+        object_position: center
+        overlap_navbar: false
+    -
+      parent_uuid: d0d2e577-2604-478c-8522-d19433d13af0
+      slot: hero_slot
+      uuid: 1c473cd1-c25a-4d1b-8c27-e6d078095f55
+      component_id: sdc.mercury.heading
+      inputs:
+        heading_text: 'Our team'
+        level: 1
+        text_size: heading-responsive-6xl
+        text_color: inverted
+        align: left
+    -
+      parent_uuid: d0d2e577-2604-478c-8522-d19433d13af0
+      slot: hero_slot
+      uuid: 131a427c-a643-4633-808e-9263a3ab94a8
+      component_id: sdc.mercury.text
+      inputs:
+        text:
+          value: '<p>Fourteen people roast, buy, teach and pour at Halla. These are the ones you are most likely to meet.</p>'
+          format: canvas_html_block
+        text_size: text-xl
+        text_color: inverted
+    -
+      uuid: aaed150a-ea62-4315-8bf2-2ab251ddf090
+      component_id: sdc.mercury.section
+      inputs:
+        views_columns: 25-25-25-25
+        width: 90%
+        columns: '100'
+        mobile_columns: '1'
+        margin_block_start: '64'
+        margin_block_end: '64'
+        padding_block_start: '0'
+        padding_block_end: '0'
+        section_header: false
+        section_footer: false
+    -
+      parent_uuid: aaed150a-ea62-4315-8bf2-2ab251ddf090
+      slot: main_slot
+      uuid: 08a6034b-5a6c-40c8-83e8-32ce471724c0
+      component_id: block.views_block.halla_team-all
+      inputs:
+        label_display: '0'
+        label: 'Team: All people'
+        views_label: ''
+        items_per_page: null
+    -
+      uuid: de8f57e1-7df9-4c15-8e1a-1d3dacefc5c5
+      component_id: sdc.mercury.section
+      inputs:
+        width: 75%
+        margin_block_start: '0'
+        columns: '100'
+        mobile_columns: '1'
+        margin_block_end: '64'
+        padding_block_start: '0'
+        padding_block_end: '0'
+        section_header: false
+        section_footer: false
+    -
+      parent_uuid: de8f57e1-7df9-4c15-8e1a-1d3dacefc5c5
+      slot: main_slot
+      uuid: f409d462-edbc-4f96-8399-180af2dd0d9e
+      component_id: sdc.mercury.group
+      inputs:
+        flex_direction: column
+        flex_gap: md
+        items_align: start
+        flex_align: start
+    -
+      parent_uuid: f409d462-edbc-4f96-8399-180af2dd0d9e
+      slot: group_slot
+      uuid: 910cc2fc-cbc9-4e60-87e2-e89a26fe57a3
+      component_id: sdc.mercury.heading
+      inputs:
+        heading_text: 'Work with us'
+        level: 2
+        text_size: heading-responsive-3xl
+        text_color: default
+        align: left
+    -
+      parent_uuid: f409d462-edbc-4f96-8399-180af2dd0d9e
+      slot: group_slot
+      uuid: 05d30614-cd66-46c6-881d-fa83bcc1dab1
+      component_id: sdc.mercury.text
+      inputs:
+        text:
+          value: '<p>We are hiring a barista for Kallio and a production roaster.</p>'
+          format: canvas_html_block
+        text_size: text-lg
+        text_color: default
+    -
+      parent_uuid: f409d462-edbc-4f96-8399-180af2dd0d9e
+      slot: group_slot
+      uuid: ee20cc14-5275-40c3-87bf-b5415c76e9e1
+      component_id: sdc.mercury.button
+      inputs:
+        label: 'See open positions'
+        href: /careers
+        variant: primary
+        size: medium
+  path:
+    -
+      alias: /about/team
+      langcode: en-gb
+  revision_translation_affected:
+    -
+      value: true

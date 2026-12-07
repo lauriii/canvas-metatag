@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: 13aa1180-44b0-4052-8fdc-f40fd773e3e4
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    8beb5923-f9df-426c-8ddb-926782d02d5a: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: 'Roastery drum'
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: "Coffee beans tumbling in a roaster's cooling tray while the stirring arm sweeps through them"
+      title: ''
+      width: 1200
+      height: 900
+      entity: 8beb5923-f9df-426c-8ddb-926782d02d5a

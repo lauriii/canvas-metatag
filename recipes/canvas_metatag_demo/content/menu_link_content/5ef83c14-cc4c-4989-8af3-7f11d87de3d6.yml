@@ -1,0 +1,38 @@
+_meta:
+  version: '1.0'
+  entity_type: menu_link_content
+  uuid: 5ef83c14-cc4c-4989-8af3-7f11d87de3d6
+  bundle: menu_link_content
+  default_langcode: en-gb
+  depends:
+    d671a354-9f62-4e3c-8820-c5a2294c13e1: canvas_page
+default:
+  enabled:
+    -
+      value: true
+  title:
+    -
+      value: Journal
+  menu_name:
+    -
+      value: main
+  link:
+    -
+      title: null
+      options: {  }
+      target_uuid: d671a354-9f62-4e3c-8820-c5a2294c13e1
+  external:
+    -
+      value: false
+  rediscover:
+    -
+      value: true
+  weight:
+    -
+      value: 3
+  expanded:
+    -
+      value: true
+  revision_translation_affected:
+    -
+      value: true

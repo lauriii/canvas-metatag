@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: 5dcfcbda-54b1-49a4-8cbe-b2bcd11cdc97
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: kettle.jpg
+  uri:
+    -
+      value: 'public://halla/kettle.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 104525
+  status:
+    -
+      value: true

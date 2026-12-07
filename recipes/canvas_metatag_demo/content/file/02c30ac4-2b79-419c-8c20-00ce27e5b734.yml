@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: 02c30ac4-2b79-419c-8c20-00ce27e5b734
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: journal-kallio.jpg
+  uri:
+    -
+      value: 'public://halla/journal-kallio.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 94307
+  status:
+    -
+      value: true

@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: 6895adc5-1401-41dc-835d-7f710202e96c
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    9e9416ba-19d3-4a3f-8066-ded92b954b58: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: 'Roaster arm'
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'The stirring arm of a roaster turning a batch of beans'
+      title: ''
+      width: 1200
+      height: 1200
+      entity: 9e9416ba-19d3-4a3f-8066-ded92b954b58

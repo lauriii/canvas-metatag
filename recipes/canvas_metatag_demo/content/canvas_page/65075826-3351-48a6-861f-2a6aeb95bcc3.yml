@@ -1,0 +1,92 @@
+_meta:
+  version: '1.0'
+  entity_type: canvas_page
+  uuid: 65075826-3351-48a6-861f-2a6aeb95bcc3
+  default_langcode: en-gb
+  depends:
+    b99b7c9d-249a-43fe-8164-048a943c7b7f: file
+    b20a15db-23d3-4086-8968-2de3b77238aa: media
+default:
+  status:
+    -
+      value: true
+  owner:
+    -
+      target_id: 1
+  title:
+    -
+      value: Wholesale
+  description:
+    -
+      value: 'Coffee for cafés, restaurants and offices in Helsinki, roasted to order with barista training and a delivery every week.'
+  components:
+    -
+      uuid: c7a44e8e-9544-48ca-871c-c32b4f003360
+      component_id: sdc.mercury.section
+      inputs:
+        width: 100%
+        margin_block_start: '20'
+        margin_block_end: '0'
+        columns: '100'
+        mobile_columns: '1'
+        padding_block_start: '0'
+        padding_block_end: '0'
+        section_header: false
+        section_footer: false
+    -
+      parent_uuid: c7a44e8e-9544-48ca-871c-c32b4f003360
+      slot: main_slot
+      uuid: d73f1208-9bcd-49e0-8565-ed945b013724
+      component_id: sdc.mercury.hero-side-by-side
+      inputs:
+        hero_flex_direction_mobile: vertical
+        media:
+          CANVAS_ENTITY_REFERENCE:
+            target_uuid: b20a15db-23d3-4086-8968-2de3b77238aa
+            target_type: media
+        image_size: '4:3'
+        image_position: left
+        image_radius: large
+        padding_block_start: '64'
+        padding_block_end: '64'
+        justify_content: center
+        hero_flex_gap: large
+    -
+      parent_uuid: d73f1208-9bcd-49e0-8565-ed945b013724
+      slot: hero_slot
+      uuid: ce30f73e-c8ca-44a9-8622-196ada08f780
+      component_id: sdc.mercury.heading
+      inputs:
+        heading_text: Wholesale
+        level: 1
+        text_size: heading-responsive-6xl
+        text_color: default
+        align: left
+    -
+      parent_uuid: d73f1208-9bcd-49e0-8565-ed945b013724
+      slot: hero_slot
+      uuid: b7be8c4d-03a0-4dfc-8103-a58a8ebea884
+      component_id: sdc.mercury.text
+      inputs:
+        text:
+          value: '<p>We roast for a handful of cafés, restaurants and offices in Helsinki. Every partner gets barista training from Sanna, a visit from us when the coffee changes and a delivery every week.</p>'
+          format: canvas_html_block
+        text_size: text-lg
+        text_color: default
+    -
+      parent_uuid: d73f1208-9bcd-49e0-8565-ed945b013724
+      slot: hero_slot
+      uuid: 7a9b848a-23a2-4202-8185-19e8bb458655
+      component_id: sdc.mercury.button
+      inputs:
+        label: 'Write to us'
+        href: 'mailto:hello@halla-coffee.example'
+        variant: primary
+        size: large
+  path:
+    -
+      alias: /wholesale
+      langcode: en-gb
+  revision_translation_affected:
+    -
+      value: true

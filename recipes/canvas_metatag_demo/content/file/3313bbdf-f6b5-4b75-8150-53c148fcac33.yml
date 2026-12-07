@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: 3313bbdf-f6b5-4b75-8150-53c148fcac33
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: events-hero.jpg
+  uri:
+    -
+      value: 'public://halla/events-hero.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 130234
+  status:
+    -
+      value: true

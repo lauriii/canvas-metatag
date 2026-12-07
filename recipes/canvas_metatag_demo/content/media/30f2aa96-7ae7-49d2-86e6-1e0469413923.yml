@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: 30f2aa96-7ae7-49d2-86e6-1e0469413923
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    b27a58c0-ad0f-49a3-8bd3-e0ec153168a3: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: 'Journal winter'
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: "Roasted beans in a roaster's cooling tray, the stirring arm above them"
+      title: ''
+      width: 1200
+      height: 675
+      entity: b27a58c0-ad0f-49a3-8bd3-e0ec153168a3

@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: 4a86b620-b23c-4a1b-899a-49759f9d4ec3
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    6ee47b60-3380-4b45-8d02-caf14cf4b74c: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: 'Carafe filter'
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'A paper filter of coffee draining in the top of a glass carafe by a window'
+      title: ''
+      width: 1200
+      height: 799
+      entity: 6ee47b60-3380-4b45-8d02-caf14cf4b74c

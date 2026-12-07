@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: 930c0e35-07c6-4358-8f82-f2f70f83b9e2
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: dripper-pour.jpg
+  uri:
+    -
+      value: 'public://halla/dripper-pour.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 110226
+  status:
+    -
+      value: true

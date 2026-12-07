@@ -1,0 +1,56 @@
+_meta:
+  version: '1.0'
+  entity_type: node
+  uuid: 41189fce-049b-46a0-8576-0cec07a90636
+  bundle: person
+  default_langcode: en-gb
+  depends:
+    b0d6d6bb-c85e-4692-8004-c1b3be982676: media
+default:
+  created:
+    -
+      value: 1777892400
+  changed:
+    -
+      value: 1777892400
+  revision_uid:
+    -
+      target_id: 1
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'Sanna Korhonen'
+  promote:
+    -
+      value: false
+  sticky:
+    -
+      value: false
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      alias: /about/team/sanna-korhonen
+      langcode: en-gb
+  body:
+    -
+      value: |-
+        <p>Sanna writes our brew guides and teaches the cupping and brewing classes in both cafés. Every new barista spends their first two weeks with her before they work a shift on their own.</p>
+        <p>Her rule for home brewing: weigh everything for a week, then trust your taste.</p>
+      format: canvas_html_block
+      summary: 'Runs our classes and trains every barista who joins us.'
+  field_photo:
+    -
+      entity: b0d6d6bb-c85e-4692-8004-c1b3be982676
+  field_role:
+    -
+      value: 'Head of education'
+  field_summary:
+    -
+      value: 'Runs our classes and trains every barista who joins us.'

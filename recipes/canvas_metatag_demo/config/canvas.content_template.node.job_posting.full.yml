@@ -1,0 +1,260 @@
+langcode: en-gb
+status: true
+dependencies:
+  config:
+    - canvas.component.block.system_breadcrumb_block
+    - canvas.component.sdc.mercury.button
+    - canvas.component.sdc.mercury.group
+    - canvas.component.sdc.mercury.heading
+    - canvas.component.sdc.mercury.section
+    - canvas.component.sdc.mercury.text
+    - core.entity_view_mode.node.full
+    - field.field.node.job_posting.body
+    - field.field.node.job_posting.field_employment_type
+    - field.field.node.job_posting.field_location
+    - field.field.node.job_posting.field_terms
+    - node.type.job_posting
+    - node.type.venue
+  module:
+    - canvas_metatag
+    - link
+    - node
+    - options
+third_party_settings:
+  canvas_metatag:
+    values:
+      description:
+        source:
+          expression: 'ℹ︎␜entity:node:job_posting␝field_summary␞␟value'
+          sourceType: entity-field
+      schema:
+        type: JobPosting
+        props:
+          description:
+            source:
+              expression: 'ℹ︎␜entity:node:job_posting␝body␞␟value'
+              sourceType: entity-field
+          hiringOrganization:
+            fact: identity
+          work:
+            text: onsite
+          jobLocation:
+            source:
+              expression: 'ℹ︎␜entity:node:job_posting␝field_location␞␟entity␜␜entity:node␝title␞␟value'
+              sourceType: entity-field
+          employmentType:
+            source:
+              expression: 'ℹ︎␜entity:node:job_posting␝field_employment_type␞␟value'
+              sourceType: entity-field
+          validThrough:
+            source:
+              expression: 'ℹ︎␜entity:node:job_posting␝field_valid_through␞␟value'
+              sourceType: entity-field
+          baseSalary_value_minValue:
+            source:
+              expression: 'ℹ︎␜entity:node:job_posting␝field_salary␞␟value'
+              sourceType: entity-field
+          baseSalary_value_unitText:
+            source:
+              expression: 'ℹ︎␜entity:node:job_posting␝field_salary_unit␞␟value'
+              sourceType: entity-field
+          baseSalary_currency:
+            text: EUR
+id: node.job_posting.full
+content_entity_type_id: node
+content_entity_type_bundle: job_posting
+content_entity_type_view_mode: full
+component_tree:
+  ea9ee08a-e18a-4f24-84b0-c914bee12dde:
+    uuid: ea9ee08a-e18a-4f24-84b0-c914bee12dde
+    component_id: sdc.mercury.section
+    component_version: 1f01ba3a17e7acd1
+    inputs:
+      width: 100%
+      columns: '100'
+      mobile_columns: '1'
+      margin_block_start: '20'
+      margin_block_end: '0'
+      padding_block_start: '0'
+      padding_block_end: '0'
+      section_header: false
+      section_footer: false
+  420f39d1-10cf-4225-86fe-1f4bc0b6671a:
+    parent_uuid: ea9ee08a-e18a-4f24-84b0-c914bee12dde
+    slot: main_slot
+    uuid: 420f39d1-10cf-4225-86fe-1f4bc0b6671a
+    component_id: block.system_breadcrumb_block
+    component_version: 0d7e961dd03aa710
+    inputs:
+      label: Breadcrumbs
+      label_display: '0'
+  e7c93af1-9c02-42fe-8c78-ededecbc5808:
+    uuid: e7c93af1-9c02-42fe-8c78-ededecbc5808
+    component_id: sdc.mercury.section
+    component_version: 1f01ba3a17e7acd1
+    inputs:
+      width: 75%
+      columns: '100'
+      mobile_columns: '1'
+      margin_block_start: '32'
+      margin_block_end: '32'
+      padding_block_start: '0'
+      padding_block_end: '0'
+      section_header: false
+      section_footer: false
+  c332709b-cc8d-4729-817e-d9193d2633b1:
+    parent_uuid: e7c93af1-9c02-42fe-8c78-ededecbc5808
+    slot: main_slot
+    uuid: c332709b-cc8d-4729-817e-d9193d2633b1
+    component_id: sdc.mercury.heading
+    component_version: 9ba4baa1476e5856
+    inputs:
+      heading_text:
+        sourceType: entity-field
+        expression: 'ℹ︎␜entity:node:job_posting␝title␞␟value'
+      level: 1
+      text_size: heading-responsive-6xl
+      text_color: default
+      align: left
+  118fbf72-98e6-4850-8c07-720be23f328c:
+    parent_uuid: e7c93af1-9c02-42fe-8c78-ededecbc5808
+    slot: main_slot
+    uuid: 118fbf72-98e6-4850-8c07-720be23f328c
+    component_id: sdc.mercury.heading
+    component_version: 9ba4baa1476e5856
+    inputs:
+      heading_text:
+        sourceType: entity-field
+        expression: 'ℹ︎␜entity:node:job_posting␝field_terms␞␟value'
+      level: 2
+      text_size: heading-responsive-xl
+      text_color: primary
+      align: left
+  4654724c-972d-4422-89a1-3712cd2a0c84:
+    uuid: 4654724c-972d-4422-89a1-3712cd2a0c84
+    component_id: sdc.mercury.section
+    component_version: 1f01ba3a17e7acd1
+    inputs:
+      width: 90%
+      columns: 67-33
+      mobile_columns: '1'
+      margin_block_start: '0'
+      margin_block_end: '64'
+      padding_block_start: '0'
+      padding_block_end: '0'
+      section_header: false
+      section_footer: false
+  9e7624f7-7d07-4e8a-8b5a-f609350538dd:
+    parent_uuid: 4654724c-972d-4422-89a1-3712cd2a0c84
+    slot: main_slot
+    uuid: 9e7624f7-7d07-4e8a-8b5a-f609350538dd
+    component_id: sdc.mercury.text
+    component_version: 16c79c28a4108f9b
+    inputs:
+      text:
+        sourceType: entity-field
+        expression: 'ℹ︎␜entity:node:job_posting␝body␞␟processed'
+      text_size: text-lg
+      text_color: default
+  a5b406d9-2447-4054-8f90-d00a856f04e0:
+    parent_uuid: 4654724c-972d-4422-89a1-3712cd2a0c84
+    slot: main_slot
+    uuid: a5b406d9-2447-4054-8f90-d00a856f04e0
+    component_id: sdc.mercury.group
+    component_version: bc70b6c5dbe37a22
+    inputs:
+      flex_direction: column
+      flex_gap: lg
+      items_align: start
+      flex_align: start
+      radius: lg
+      padding: md
+      background: secondary
+  0f2d58b9-7312-4f4d-82c9-aef422628c9f:
+    parent_uuid: a5b406d9-2447-4054-8f90-d00a856f04e0
+    slot: group_slot
+    uuid: 0f2d58b9-7312-4f4d-82c9-aef422628c9f
+    component_id: sdc.mercury.group
+    component_version: bc70b6c5dbe37a22
+    inputs:
+      flex_direction: column
+      flex_gap: sm
+      items_align: start
+      flex_align: start
+  06465278-7732-42fe-8da4-22e423d4d116:
+    parent_uuid: 0f2d58b9-7312-4f4d-82c9-aef422628c9f
+    slot: group_slot
+    uuid: 06465278-7732-42fe-8da4-22e423d4d116
+    component_id: sdc.mercury.heading
+    component_version: 9ba4baa1476e5856
+    inputs:
+      heading_text: Where
+      level: 3
+      text_size: heading-responsive-lg
+      text_color: muted
+      align: left
+  64490642-ecf1-45f2-8e59-92428cc44baf:
+    parent_uuid: 0f2d58b9-7312-4f4d-82c9-aef422628c9f
+    slot: group_slot
+    uuid: 64490642-ecf1-45f2-8e59-92428cc44baf
+    component_id: sdc.mercury.heading
+    component_version: 9ba4baa1476e5856
+    inputs:
+      heading_text:
+        sourceType: entity-field
+        expression: 'ℹ︎␜entity:node:job_posting␝field_location␞␟entity␜␜entity:node␝title␞␟value'
+      level: 4
+      text_size: heading-responsive-xl
+      text_color: default
+      align: left
+  915f027c-8d72-4cf3-81a8-bc9c3e4aa4d2:
+    parent_uuid: a5b406d9-2447-4054-8f90-d00a856f04e0
+    slot: group_slot
+    uuid: 915f027c-8d72-4cf3-81a8-bc9c3e4aa4d2
+    component_id: sdc.mercury.group
+    component_version: bc70b6c5dbe37a22
+    inputs:
+      flex_direction: column
+      flex_gap: sm
+      items_align: start
+      flex_align: start
+  41f44283-886a-415f-8228-29bb0d967a13:
+    parent_uuid: 915f027c-8d72-4cf3-81a8-bc9c3e4aa4d2
+    slot: group_slot
+    uuid: 41f44283-886a-415f-8228-29bb0d967a13
+    component_id: sdc.mercury.heading
+    component_version: 9ba4baa1476e5856
+    inputs:
+      heading_text: Employment
+      level: 3
+      text_size: heading-responsive-lg
+      text_color: muted
+      align: left
+  83a7f62c-77bf-4eba-895a-74f3d20c3989:
+    parent_uuid: 915f027c-8d72-4cf3-81a8-bc9c3e4aa4d2
+    slot: group_slot
+    uuid: 83a7f62c-77bf-4eba-895a-74f3d20c3989
+    component_id: sdc.mercury.heading
+    component_version: 9ba4baa1476e5856
+    inputs:
+      heading_text:
+        sourceType: entity-field
+        expression: 'ℹ︎␜entity:node:job_posting␝field_employment_type␞␟label'
+      level: 4
+      text_size: heading-responsive-xl
+      text_color: default
+      align: left
+  e9a68056-6134-4a32-8a22-d24d7eb51ae2:
+    parent_uuid: a5b406d9-2447-4054-8f90-d00a856f04e0
+    slot: group_slot
+    uuid: e9a68056-6134-4a32-8a22-d24d7eb51ae2
+    component_id: sdc.mercury.button
+    component_version: 0ca665b3987e81dd
+    inputs:
+      variant: primary
+      label: 'Apply by email'
+      href: 'mailto:jobs@halla-coffee.example'
+      size: medium
+exposed_slots: {  }
+page_variant: null
+

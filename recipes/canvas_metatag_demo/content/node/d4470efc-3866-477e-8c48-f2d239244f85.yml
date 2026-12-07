@@ -1,0 +1,87 @@
+_meta:
+  version: '1.0'
+  entity_type: node
+  uuid: d4470efc-3866-477e-8c48-f2d239244f85
+  bundle: event
+  default_langcode: en-gb
+  depends:
+    e902490c-52de-402f-8ccf-fadaa2f6fc48: node
+    4095ea3b-22dd-4b2b-87a2-effd49b67fe9: node
+    b9833a7d-d18c-4625-8f63-4066ebf05008: media
+    429866f8-abb3-40c1-8817-130f51ec6c8f: node
+default:
+  created:
+    -
+      value: 1796025600
+  changed:
+    -
+      value: 1796025600
+  revision_uid:
+    -
+      target_id: 1
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'Harvest talk: a season in Guji'
+  promote:
+    -
+      value: false
+  sticky:
+    -
+      value: false
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      alias: /events/harvest-talk-guji
+      langcode: en-gb
+  body:
+    -
+      value: |-
+        <p>Mikko spent a week in November at the washing stations we buy from in Guji. He shares what he saw: how the season went, what a natural process looks like up close and why this year's prices are what they are.</p>
+        <p>Aino will roast the first sample of the new lot for the afternoon. Tickets are €10, include a cup, and go towards our sourcing fund.</p>
+      format: canvas_html_block
+      summary: "Mikko on this year's harvest in Guji, Ethiopia, with photos, samples and the first roast of the new lot, at Halla Punavuori."
+  field_card_line:
+    -
+      value: 'Sat 6 March · 14:00 · Halla Punavuori'
+  field_ends:
+    -
+      value: '2027-03-06T13:30:00'
+  field_event_status:
+    -
+      value: EventScheduled
+  field_performers:
+    -
+      entity: e902490c-52de-402f-8ccf-fadaa2f6fc48
+    -
+      entity: 4095ea3b-22dd-4b2b-87a2-effd49b67fe9
+  field_poster:
+    -
+      entity: b9833a7d-d18c-4625-8f63-4066ebf05008
+  field_starts:
+    -
+      value: '2027-03-06T12:00:00'
+  field_summary:
+    -
+      value: "Mikko on this year's harvest in Guji, Ethiopia, with photos, samples and the first roast of the new lot, at Halla Punavuori."
+  field_tickets:
+    -
+      uri: 'https://halla-coffee.example/tickets/harvest-talk-guji'
+      title: 'Book a place'
+      options: {  }
+  field_ticket_price:
+    -
+      value: '10.00'
+  field_venue:
+    -
+      entity: 429866f8-abb3-40c1-8817-130f51ec6c8f
+  field_when:
+    -
+      value: 'Saturday 6 March 2027, 14:00–15:30'

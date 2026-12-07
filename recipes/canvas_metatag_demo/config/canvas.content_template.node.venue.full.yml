@@ -1,0 +1,275 @@
+langcode: en-gb
+status: true
+dependencies:
+  config:
+    - canvas.component.block.system_breadcrumb_block
+    - canvas.component.block.views_block.halla_events-next
+    - canvas.component.sdc.mercury.button
+    - canvas.component.sdc.mercury.group
+    - canvas.component.sdc.mercury.heading
+    - canvas.component.sdc.mercury.hero-billboard
+    - canvas.component.sdc.mercury.section
+    - canvas.component.sdc.mercury.text
+    - core.entity_view_mode.node.full
+    - field.field.media.image.field_media_image
+    - field.field.node.venue.body
+    - field.field.node.venue.field_directions
+    - field.field.node.venue.field_hours
+    - field.field.node.venue.field_photo
+    - image.style.canvas_parametrized_width
+    - media.type.image
+    - node.type.venue
+  module:
+    - canvas_metatag
+    - file
+    - link
+    - media
+    - node
+    - options
+third_party_settings:
+  canvas_metatag:
+    values:
+      schema:
+        type: LocalBusiness
+        props:
+          placeKind:
+            text: CafeOrCoffeeShop
+          openingHoursSpecification:
+            text: 'Mo-Fr 07:30-18:00; Sa-Su 09:00-17:00'
+          priceRange:
+            text: €
+          servesCuisine:
+            text: Coffee
+id: node.venue.full
+content_entity_type_id: node
+content_entity_type_bundle: venue
+content_entity_type_view_mode: full
+component_tree:
+  8f8cc8a1-1996-460f-8ac6-2d2508516d69:
+    uuid: 8f8cc8a1-1996-460f-8ac6-2d2508516d69
+    component_id: sdc.mercury.section
+    component_version: 1f01ba3a17e7acd1
+    inputs:
+      width: 100%
+      columns: '100'
+      mobile_columns: '1'
+      margin_block_start: '20'
+      margin_block_end: '0'
+      padding_block_start: '0'
+      padding_block_end: '0'
+      section_header: false
+      section_footer: false
+  c3f3e2fe-b12b-4a36-8d72-d09d5448ea07:
+    parent_uuid: 8f8cc8a1-1996-460f-8ac6-2d2508516d69
+    slot: main_slot
+    uuid: c3f3e2fe-b12b-4a36-8d72-d09d5448ea07
+    component_id: block.system_breadcrumb_block
+    component_version: 0d7e961dd03aa710
+    inputs:
+      label: Breadcrumbs
+      label_display: '0'
+  467bb6ad-85c8-451c-8ceb-069902ba29f6:
+    uuid: 467bb6ad-85c8-451c-8ceb-069902ba29f6
+    component_id: sdc.mercury.hero-billboard
+    component_version: 57bf2610e02ce9d5
+    inputs:
+      height: large
+      flex_position: bottom-left
+      overlay_opacity: 60%
+      object_position: center
+      media:
+        sourceType: entity-field
+        expression: 'ℹ︎␜entity:node:venue␝field_photo␞␟entity␜␜entity:media:image␝field_media_image␞␟{src↠src_with_alternate_widths,alt↠alt,width↠width,height↠height}'
+      overlap_navbar: false
+  3537079c-f64a-4946-8369-88ac35f64564:
+    parent_uuid: 467bb6ad-85c8-451c-8ceb-069902ba29f6
+    slot: hero_slot
+    uuid: 3537079c-f64a-4946-8369-88ac35f64564
+    component_id: sdc.mercury.heading
+    component_version: 9ba4baa1476e5856
+    inputs:
+      heading_text:
+        sourceType: entity-field
+        expression: 'ℹ︎␜entity:node:venue␝title␞␟value'
+      level: 1
+      text_size: heading-responsive-6xl
+      text_color: inverted
+      align: left
+  c9abd904-2b65-4fdb-8d67-7811d7c4886b:
+    parent_uuid: 467bb6ad-85c8-451c-8ceb-069902ba29f6
+    slot: hero_slot
+    uuid: c9abd904-2b65-4fdb-8d67-7811d7c4886b
+    component_id: sdc.mercury.text
+    component_version: 16c79c28a4108f9b
+    inputs:
+      text:
+        sourceType: entity-field
+        expression: 'ℹ︎␜entity:node:venue␝body␞␟summary_processed'
+      text_size: text-xl
+      text_color: inverted
+  ed23cef5-353b-4a57-874d-ad04bbda84ae:
+    uuid: ed23cef5-353b-4a57-874d-ad04bbda84ae
+    component_id: sdc.mercury.section
+    component_version: 1f01ba3a17e7acd1
+    inputs:
+      width: 90%
+      columns: 67-33
+      mobile_columns: '1'
+      margin_block_start: '64'
+      margin_block_end: '64'
+      padding_block_start: '0'
+      padding_block_end: '0'
+      section_header: false
+      section_footer: false
+  efbb21ac-b229-49d6-8beb-492a3cc8a3c6:
+    parent_uuid: ed23cef5-353b-4a57-874d-ad04bbda84ae
+    slot: main_slot
+    uuid: efbb21ac-b229-49d6-8beb-492a3cc8a3c6
+    component_id: sdc.mercury.text
+    component_version: 16c79c28a4108f9b
+    inputs:
+      text:
+        sourceType: entity-field
+        expression: 'ℹ︎␜entity:node:venue␝body␞␟processed'
+      text_size: text-lg
+      text_color: default
+  cb8c7987-3e86-4e2e-88ff-b652cdbb67fe:
+    parent_uuid: ed23cef5-353b-4a57-874d-ad04bbda84ae
+    slot: main_slot
+    uuid: cb8c7987-3e86-4e2e-88ff-b652cdbb67fe
+    component_id: sdc.mercury.group
+    component_version: bc70b6c5dbe37a22
+    inputs:
+      flex_direction: column
+      flex_gap: lg
+      items_align: start
+      flex_align: start
+      radius: lg
+      padding: md
+      background: secondary
+  c14d381a-162c-4db3-80df-b21431f26a99:
+    parent_uuid: cb8c7987-3e86-4e2e-88ff-b652cdbb67fe
+    slot: group_slot
+    uuid: c14d381a-162c-4db3-80df-b21431f26a99
+    component_id: sdc.mercury.group
+    component_version: bc70b6c5dbe37a22
+    inputs:
+      flex_direction: column
+      flex_gap: sm
+      items_align: start
+      flex_align: start
+  5a75fb03-a874-4d92-8390-f8bb3336ef68:
+    parent_uuid: c14d381a-162c-4db3-80df-b21431f26a99
+    slot: group_slot
+    uuid: 5a75fb03-a874-4d92-8390-f8bb3336ef68
+    component_id: sdc.mercury.heading
+    component_version: 9ba4baa1476e5856
+    inputs:
+      heading_text: 'Opening hours'
+      level: 3
+      text_size: heading-responsive-lg
+      text_color: muted
+      align: left
+  b0a2ab4b-df8d-4435-8b3b-0b710f35fed7:
+    parent_uuid: c14d381a-162c-4db3-80df-b21431f26a99
+    slot: group_slot
+    uuid: b0a2ab4b-df8d-4435-8b3b-0b710f35fed7
+    component_id: sdc.mercury.heading
+    component_version: 9ba4baa1476e5856
+    inputs:
+      heading_text:
+        sourceType: entity-field
+        expression: 'ℹ︎␜entity:node:venue␝field_hours␞␟value'
+      level: 4
+      text_size: heading-responsive-xl
+      text_color: default
+      align: left
+  c3d1afc4-c6f9-47c5-8e2c-558f5c5cda9d:
+    parent_uuid: cb8c7987-3e86-4e2e-88ff-b652cdbb67fe
+    slot: group_slot
+    uuid: c3d1afc4-c6f9-47c5-8e2c-558f5c5cda9d
+    component_id: sdc.mercury.group
+    component_version: bc70b6c5dbe37a22
+    inputs:
+      flex_direction: column
+      flex_gap: sm
+      items_align: start
+      flex_align: start
+  17a122c5-32a0-4246-8f4c-38fe14ea4d9d:
+    parent_uuid: c3d1afc4-c6f9-47c5-8e2c-558f5c5cda9d
+    slot: group_slot
+    uuid: 17a122c5-32a0-4246-8f4c-38fe14ea4d9d
+    component_id: sdc.mercury.heading
+    component_version: 9ba4baa1476e5856
+    inputs:
+      heading_text: 'Getting here'
+      level: 3
+      text_size: heading-responsive-lg
+      text_color: muted
+      align: left
+  c6916b7d-71cd-4e85-8bba-10102e668edf:
+    parent_uuid: c3d1afc4-c6f9-47c5-8e2c-558f5c5cda9d
+    slot: group_slot
+    uuid: c6916b7d-71cd-4e85-8bba-10102e668edf
+    component_id: sdc.mercury.heading
+    component_version: 9ba4baa1476e5856
+    inputs:
+      heading_text:
+        sourceType: entity-field
+        expression: 'ℹ︎␜entity:node:venue␝field_directions␞␟value'
+      level: 4
+      text_size: heading-responsive-xl
+      text_color: default
+      align: left
+  e03a9d62-21f9-4119-8b7f-535d71ad87aa:
+    uuid: e03a9d62-21f9-4119-8b7f-535d71ad87aa
+    component_id: sdc.mercury.section
+    component_version: 1f01ba3a17e7acd1
+    inputs:
+      width: 90%
+      columns: '100'
+      views_columns: 33-33-33
+      mobile_columns: '1'
+      margin_block_start: '0'
+      margin_block_end: '64'
+      padding_block_start: '0'
+      padding_block_end: '0'
+      section_header: true
+      section_footer: true
+  6f5c37c2-77b5-4806-866f-ce48aeb4b7f9:
+    parent_uuid: e03a9d62-21f9-4119-8b7f-535d71ad87aa
+    slot: main_slot
+    uuid: 6f5c37c2-77b5-4806-866f-ce48aeb4b7f9
+    component_id: block.views_block.halla_events-next
+    component_version: 70f42fccc3d47ed7
+    inputs:
+      label: 'Events: Next three'
+      label_display: '0'
+      views_label: ''
+      items_per_page: null
+  18afeb2e-3566-48d3-8c90-08aea0a1516c:
+    parent_uuid: e03a9d62-21f9-4119-8b7f-535d71ad87aa
+    slot: header_slot
+    uuid: 18afeb2e-3566-48d3-8c90-08aea0a1516c
+    component_id: sdc.mercury.heading
+    component_version: 9ba4baa1476e5856
+    inputs:
+      heading_text: 'Coming up at our cafés'
+      level: 2
+      text_size: heading-responsive-3xl
+      text_color: default
+      align: left
+  ea16a407-da0c-40a4-8a37-9ae9ffcd9ff2:
+    parent_uuid: e03a9d62-21f9-4119-8b7f-535d71ad87aa
+    slot: footer_slot
+    uuid: ea16a407-da0c-40a4-8a37-9ae9ffcd9ff2
+    component_id: sdc.mercury.button
+    component_version: 0ca665b3987e81dd
+    inputs:
+      variant: secondary
+      label: 'All events'
+      href: /events
+      size: medium
+exposed_slots: {  }
+page_variant: null
+

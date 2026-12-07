@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: 7b686c08-1f3a-44bb-821b-b5535f455f75
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    1ca823c0-f1e1-4aab-84f9-1d33c4a8b407: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: 'Cafe kallio'
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'A window counter with bar stools in a small café'
+      title: ''
+      width: 1200
+      height: 799
+      entity: 1ca823c0-f1e1-4aab-84f9-1d33c4a8b407

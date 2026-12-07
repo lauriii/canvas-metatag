@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: e13f26cf-ce18-4a1c-8b75-cd89909c4a1d
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: decaf.jpg
+  uri:
+    -
+      value: 'public://halla/decaf.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 254104
+  status:
+    -
+      value: true

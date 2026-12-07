@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: 0d90fdc5-1897-4bed-864e-9b74adf7709f
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: grinder-grounds.jpg
+  uri:
+    -
+      value: 'public://halla/grinder-grounds.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 132291
+  status:
+    -
+      value: true

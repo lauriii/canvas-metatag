@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: b0d6d6bb-c85e-4692-8004-c1b3be982676
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    9d7cb5b0-0662-4c1f-8399-005e31de2885: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: 'Person sanna'
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'Hot water poured from a steel gooseneck kettle into a filter of coffee'
+      title: ''
+      width: 1200
+      height: 1200
+      entity: 9d7cb5b0-0662-4c1f-8399-005e31de2885

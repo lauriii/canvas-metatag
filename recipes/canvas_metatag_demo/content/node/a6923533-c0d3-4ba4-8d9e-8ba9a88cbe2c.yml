@@ -1,0 +1,78 @@
+_meta:
+  version: '1.0'
+  entity_type: node
+  uuid: a6923533-c0d3-4ba4-8d9e-8ba9a88cbe2c
+  bundle: product
+  default_langcode: en-gb
+  depends:
+    b6809dce-cbb5-4d6a-83df-38ee6d29f220: taxonomy_term
+    57e7aa98-f426-41ef-88fe-7748924ed403: canvas_page
+    53b0b800-9f99-43b1-817f-f999e9b54c1a: media
+    1b7e4c74-a80c-462d-8090-878e10cd3686: media
+default:
+  created:
+    -
+      value: 1793088000
+  changed:
+    -
+      value: 1793088000
+  revision_uid:
+    -
+      target_id: 1
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'Santa Rosa Decaf, Colombia'
+  promote:
+    -
+      value: false
+  sticky:
+    -
+      value: true
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      alias: /shop/santa-rosa-decaf
+      langcode: en-gb
+  body:
+    -
+      value: |-
+        <p>Decaffeinated in Colombia with a natural compound made from sugarcane, which keeps the sweetness that other methods strip out. Roasted for both filter and espresso.</p>
+        <p>Good for an afternoon cup, an evening cup, or anyone who has been told to cut down.</p>
+      format: canvas_html_block
+      summary: 'Cocoa, red apple and brown sugar: a Colombian decaf, decaffeinated with sugarcane, for filter or espresso.'
+  field_category:
+    -
+      entity: b6809dce-cbb5-4d6a-83df-38ee6d29f220
+  field_cta:
+    -
+      title: 'Buy in our cafés'
+      options: {  }
+      target_uuid: 57e7aa98-f426-41ef-88fe-7748924ed403
+  field_gallery:
+    -
+      entity: 53b0b800-9f99-43b1-817f-f999e9b54c1a
+    -
+      entity: 1b7e4c74-a80c-462d-8090-878e10cd3686
+  field_price:
+    -
+      value: '15.00'
+  field_price_label:
+    -
+      value: '€15 · 250 g'
+  field_sku:
+    -
+      value: HAL-DEC-SRO-250
+  field_stock:
+    -
+      value: InStock
+  field_tasting_notes:
+    -
+      value: "Cocoa, red apple and brown sugar. A decaf you won't apologise for."

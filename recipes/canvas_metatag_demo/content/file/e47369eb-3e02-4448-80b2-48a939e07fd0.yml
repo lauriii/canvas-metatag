@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: e47369eb-3e02-4448-80b2-48a939e07fd0
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: guji.jpg
+  uri:
+    -
+      value: 'public://halla/guji.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 256826
+  status:
+    -
+      value: true

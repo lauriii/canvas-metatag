@@ -1,0 +1,38 @@
+_meta:
+  version: '1.0'
+  entity_type: menu_link_content
+  uuid: c7992cf9-fe8c-4eaa-84e0-8f4acdb806ee
+  bundle: menu_link_content
+  default_langcode: en-gb
+  depends:
+    106a7fec-612f-45dd-8c1e-e986c9092274: canvas_page
+default:
+  enabled:
+    -
+      value: true
+  title:
+    -
+      value: 'Brew guides'
+  menu_name:
+    -
+      value: main
+  link:
+    -
+      title: null
+      options: {  }
+      target_uuid: 106a7fec-612f-45dd-8c1e-e986c9092274
+  external:
+    -
+      value: false
+  rediscover:
+    -
+      value: true
+  weight:
+    -
+      value: 4
+  expanded:
+    -
+      value: true
+  revision_translation_affected:
+    -
+      value: true

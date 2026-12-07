@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: 44ebd4e5-0515-48b0-8665-59c541df0b86
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    d297a2cc-f15d-493f-884b-8196974a3c0a: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: 'Guide frenchpress'
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'Coffee poured from a French press into a glass mug, beans scattered on the table'
+      title: ''
+      width: 1200
+      height: 799
+      entity: d297a2cc-f15d-493f-884b-8196974a3c0a

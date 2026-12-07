@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: 13c89c5a-5331-4912-80ce-f2b9b296f2d2
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    bb03ee41-1a29-48ac-8006-38d1626de883: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: 'Person mikko'
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'A taster writing notes behind three brewed coffees in glass carafes'
+      title: ''
+      width: 1200
+      height: 1200
+      entity: bb03ee41-1a29-48ac-8006-38d1626de883

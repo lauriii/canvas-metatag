@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: 0eb01580-2f5a-4e38-8d8e-c9095ccfb18d
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    574c689c-4487-45e6-852f-f4ebce8625b7: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: 'Journal origin'
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'Coffee cherries drying on covered raised beds at a washing station'
+      title: ''
+      width: 1536
+      height: 1024
+      entity: 574c689c-4487-45e6-852f-f4ebce8625b7

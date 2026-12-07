@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: 1a6fa800-fe27-426e-8be6-d29774057d91
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: journal-growers.jpg
+  uri:
+    -
+      value: 'public://halla/journal-growers.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 132328
+  status:
+    -
+      value: true

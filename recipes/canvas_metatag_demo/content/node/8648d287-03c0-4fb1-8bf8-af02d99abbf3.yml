@@ -1,0 +1,77 @@
+_meta:
+  version: '1.0'
+  entity_type: node
+  uuid: 8648d287-03c0-4fb1-8bf8-af02d99abbf3
+  bundle: product
+  default_langcode: en-gb
+  depends:
+    b6809dce-cbb5-4d6a-83df-38ee6d29f220: taxonomy_term
+    44c04f1e-5e25-4e64-8c98-8c8ab0f6245e: media
+    b6f593cd-2173-4018-8957-89926d3fbcd4: media
+default:
+  created:
+    -
+      value: 1793260800
+  changed:
+    -
+      value: 1793260800
+  revision_uid:
+    -
+      target_id: 1
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'Kiambu AA, Kenya'
+  promote:
+    -
+      value: false
+  sticky:
+    -
+      value: false
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      alias: /shop/kiambu-aa-kenya
+      langcode: en-gb
+  body:
+    -
+      value: |-
+        <p>SL28 and SL34 from a cooperative washing station in Kiambu County, north of Nairobi, sorted to the AA screen size. Fermented, washed and soaked in the Kenyan way, which gives it its clarity.</p>
+        <p>Sold out until the new crop lands from Kenya. Write to us, or ask at either café, and we will put a bag aside for you.</p>
+      format: canvas_html_block
+      summary: 'Blackcurrant, tomato leaf and cane sugar from a cooperative washing station in Kiambu County, Kenya. Back with the new crop.'
+  field_category:
+    -
+      entity: b6809dce-cbb5-4d6a-83df-38ee6d29f220
+  field_cta:
+    -
+      uri: 'mailto:hello@halla-coffee.example?subject=Kiambu%20AA'
+      title: 'Reserve a bag'
+      options: {  }
+  field_gallery:
+    -
+      entity: 44c04f1e-5e25-4e64-8c98-8c8ab0f6245e
+    -
+      entity: b6f593cd-2173-4018-8957-89926d3fbcd4
+  field_price:
+    -
+      value: '17.00'
+  field_price_label:
+    -
+      value: '€17 · 250 g · Sold out'
+  field_sku:
+    -
+      value: HAL-KEN-KIA-250
+  field_stock:
+    -
+      value: OutOfStock
+  field_tasting_notes:
+    -
+      value: 'Blackcurrant, tomato leaf and cane sugar. Juicy, with a firm acidity.'

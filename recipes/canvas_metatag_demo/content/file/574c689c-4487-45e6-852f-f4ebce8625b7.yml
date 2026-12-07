@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: 574c689c-4487-45e6-852f-f4ebce8625b7
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: journal-origin.jpg
+  uri:
+    -
+      value: 'public://halla/journal-origin.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 374093
+  status:
+    -
+      value: true

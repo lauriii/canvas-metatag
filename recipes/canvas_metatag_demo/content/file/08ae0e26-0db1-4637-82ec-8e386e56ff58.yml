@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: 08ae0e26-0db1-4637-82ec-8e386e56ff58
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: careers-hero.jpg
+  uri:
+    -
+      value: 'public://halla/careers-hero.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 131063
+  status:
+    -
+      value: true

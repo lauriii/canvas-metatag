@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: cd40b9c0-3476-4bb8-8fdb-b7e77341a663
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    987bdc62-25fa-46f2-88a0-9ff6f67ce9ec: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: 'Guide coldbrew'
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'A glass of cold brew coffee over ice, close up'
+      title: ''
+      width: 1200
+      height: 799
+      entity: 987bdc62-25fa-46f2-88a0-9ff6f67ce9ec

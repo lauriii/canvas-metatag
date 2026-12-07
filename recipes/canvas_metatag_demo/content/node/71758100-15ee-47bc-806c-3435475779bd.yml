@@ -1,0 +1,56 @@
+_meta:
+  version: '1.0'
+  entity_type: node
+  uuid: 71758100-15ee-47bc-806c-3435475779bd
+  bundle: person
+  default_langcode: en-gb
+  depends:
+    cf55e148-2eb4-4492-82f3-61bf3d5a13e0: media
+default:
+  created:
+    -
+      value: 1777896000
+  changed:
+    -
+      value: 1777896000
+  revision_uid:
+    -
+      target_id: 1
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'Joel Nieminen'
+  promote:
+    -
+      value: false
+  sticky:
+    -
+      value: false
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      alias: /about/team/joel-nieminen
+      langcode: en-gb
+  body:
+    -
+      value: |-
+        <p>Joel runs Halla Kallio, from the morning bake delivery to the last oat flat white. He came to us from a bakery café on the same street and knows half the neighbourhood by their order.</p>
+        <p>He hosts our latte art evenings and is the reason the Kallio playlist leans so heavily on Finnish jazz.</p>
+      format: canvas_html_block
+      summary: 'Opened our Kallio café in 2025 and still pours the first cup most mornings.'
+  field_photo:
+    -
+      entity: cf55e148-2eb4-4492-82f3-61bf3d5a13e0
+  field_role:
+    -
+      value: 'Café lead, Halla Kallio'
+  field_summary:
+    -
+      value: 'Opened our Kallio café in 2025 and still pours the first cup most mornings.'

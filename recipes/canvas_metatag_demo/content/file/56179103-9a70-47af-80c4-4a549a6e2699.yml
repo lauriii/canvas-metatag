@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: 56179103-9a70-47af-80c4-4a549a6e2699
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: kiambu-cherries.jpg
+  uri:
+    -
+      value: 'public://halla/kiambu-cherries.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 103151
+  status:
+    -
+      value: true

@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: 3201b8d6-c804-4156-8bfc-425241896321
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    930c0e35-07c6-4358-8f82-f2f70f83b9e2: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: 'Dripper pour'
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'Water poured in a thin stream onto coffee in a paper cone filter'
+      title: ''
+      width: 1200
+      height: 800
+      entity: 930c0e35-07c6-4358-8f82-f2f70f83b9e2

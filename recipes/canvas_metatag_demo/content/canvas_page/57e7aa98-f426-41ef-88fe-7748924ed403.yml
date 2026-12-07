@@ -1,0 +1,195 @@
+_meta:
+  version: '1.0'
+  entity_type: canvas_page
+  uuid: 57e7aa98-f426-41ef-88fe-7748924ed403
+  default_langcode: en-gb
+  depends:
+    962e2e0c-89c7-44af-895a-d58df72456b2: file
+    13ee952e-543f-45a3-8a94-5a2944f2a378: media
+default:
+  status:
+    -
+      value: true
+  owner:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'Visit us'
+  description:
+    -
+      value: 'Visit Halla Coffee Roasters in Helsinki: our café and roastery on Fredrikinkatu in Punavuori, and our neighbourhood café on Vaasankatu in Kallio.'
+  components:
+    -
+      uuid: 6790e23a-2140-43c8-818f-74b336e11ce7
+      component_id: sdc.mercury.hero-billboard
+      inputs:
+        media:
+          CANVAS_ENTITY_REFERENCE:
+            target_uuid: 13ee952e-543f-45a3-8a94-5a2944f2a378
+            target_type: media
+        height: large
+        flex_position: bottom-left
+        overlay_opacity: 60%
+        object_position: center
+        overlap_navbar: false
+    -
+      parent_uuid: 6790e23a-2140-43c8-818f-74b336e11ce7
+      slot: hero_slot
+      uuid: 2a0c632e-024e-4cf0-8be0-aabd8829100f
+      component_id: sdc.mercury.heading
+      inputs:
+        heading_text: 'Visit us'
+        level: 1
+        text_size: heading-responsive-7xl
+        text_color: inverted
+        align: left
+    -
+      parent_uuid: 6790e23a-2140-43c8-818f-74b336e11ce7
+      slot: hero_slot
+      uuid: a0bdeefb-99db-4aff-8987-d7d4de452916
+      component_id: sdc.mercury.text
+      inputs:
+        text:
+          value: '<p>Two cafés in Helsinki, open every day. Punavuori has the roaster; Kallio has the cardamom buns.</p>'
+          format: canvas_html_block
+        text_size: text-xl
+        text_color: inverted
+    -
+      uuid: b2084b85-ca12-46b9-8e34-888ea98e2d35
+      component_id: sdc.mercury.section
+      inputs:
+        views_columns: 50-50
+        width: 90%
+        columns: '100'
+        mobile_columns: '1'
+        margin_block_start: '64'
+        margin_block_end: '64'
+        padding_block_start: '0'
+        padding_block_end: '0'
+        section_header: false
+        section_footer: false
+    -
+      parent_uuid: b2084b85-ca12-46b9-8e34-888ea98e2d35
+      slot: main_slot
+      uuid: 2c7e2a5e-cf47-4467-8bee-d72a5a9ebcb7
+      component_id: block.views_block.halla_cafes-all
+      inputs:
+        label_display: '0'
+        label: 'Cafés: All cafés'
+        views_label: ''
+        items_per_page: null
+    -
+      uuid: 07354e86-d96c-4af9-8733-cd2817e21943
+      component_id: sdc.mercury.section
+      inputs:
+        width: 75%
+        margin_block_start: '0'
+        columns: '100'
+        mobile_columns: '1'
+        margin_block_end: '64'
+        padding_block_start: '0'
+        padding_block_end: '0'
+        section_header: true
+        section_footer: false
+    -
+      parent_uuid: 07354e86-d96c-4af9-8733-cd2817e21943
+      slot: main_slot
+      uuid: 616a1181-1445-4fb3-8a69-f8505b29076a
+      component_id: sdc.mercury.accordion-container
+      inputs: {  }
+    -
+      parent_uuid: 616a1181-1445-4fb3-8a69-f8505b29076a
+      slot: accordion_content
+      uuid: 6abd31a2-b122-47a6-8433-c006982d8804
+      component_id: sdc.mercury.accordion
+      inputs:
+        title: 'Can I work on a laptop?'
+        heading_level: 3
+        open_by_default: true
+    -
+      parent_uuid: 6abd31a2-b122-47a6-8433-c006982d8804
+      slot: accordion_content
+      uuid: c2f43af5-47f6-4e14-82e8-728a848dcba5
+      component_id: sdc.mercury.text
+      inputs:
+        text:
+          value: '<p>Yes, before noon anywhere, and all day at the long table in Punavuori. Both cafés have wifi; ask at the bar.</p>'
+          format: canvas_html_block
+        text_size: normal
+        text_color: default
+    -
+      parent_uuid: 616a1181-1445-4fb3-8a69-f8505b29076a
+      slot: accordion_content
+      uuid: 7a3f48ba-ae1b-4da6-83e3-f29e50e5672b
+      component_id: sdc.mercury.accordion
+      inputs:
+        title: 'Are the cafés accessible?'
+        heading_level: 3
+    -
+      parent_uuid: 7a3f48ba-ae1b-4da6-83e3-f29e50e5672b
+      slot: accordion_content
+      uuid: f29d1700-3843-4481-8821-4f6e86777d81
+      component_id: sdc.mercury.text
+      inputs:
+        text:
+          value: '<p>Punavuori has a ramp at the door and an accessible toilet. Kallio has one low step and a narrow door; we are happy to bring your order outside.</p>'
+          format: canvas_html_block
+        text_size: normal
+        text_color: default
+    -
+      parent_uuid: 616a1181-1445-4fb3-8a69-f8505b29076a
+      slot: accordion_content
+      uuid: 990622d4-69eb-4399-8eda-7ed8d98fe83a
+      component_id: sdc.mercury.accordion
+      inputs:
+        title: 'Can I bring my dog?'
+        heading_level: 3
+    -
+      parent_uuid: 990622d4-69eb-4399-8eda-7ed8d98fe83a
+      slot: accordion_content
+      uuid: cea4176f-2d93-4ff3-8ba8-451da3f82c55
+      component_id: sdc.mercury.text
+      inputs:
+        text:
+          value: '<p>Of course. There is a water bowl by the door in both cafés.</p>'
+          format: canvas_html_block
+        text_size: normal
+        text_color: default
+    -
+      parent_uuid: 616a1181-1445-4fb3-8a69-f8505b29076a
+      slot: accordion_content
+      uuid: e6f60988-b348-4f7d-81ba-9ddd0e103b4d
+      component_id: sdc.mercury.accordion
+      inputs:
+        title: 'Can I buy beans in the café?'
+        heading_level: 3
+    -
+      parent_uuid: e6f60988-b348-4f7d-81ba-9ddd0e103b4d
+      slot: accordion_content
+      uuid: ad555e9c-b8b8-43d1-8fa9-78f0014c84c8
+      component_id: sdc.mercury.text
+      inputs:
+        text:
+          value: '<p>Every coffee in the shop is on the shelf in both cafés, and we grind it for you if you ask.</p>'
+          format: canvas_html_block
+        text_size: normal
+        text_color: default
+    -
+      parent_uuid: 07354e86-d96c-4af9-8733-cd2817e21943
+      slot: header_slot
+      uuid: 6345f5c4-477c-43be-8cb2-86a5832ce2f6
+      component_id: sdc.mercury.heading
+      inputs:
+        heading_text: 'Good to know'
+        level: 2
+        text_size: heading-responsive-3xl
+        text_color: default
+        align: left
+  path:
+    -
+      alias: /visit
+      langcode: en-gb
+  revision_translation_affected:
+    -
+      value: true

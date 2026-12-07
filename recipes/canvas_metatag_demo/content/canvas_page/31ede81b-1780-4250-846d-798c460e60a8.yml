@@ -1,0 +1,106 @@
+_meta:
+  version: '1.0'
+  entity_type: canvas_page
+  uuid: 31ede81b-1780-4250-846d-798c460e60a8
+  default_langcode: en-gb
+  depends:
+    9625d049-d30d-4c2a-8461-63324d599cfe: file
+    9d40ca8b-7a9c-414b-8d71-7bf6167ea744: media
+default:
+  status:
+    -
+      value: true
+  owner:
+    -
+      target_id: 1
+  title:
+    -
+      value: Shop
+  description:
+    -
+      value: 'Light-roasted single origins, our house espresso, decaf and brewing gear from Halla Coffee Roasters in Helsinki.'
+  components:
+    -
+      uuid: 25410e72-1654-4f3e-82f9-0bad3a819db9
+      component_id: sdc.mercury.section
+      inputs:
+        width: 100%
+        margin_block_start: '20'
+        margin_block_end: '0'
+        columns: '100'
+        mobile_columns: '1'
+        padding_block_start: '0'
+        padding_block_end: '0'
+        section_header: false
+        section_footer: false
+    -
+      parent_uuid: 25410e72-1654-4f3e-82f9-0bad3a819db9
+      slot: main_slot
+      uuid: 1051741b-ef08-4f0d-8d13-2d7a655ddc71
+      component_id: sdc.mercury.hero-side-by-side
+      inputs:
+        hero_flex_direction_mobile: vertical
+        media:
+          CANVAS_ENTITY_REFERENCE:
+            target_uuid: 9d40ca8b-7a9c-414b-8d71-7bf6167ea744
+            target_type: media
+        image_size: '16:9'
+        image_position: right
+        image_radius: large
+        padding_block_start: '64'
+        padding_block_end: '32'
+        justify_content: center
+        hero_flex_gap: large
+    -
+      parent_uuid: 1051741b-ef08-4f0d-8d13-2d7a655ddc71
+      slot: hero_slot
+      uuid: 5fd26f20-5d3a-4f37-869f-5fd67469cf36
+      component_id: sdc.mercury.heading
+      inputs:
+        heading_text: Shop
+        level: 1
+        text_size: heading-responsive-7xl
+        text_color: default
+        align: left
+    -
+      parent_uuid: 1051741b-ef08-4f0d-8d13-2d7a655ddc71
+      slot: hero_slot
+      uuid: b934fd5c-58d9-4c1f-8ddb-7f49b4b3df41
+      component_id: sdc.mercury.text
+      inputs:
+        text:
+          value: '<p>Single origins for filter, our house espresso, a decaf worth drinking and the gear we use ourselves. Everything here is on the shelf in both cafés.</p>'
+          format: canvas_html_block
+        text_size: text-xl
+        text_color: default
+    -
+      uuid: be7b7088-83c4-4c85-8fe1-d66a4d64401e
+      component_id: sdc.mercury.section
+      inputs:
+        views_columns: 33-33-33
+        width: 90%
+        columns: '100'
+        mobile_columns: '1'
+        margin_block_start: '64'
+        margin_block_end: '64'
+        padding_block_start: '0'
+        padding_block_end: '0'
+        section_header: false
+        section_footer: false
+    -
+      parent_uuid: be7b7088-83c4-4c85-8fe1-d66a4d64401e
+      slot: main_slot
+      uuid: bf86e625-9220-4b5c-8a79-0f3193af5cb9
+      component_id: block.views_block.halla_products-all
+      inputs:
+        label_display: '0'
+        label: 'Shop: All products'
+        views_label: ''
+        items_per_page: null
+  path:
+    -
+      alias: /shop
+      langcode: en-gb
+  revision_translation_affected:
+    -
+      value: true

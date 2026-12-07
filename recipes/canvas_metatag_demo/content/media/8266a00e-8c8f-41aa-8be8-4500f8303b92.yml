@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: 8266a00e-8c8f-41aa-8be8-4500f8303b92
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    08ae0e26-0db1-4637-82ec-8e386e56ff58: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: 'Careers hero'
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'A barista reaching for the group head of an espresso machine in a bright café'
+      title: ''
+      width: 1200
+      height: 799
+      entity: 08ae0e26-0db1-4637-82ec-8e386e56ff58

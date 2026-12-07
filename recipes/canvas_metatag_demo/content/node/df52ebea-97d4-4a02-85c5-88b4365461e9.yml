@@ -1,0 +1,73 @@
+_meta:
+  version: '1.0'
+  entity_type: node
+  uuid: df52ebea-97d4-4a02-85c5-88b4365461e9
+  bundle: article
+  default_langcode: en-gb
+  depends:
+    4095ea3b-22dd-4b2b-87a2-effd49b67fe9: node
+    964f40b3-2546-43a9-8acc-fb40180d0caf: file
+    aef8137a-5f1d-4e61-8aeb-90986947e113: taxonomy_term
+    cff08fec-dc58-4ee0-8d91-a8e2f1fe414f: taxonomy_term
+default:
+  created:
+    -
+      value: 1780642800
+  changed:
+    -
+      value: 1780642800
+  revision_uid:
+    -
+      target_id: 1
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'How we price our coffee'
+  promote:
+    -
+      value: true
+  sticky:
+    -
+      value: false
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      alias: /journal/how-we-price-our-coffee
+      langcode: en-gb
+  body:
+    -
+      value: |-
+        <p>People ask why a 250 gram bag costs what it does. Here is the honest breakdown of our Guji Natural, which sells for €16.</p>
+        <p>About €5.20 goes to green coffee: what we pay the washing station, which pays the growers, plus export costs. Shipping to Helsinki and import adds €1.10. Roasting loses about 15 per cent of the weight as moisture, so every bag needs more green coffee than you might think.</p>
+        <p>Bags, labels and the roaster's gas come to €1.40. Wages and rent are the largest share at around €5.50, and VAT is €1.90. What is left, about 90 cents, keeps us going.</p>
+        <p>We publish what we pay for every green coffee on the café wall. If a price looks high, ask us about it.</p>
+      format: canvas_html_block
+      summary: 'Where the €16 for a bag of Guji goes, from the farm gate to our shelf.'
+  field_author:
+    -
+      entity: 4095ea3b-22dd-4b2b-87a2-effd49b67fe9
+  field_date_shown:
+    -
+      value: '5 June 2026'
+  field_image:
+    -
+      alt: 'An open jute sack of green coffee beans'
+      title: ''
+      width: 1200
+      height: 900
+      entity: 964f40b3-2546-43a9-8acc-fb40180d0caf
+  field_summary:
+    -
+      value: 'Where the €16 for a bag of Guji goes, from the farm gate to our shelf.'
+  field_tags:
+    -
+      entity: aef8137a-5f1d-4e61-8aeb-90986947e113
+    -
+      entity: cff08fec-dc58-4ee0-8d91-a8e2f1fe414f

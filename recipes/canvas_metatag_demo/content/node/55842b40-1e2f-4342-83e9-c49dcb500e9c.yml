@@ -1,0 +1,72 @@
+_meta:
+  version: '1.0'
+  entity_type: node
+  uuid: 55842b40-1e2f-4342-83e9-c49dcb500e9c
+  bundle: article
+  default_langcode: en-gb
+  depends:
+    41189fce-049b-46a0-8576-0cec07a90636: node
+    c39adef6-41b5-4c73-8cde-05dc53bdc750: file
+    2474e6e2-f9d2-4f78-80e1-1827b71ab359: taxonomy_term
+    af8111cd-5f67-4a0c-888e-90d80b43dc81: taxonomy_term
+default:
+  created:
+    -
+      value: 1790751600
+  changed:
+    -
+      value: 1790751600
+  revision_uid:
+    -
+      target_id: 1
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'Water matters more than your grinder'
+  promote:
+    -
+      value: true
+  sticky:
+    -
+      value: false
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      alias: /journal/water-matters-more-than-your-grinder
+      langcode: en-gb
+  body:
+    -
+      value: |-
+        <p>A cup of filter coffee is more than 98 per cent water, and what is dissolved in that water changes how the coffee tastes. Too little mineral content and the cup tastes flat and sour; too much and it turns chalky.</p>
+        <p>Helsinki tap water is soft and clean, which suits light roasts. If your coffee tastes thin at home but good in the café, try a bottle of spring water with a little more mineral content, around 50 to 100 mg per litre, for a week and compare.</p>
+        <p>Before you spend €300 on a new grinder, spend €3 on water. You may find you do not need the grinder.</p>
+      format: canvas_html_block
+      summary: 'Coffee is nearly all water. Helsinki tap water is a good start; here is how to make it better.'
+  field_author:
+    -
+      entity: 41189fce-049b-46a0-8576-0cec07a90636
+  field_date_shown:
+    -
+      value: '30 September 2026'
+  field_image:
+    -
+      alt: 'Coffee poured from a glass server into stoneware cups, a glass of water beside them on a wooden table'
+      title: ''
+      width: 1200
+      height: 800
+      entity: c39adef6-41b5-4c73-8cde-05dc53bdc750
+  field_summary:
+    -
+      value: 'Coffee is nearly all water. Helsinki tap water is a good start; here is how to make it better.'
+  field_tags:
+    -
+      entity: 2474e6e2-f9d2-4f78-80e1-1827b71ab359
+    -
+      entity: af8111cd-5f67-4a0c-888e-90d80b43dc81

@@ -1,0 +1,88 @@
+_meta:
+  version: '1.0'
+  entity_type: node
+  uuid: ca20909f-deea-443a-86c4-5d0c7dfcb30b
+  bundle: event
+  default_langcode: en-gb
+  depends:
+    e902490c-52de-402f-8ccf-fadaa2f6fc48: node
+    41189fce-049b-46a0-8576-0cec07a90636: node
+    c80db007-6bd7-4fd6-8837-87b571d5294b: media
+    429866f8-abb3-40c1-8817-130f51ec6c8f: node
+default:
+  created:
+    -
+      value: 1794297600
+  changed:
+    -
+      value: 1794297600
+  revision_uid:
+    -
+      target_id: 1
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'Cupping for beginners'
+  promote:
+    -
+      value: false
+  sticky:
+    -
+      value: false
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      alias: /events/cupping-for-beginners
+      langcode: en-gb
+  body:
+    -
+      value: |-
+        <p>Cupping is how roasters taste: coffee brewed in bowls, slurped from a spoon, compared side by side. It sounds odd and is the quickest way to learn what you like.</p>
+        <p>Mikko and Sanna lead you through six coffees from four countries, from a heavy Brazilian to a floral Ethiopian, and explain what makes each one taste the way it does. You leave with a tasting sheet and 100 grams of your favourite.</p>
+        <p>Ten places at €25 each. Held in the back room at Halla Punavuori.</p>
+      format: canvas_html_block
+      summary: 'Taste six coffees side by side at Halla Punavuori and learn to tell them apart. Two hours, ten places, no experience needed.'
+  field_card_line:
+    -
+      value: 'Sat 16 January · 10:00 · Halla Punavuori'
+  field_ends:
+    -
+      value: '2027-01-16T10:00:00'
+  field_event_status:
+    -
+      value: EventScheduled
+  field_performers:
+    -
+      entity: e902490c-52de-402f-8ccf-fadaa2f6fc48
+    -
+      entity: 41189fce-049b-46a0-8576-0cec07a90636
+  field_poster:
+    -
+      entity: c80db007-6bd7-4fd6-8837-87b571d5294b
+  field_starts:
+    -
+      value: '2027-01-16T08:00:00'
+  field_summary:
+    -
+      value: 'Taste six coffees side by side at Halla Punavuori and learn to tell them apart. Two hours, ten places, no experience needed.'
+  field_tickets:
+    -
+      uri: 'https://halla-coffee.example/tickets/cupping-for-beginners'
+      title: 'Book a place'
+      options: {  }
+  field_ticket_price:
+    -
+      value: '25.00'
+  field_venue:
+    -
+      entity: 429866f8-abb3-40c1-8817-130f51ec6c8f
+  field_when:
+    -
+      value: 'Saturday 16 January 2027, 10:00–12:00'

@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: c6ff792c-e1c4-46a8-8777-5823e4f8a245
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    1a6fa800-fe27-426e-8be6-d29774057d91: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: 'Journal growers'
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'Two cupped hands full of ripe red coffee cherries over a picking basket'
+      title: ''
+      width: 1200
+      height: 800
+      entity: 1a6fa800-fe27-426e-8be6-d29774057d91

@@ -1,0 +1,10 @@
+langcode: en
+status: true
+dependencies: {  }
+name: Café
+type: venue
+description: 'A café people can visit: its address, hours and photo.'
+help: null
+new_revision: true
+preview_mode: 1
+display_submitted: false

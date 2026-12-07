@@ -1,0 +1,38 @@
+_meta:
+  version: '1.0'
+  entity_type: menu_link_content
+  uuid: 8f975f58-acf4-45e9-811d-55bce14a5b2f
+  bundle: menu_link_content
+  default_langcode: en-gb
+  depends:
+    03ec8688-c3eb-4cc6-8469-782bd8e5d3a6: canvas_page
+default:
+  enabled:
+    -
+      value: true
+  title:
+    -
+      value: 'Our story'
+  menu_name:
+    -
+      value: main
+  link:
+    -
+      title: null
+      options: {  }
+      target_uuid: 03ec8688-c3eb-4cc6-8469-782bd8e5d3a6
+  external:
+    -
+      value: false
+  rediscover:
+    -
+      value: true
+  weight:
+    -
+      value: 5
+  expanded:
+    -
+      value: true
+  revision_translation_affected:
+    -
+      value: true

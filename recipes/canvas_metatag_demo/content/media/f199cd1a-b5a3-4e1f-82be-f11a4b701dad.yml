@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: f199cd1a-b5a3-4e1f-82be-f11a4b701dad
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    696bea95-e86e-4019-887e-7aad897e1420: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: Huila
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'Clusters of ripe, pink-red coffee cherries on the branch'
+      title: ''
+      width: 1536
+      height: 1024
+      entity: 696bea95-e86e-4019-887e-7aad897e1420

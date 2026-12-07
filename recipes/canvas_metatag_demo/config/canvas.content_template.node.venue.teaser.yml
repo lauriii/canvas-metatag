@@ -1,0 +1,46 @@
+langcode: en-gb
+status: true
+dependencies:
+  config:
+    - canvas.component.sdc.mercury.card
+    - core.entity_view_mode.node.teaser
+    - field.field.media.image.field_media_image
+    - field.field.node.venue.field_directions
+    - field.field.node.venue.field_photo
+    - image.style.canvas_parametrized_width
+    - media.type.image
+    - node.type.venue
+  module:
+    - file
+    - media
+    - node
+    - options
+id: node.venue.teaser
+content_entity_type_id: node
+content_entity_type_bundle: venue
+content_entity_type_view_mode: teaser
+component_tree:
+  14b18079-83e0-4341-87fd-590700fe1550:
+    uuid: 14b18079-83e0-4341-87fd-590700fe1550
+    component_id: sdc.mercury.card
+    component_version: 4845f8d7164d4523
+    inputs:
+      background: default
+      style: framed
+      orientation: vertical
+      heading_text:
+        sourceType: entity-field
+        expression: 'ℹ︎␜entity:node:venue␝title␞␟value'
+      level: 3
+      url:
+        sourceType: host-entity-url
+        absolute: false
+      media:
+        sourceType: entity-field
+        expression: 'ℹ︎␜entity:node:venue␝field_photo␞␟entity␜␜entity:media:image␝field_media_image␞␟{src↠src_with_alternate_widths,alt↠alt,width↠width,height↠height}'
+      text:
+        sourceType: entity-field
+        expression: 'ℹ︎␜entity:node:venue␝field_directions␞␟value'
+exposed_slots: {  }
+page_variant: null
+

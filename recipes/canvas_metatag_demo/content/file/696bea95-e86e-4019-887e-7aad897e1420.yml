@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: 696bea95-e86e-4019-887e-7aad897e1420
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: huila.jpg
+  uri:
+    -
+      value: 'public://halla/huila.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 189204
+  status:
+    -
+      value: true

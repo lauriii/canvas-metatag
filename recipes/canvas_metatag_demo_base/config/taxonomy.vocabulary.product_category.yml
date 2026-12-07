@@ -1,0 +1,8 @@
+langcode: en
+status: true
+dependencies: {  }
+name: 'Product category'
+vid: product_category
+description: 'Shop sections: coffee and brewing gear.'
+weight: 0
+new_revision: false

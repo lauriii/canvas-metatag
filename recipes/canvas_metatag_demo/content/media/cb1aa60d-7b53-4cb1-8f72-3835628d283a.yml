@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: cb1aa60d-7b53-4cb1-8f72-3835628d283a
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    1846da00-ff5a-4a94-8f0e-f30328e7643e: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: 'Person aino'
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'Cupped hands holding a heap of freshly roasted coffee beans'
+      title: ''
+      width: 1200
+      height: 1200
+      entity: 1846da00-ff5a-4a94-8f0e-f30328e7643e

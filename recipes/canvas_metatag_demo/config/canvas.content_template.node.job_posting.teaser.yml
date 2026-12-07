@@ -1,0 +1,37 @@
+langcode: en-gb
+status: true
+dependencies:
+  config:
+    - canvas.component.sdc.mercury.card
+    - core.entity_view_mode.node.teaser
+    - field.field.node.job_posting.field_summary
+    - node.type.job_posting
+  module:
+    - node
+    - options
+id: node.job_posting.teaser
+content_entity_type_id: node
+content_entity_type_bundle: job_posting
+content_entity_type_view_mode: teaser
+component_tree:
+  5fdfd771-feca-42ca-8a7d-6b92af7533a0:
+    uuid: 5fdfd771-feca-42ca-8a7d-6b92af7533a0
+    component_id: sdc.mercury.card
+    component_version: 4845f8d7164d4523
+    inputs:
+      background: default
+      style: framed
+      orientation: vertical
+      heading_text:
+        sourceType: entity-field
+        expression: 'ℹ︎␜entity:node:job_posting␝title␞␟value'
+      level: 3
+      url:
+        sourceType: host-entity-url
+        absolute: false
+      text:
+        sourceType: entity-field
+        expression: 'ℹ︎␜entity:node:job_posting␝field_summary␞␟value'
+exposed_slots: {  }
+page_variant: null
+

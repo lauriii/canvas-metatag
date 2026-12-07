@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: 6ee47b60-3380-4b45-8d02-caf14cf4b74c
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: carafe-filter.jpg
+  uri:
+    -
+      value: 'public://halla/carafe-filter.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 143864
+  status:
+    -
+      value: true

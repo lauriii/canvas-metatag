@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: b658a33e-a20f-4cc3-82d5-798215a324a9
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: huila-cherries.jpg
+  uri:
+    -
+      value: 'public://halla/huila-cherries.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 184940
+  status:
+    -
+      value: true

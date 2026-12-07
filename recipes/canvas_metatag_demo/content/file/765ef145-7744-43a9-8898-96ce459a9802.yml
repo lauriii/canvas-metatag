@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: 765ef145-7744-43a9-8898-96ce459a9802
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: espresso-beans.jpg
+  uri:
+    -
+      value: 'public://halla/espresso-beans.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 161931
+  status:
+    -
+      value: true

@@ -1,0 +1,71 @@
+_meta:
+  version: '1.0'
+  entity_type: node
+  uuid: 4d5cd716-3291-478b-81e1-cb26307ff693
+  bundle: job_posting
+  default_langcode: en-gb
+  depends:
+    1f27893c-70de-4260-8ee8-f9b898a447dc: node
+default:
+  created:
+    -
+      value: 1795420800
+  changed:
+    -
+      value: 1795420800
+  revision_uid:
+    -
+      target_id: 1
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'Barista, Halla Kallio'
+  promote:
+    -
+      value: false
+  sticky:
+    -
+      value: false
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      alias: /careers/barista-halla-kallio
+      langcode: en-gb
+  body:
+    -
+      value: |-
+        <p>We are looking for a barista for Halla Kallio, mostly on morning and weekend shifts. You will make espresso and filter coffee, look after the bar and get to know the regulars.</p>
+        <p>You do not need years of experience. Sanna trains every new barista for two weeks before their first shift alone, and you will learn to cup, dial in and taste with the rest of the team.</p>
+        <p><strong>What we offer</strong></p>
+        <ul><li>€15.80 an hour, with evening and Sunday supplements as in the collective agreement</li><li>Lunch and coffee on every shift, and a bag of beans every week</li><li>Paid time for our classes and cuppings</li></ul>
+        <p>Apply by 31 January 2027 with a short note about yourself to <a href="mailto:jobs@halla-coffee.example">jobs@halla-coffee.example</a>.</p>
+      format: canvas_html_block
+      summary: 'Morning and weekend shifts at our Kallio café. Experience helps; curiosity matters more.'
+  field_employment_type:
+    -
+      value: PART_TIME
+  field_location:
+    -
+      entity: 1f27893c-70de-4260-8ee8-f9b898a447dc
+  field_salary:
+    -
+      value: '15.80'
+  field_salary_unit:
+    -
+      value: HOUR
+  field_summary:
+    -
+      value: 'Morning and weekend shifts at our Kallio café. Experience helps; curiosity matters more.'
+  field_terms:
+    -
+      value: 'Part time, 25–30 hours a week · €15.80 an hour'
+  field_valid_through:
+    -
+      value: '2027-01-31'

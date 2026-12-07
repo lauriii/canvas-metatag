@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: c39adef6-41b5-4c73-8cde-05dc53bdc750
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: journal-water.jpg
+  uri:
+    -
+      value: 'public://halla/journal-water.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 146502
+  status:
+    -
+      value: true

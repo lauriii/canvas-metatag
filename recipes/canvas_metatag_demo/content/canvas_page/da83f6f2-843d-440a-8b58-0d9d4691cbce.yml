@@ -1,0 +1,114 @@
+_meta:
+  version: '1.0'
+  entity_type: canvas_page
+  uuid: da83f6f2-843d-440a-8b58-0d9d4691cbce
+  default_langcode: en-gb
+  depends:
+    08ae0e26-0db1-4637-82ec-8e386e56ff58: file
+    8266a00e-8c8f-41aa-8be8-4500f8303b92: media
+default:
+  status:
+    -
+      value: true
+  owner:
+    -
+      target_id: 1
+  title:
+    -
+      value: Careers
+  components:
+    -
+      uuid: fd5c1c94-6aab-4d6e-81dc-c39495079ce6
+      component_id: sdc.mercury.section
+      inputs:
+        width: 100%
+        margin_block_start: '20'
+        margin_block_end: '0'
+        columns: '100'
+        mobile_columns: '1'
+        padding_block_start: '0'
+        padding_block_end: '0'
+        section_header: false
+        section_footer: false
+    -
+      parent_uuid: fd5c1c94-6aab-4d6e-81dc-c39495079ce6
+      slot: main_slot
+      uuid: e0e2e7f7-3c8a-439b-826c-b071669fc0df
+      component_id: sdc.mercury.hero-side-by-side
+      inputs:
+        hero_flex_direction_mobile: vertical
+        media:
+          CANVAS_ENTITY_REFERENCE:
+            target_uuid: 8266a00e-8c8f-41aa-8be8-4500f8303b92
+            target_type: media
+        image_size: '4:3'
+        image_position: right
+        image_radius: large
+        padding_block_start: '64'
+        padding_block_end: '32'
+        justify_content: center
+        hero_flex_gap: large
+    -
+      parent_uuid: e0e2e7f7-3c8a-439b-826c-b071669fc0df
+      slot: hero_slot
+      uuid: e407465b-bc3f-4cff-8544-e7f02354cb01
+      component_id: sdc.mercury.heading
+      inputs:
+        heading_text: Careers
+        level: 1
+        text_size: heading-responsive-7xl
+        text_color: default
+        align: left
+    -
+      parent_uuid: e0e2e7f7-3c8a-439b-826c-b071669fc0df
+      slot: hero_slot
+      uuid: 942436e9-2138-4bd5-8653-5e1979362142
+      component_id: sdc.mercury.text
+      inputs:
+        text:
+          value: '<p>Fourteen people roast, buy, teach and pour at Halla. We pay above the collective agreement, give every new barista two weeks of training before their first shift alone, and close early on Christmas Eve.</p>'
+          format: canvas_html_block
+        text_size: text-xl
+        text_color: default
+    -
+      uuid: ee8eb238-5654-4667-8a95-567620d66901
+      component_id: sdc.mercury.section
+      inputs:
+        views_columns: 50-50
+        width: 90%
+        margin_block_start: '0'
+        columns: '100'
+        mobile_columns: '1'
+        margin_block_end: '64'
+        padding_block_start: '0'
+        padding_block_end: '0'
+        section_header: true
+        section_footer: false
+    -
+      parent_uuid: ee8eb238-5654-4667-8a95-567620d66901
+      slot: main_slot
+      uuid: 24f12aae-3cfa-4aea-89e0-9d2b260628d9
+      component_id: block.views_block.halla_jobs-all
+      inputs:
+        label_display: '0'
+        label: 'Careers: Open positions'
+        views_label: ''
+        items_per_page: null
+    -
+      parent_uuid: ee8eb238-5654-4667-8a95-567620d66901
+      slot: header_slot
+      uuid: a1df0166-5a41-4c49-8cd6-2a7238a375c0
+      component_id: sdc.mercury.heading
+      inputs:
+        heading_text: 'Open positions'
+        level: 2
+        text_size: heading-responsive-3xl
+        text_color: default
+        align: left
+  path:
+    -
+      alias: /careers
+      langcode: en-gb
+  revision_translation_affected:
+    -
+      value: true

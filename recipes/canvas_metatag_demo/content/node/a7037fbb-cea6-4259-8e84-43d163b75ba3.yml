@@ -1,0 +1,88 @@
+_meta:
+  version: '1.0'
+  entity_type: node
+  uuid: a7037fbb-cea6-4259-8e84-43d163b75ba3
+  bundle: recipe
+  default_langcode: en-gb
+  depends:
+    44ebd4e5-0515-48b0-8665-59c541df0b86: media
+default:
+  created:
+    -
+      value: 1790668800
+  changed:
+    -
+      value: 1790668800
+  revision_uid:
+    -
+      target_id: 1
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'French press'
+  promote:
+    -
+      value: false
+  sticky:
+    -
+      value: false
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      alias: /brew-guides/french-press
+      langcode: en-gb
+  body:
+    -
+      value: '<p><strong>What you need</strong></p><ul><li>30 g coffee, coarse</li><li>500 g water, just off the boil</li><li>A French press</li><li>A spoon</li></ul><p><strong>Method</strong></p><ol><li>Add 30 g of coarsely ground coffee to the press and pour in all 500 g of water. Start a timer.</li><li>Leave it alone for four minutes. A crust of grounds forms on top.</li><li>Stir the crust gently with a spoon and skim off the foam and floating grounds.</li><li>Wait another five minutes. The fine particles sink to the bottom.</li><li>Put the plunger on and press it only to the surface of the coffee, not all the way. Pour slowly.</li></ol>'
+      format: canvas_html_block
+      summary: 'Two full-bodied cups from a French press in nine minutes, with a trick that keeps the sludge out of your cup.'
+  field_cook_minutes:
+    -
+      value: 9
+  field_ingredients:
+    -
+      value: '30 g coffee, coarse'
+    -
+      value: '500 g water, just off the boil'
+    -
+      value: 'A French press'
+    -
+      value: 'A spoon'
+  field_photo:
+    -
+      entity: 44ebd4e5-0515-48b0-8665-59c541df0b86
+  field_prep_minutes:
+    -
+      value: 3
+  field_ratio:
+    -
+      value: '30 g coffee to 500 g water'
+  field_steps:
+    -
+      value: 'Add 30 g of coarsely ground coffee to the press and pour in all 500 g of water. Start a timer.'
+      format: plain_text
+    -
+      value: 'Leave it alone for four minutes. A crust of grounds forms on top.'
+      format: plain_text
+    -
+      value: 'Stir the crust gently with a spoon and skim off the foam and floating grounds.'
+      format: plain_text
+    -
+      value: 'Wait another five minutes. The fine particles sink to the bottom.'
+      format: plain_text
+    -
+      value: 'Put the plunger on and press it only to the surface of the coffee, not all the way. Pour slowly.'
+      format: plain_text
+  field_summary:
+    -
+      value: 'Two full-bodied cups from a French press in nine minutes, with a trick that keeps the sludge out of your cup.'
+  field_yield:
+    -
+      value: '2 cups, about 450 ml'
