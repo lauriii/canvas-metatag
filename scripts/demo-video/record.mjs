@@ -317,8 +317,10 @@ function overlay({ fonts }) {
     },
   };
   window.__demo = api;
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install);
-  else install();
+  // At once, not on DOMContentLoaded: a card that is up must cover the new
+  // document from its first paint, or Canvas's grey loading shell shows.
+  install();
+  document.addEventListener('DOMContentLoaded', install);
   // Some pages replace the document element's children: put it back.
   setInterval(install, 500);
 }
@@ -401,8 +403,13 @@ async function veil() {
 }
 
 async function uncover() {
+  // After a navigation the new document paints (Canvas's grey loading shell)
+  // before the overlay puts the card back: wait for the card, hold it, and end
+  // the cut well before the fade, so no loading frame survives the cut.
+  await page.waitForFunction(() => window.__demo?.cardEl?.classList.contains('on'), null, { timeout: 5000 }).catch(() => undefined);
+  await sleep(500);
   const now = Date.now();
-  if (now - coveredAt > 150) cuts.push([coveredAt, now - 50]);
+  if (now - coveredAt > 150) cuts.push([coveredAt, now - 300]);
   await ov('card', '', 550);
   await sleep(550);
 }
