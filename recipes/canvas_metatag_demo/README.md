@@ -39,10 +39,12 @@ structured data from the first visit:
 | Job posting | A job posting | the body as its description, closing date, employment type, pay (EUR), the café as workplace, the publisher as employer |
 
 - **Site**: the publisher's name, logo (for share cards) and description, the
-  currency of prices (EUR) and the site's country (Finland). Profiles and the
-  legal name are left for Site settings, which proposes them from the footer.
-  The footer's Bluesky and Mastodon links are placeholders that no account can
-  ever hold: both handles are on `halla-coffee.example`, a reserved domain.
+  currency of prices (EUR) and the site's country (Finland). Profiles follow
+  the footer's Bluesky button, so no page starts with a profile warning. The
+  legal name is left for Site settings, which proposes it from the footer's
+  copyright line. The footer's Bluesky and Mastodon links are placeholders
+  that no account can ever hold: both handles are on `halla-coffee.example`,
+  a reserved domain.
 - **Pages**: descriptions on most Canvas pages; Our story and Careers have none,
   and Journal and Privacy have no photo of their own, so they show the defaults
   (a description made from the page, a generated share card).

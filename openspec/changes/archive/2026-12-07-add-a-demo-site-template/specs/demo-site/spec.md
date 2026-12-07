@@ -38,3 +38,32 @@ and the recipe MUST credit each photo's source and licence.
 
 - **WHEN** the recipe's files are searched
 - **THEN** they MUST name no real business, person, trademark or commercial vendor, and hold no real address, email or home path; a profile link MUST name a handle on a reserved domain, which no account can hold
+
+#### Scenario: No finding waiting on a fresh install
+
+- **WHEN** an editor opens the SEO dialog on any page or template of a fresh install
+- **THEN** the site's profiles MUST already follow a profile link of the footer, so no page starts with a profile finding, and the head's `sameAs` MUST name that link
+
+### Requirement: The demo screencast can be recorded again
+
+The module MUST ship the script that records its demo video,
+`scripts/demo-video/record.mjs`, with a README that names its requirements,
+its settings and every change it makes to the site. It MUST drive the
+editor only through the steps and selectors the e2e suite proves, adding
+nothing to the site but a visible cursor, captions and title cards in the
+browser, and it MUST NOT be picked up by the e2e suite.
+
+#### Scenario: A recording leaves the site as it was
+
+- **WHEN** the script records the demo on a site installed from the recipe, with a command to run Drush on it
+- **THEN** it MUST snapshot the site settings, every content template and every Canvas page before it changes anything, MUST restore them at the end or when a step fails, MUST leave no Canvas draft behind, and MUST say so in its log
+
+#### Scenario: Recorded under a demo hostname
+
+- **WHEN** the script is given a reserved public hostname
+- **THEN** every URL, preview and output on camera MUST show that hostname, never the development site's
+
+#### Scenario: The video file
+
+- **WHEN** a take finishes
+- **THEN** it MUST write, outside the repository, an H.264 mp4 at 1920 × 1080 in `yuv420p` with `faststart`, a poster from the title card and the start time of each scene

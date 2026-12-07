@@ -32,6 +32,10 @@ breadcrumb, publisher) has believable content to describe.
   address, the site's country and currency, so that pages share and
   describe themselves well with nothing typed.
 - A README in the recipe with the one command sequence that installs it.
+- **A recorder for the demo video** in `scripts/demo-video`: it walks the
+  site and the editor with the e2e suite's selectors, under a reserved
+  hostname, puts back everything it changes, and cuts the mp4 with a
+  poster and scene times.
 
 ## Out of scope
 
