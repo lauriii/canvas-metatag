@@ -4463,6 +4463,10 @@ button.seo-row > .seo-row-value {
   flex: 1;
   min-width: 0;
 }
+/* "… is already listed." is the date input's guidance: 6px under it. */
+.seo-special-add + .seo-guide {
+  margin-top: calc(6px - var(--seo-4));
+}
 
 /* ── Your own JSON-LD: one text, Form or JSON ── */
 .seo-tabs.seo-ctabs.rt-BaseTabList {

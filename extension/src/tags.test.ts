@@ -31,6 +31,7 @@ import {
   withOff,
   withoutShadowedOff,
 } from './tags';
+import { britishDates } from './data.test-helper';
 import type { Head, StatePayload, TagPolicy, TagRow } from './types';
 
 const policy = policyFile as unknown as TagPolicy;
@@ -158,6 +159,8 @@ describe('row helpers', () => {
 });
 
 describe('AI use and the stop date', () => {
+  britishDates();
+
   it('emits one directive per choice that is not Allowed', () => {
     expect(aiUseContents({ ai_answers: 'own', ai_training: 'deny' })).toEqual(['ai-grounding:disallowextended', 'ai-training:disallow']);
     expect(aiUseContents({ ai_answers: 'allow', ai_training: 'allow' })).toEqual([]);

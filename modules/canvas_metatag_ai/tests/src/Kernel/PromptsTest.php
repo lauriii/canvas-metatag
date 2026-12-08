@@ -107,6 +107,34 @@ final class PromptsTest extends CanvasKernelTestBase {
   }
 
   /**
+   * The update asks an unchanged search prompt for 120 to 145 characters.
+   */
+  public function testSearchPromptLengthUpdate(): void {
+    require_once dirname(__DIR__, 3) . '/canvas_metatag_ai.post_update.php';
+    $shipped = AiPrompt::load('canvas_metatag_search__default')->get('prompt');
+    $this->assertStringContainsString('120 to 145 characters', $shipped);
+    $previous = str_replace('120 to 145', '120 to 155', $shipped);
+
+    // The text shipped before: replaced, every other line as it was.
+    AiPrompt::load('canvas_metatag_search__default')->set('prompt', $previous)->save();
+    $this->assertSame('The search result prompt now asks for descriptions of 120 to 145 characters.', canvas_metatag_ai_post_update_search_prompt_length());
+    $this->assertSame($shipped, AiPrompt::load('canvas_metatag_search__default')->get('prompt'));
+
+    // Already the shipped text (config imported before the update): said so.
+    $this->assertSame('The search result prompt already asks for descriptions of 120 to 145 characters.', canvas_metatag_ai_post_update_search_prompt_length());
+
+    // A prompt the site has edited: kept.
+    $edited = "$previous\nMention the city.";
+    AiPrompt::load('canvas_metatag_search__default')->set('prompt', $edited)->save();
+    $this->assertSame('The search result prompt was changed on this site, so it is left as it is.', canvas_metatag_ai_post_update_search_prompt_length());
+    $this->assertSame($edited, AiPrompt::load('canvas_metatag_search__default')->get('prompt'));
+
+    // No prompt: nothing fails.
+    AiPrompt::load('canvas_metatag_search__default')->delete();
+    $this->assertSame('There is no search result prompt to update.', canvas_metatag_ai_post_update_search_prompt_length());
+  }
+
+  /**
    * Saves a prompt as the Prompt Library would, with the type's variables.
    */
   private function addPrompt(string $id, string $type): void {

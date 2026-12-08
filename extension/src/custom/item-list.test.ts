@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { RULES } from '../data.test-helper';
+import { RULES, britishDates } from '../data.test-helper';
 import type { ExpectsSpec, Verdict } from '../types';
 import { sentence } from './project';
 import { appendItem, asItem, emptyWords, limitLine, listTags, shapeNeed, typedPaths } from './sheet';
 
 describe('hand-added items are listed as sentences', () => {
+  britishDates();
+
   it('an employer rating in the list', () => {
     const acme = { '@type': 'Organization', '@id': '#acme', name: 'Acme Logistics' };
     expect(sentence({ '@type': 'EmployerAggregateRating', itemReviewed: { '@id': '#acme' }, ratingValue: 4.2, ratingCount: 318 }, RULES, () => acme)).toBe('Acme Logistics as an employer: 4.2 out of 5 from 318 ratings.');

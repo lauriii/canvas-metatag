@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import textCases from '../../tests/fixtures/text-cases.json';
 import vagueFile from '../../data/vague-words.json';
 import { ApiError } from './api';
-import { EMPTY_SCHEMA, REGISTRY, RULES } from './data.test-helper';
+import { EMPTY_SCHEMA, REGISTRY, RULES, britishDates } from './data.test-helper';
 import type { EditorToken } from './host';
 import {
   type HomeTitle,
@@ -74,6 +74,7 @@ import {
   plain,
   previewNote,
   previewText,
+  descriptionMeter,
   prune,
   resultDescription,
   resultName,
@@ -717,16 +718,53 @@ describe('measure, truncate and the meter', () => {
     expect(both).toMatchObject({ state: 'long', where: 'both' });
     expect(both.chars).toBe(80);
 
-    // 70 characters: over the phone limit of 680 px, inside the desktop one of 920.
-    const phones = meter('description', `${'word '.repeat(13)}words`, fake);
-    expect(phones).toMatchObject({ state: 'long', where: 'phones' });
+    // 70 characters: one desktop line, and wrapped over phone lines.
+    expect(meter('description', `${'word '.repeat(13)}words`, fake)).toMatchObject({ state: 'fits', where: null });
+    // 95 characters: past one desktop line of 920 px, within three wrapped
+    // phone lines of 340.
+    expect(meter('description', `${'word '.repeat(18)}words`, fake)).toMatchObject({ state: 'long', where: 'desktop' });
+    // 150 characters: past both.
+    expect(meter('description', `${'word '.repeat(29)}words`, fake)).toMatchObject({ state: 'long', where: 'both' });
   });
 
-  it('the preview truncates at the phone limits, or by characters', () => {
+  it("the module's own description shows its length only, as Checks reads it", () => {
+    // 158 characters, written from the page's text.
+    const text = `${'word '.repeat(31)}wor`;
+    const facts = { ...payload().facts, description: { label: 'Description', kind: 'text' as const, value: text, derived: true } };
+    const count = { state: 'unmeasured', chars: 158, after: '', where: null };
+    const measured = { state: 'long', where: 'both' };
+    // A page: its count only, until the editor types one.
+    const page = run(ready({ facts }), { type: 'live', live: { title: 'Pricing', description: '' } });
+    expect(descriptionMeter(view(page)!, view(page)!.texts.description, fake)).toMatchObject(count);
+    const typed = run(page, { type: 'live', live: { title: 'Pricing', description: text } });
+    expect(descriptionMeter(view(typed)!, text, fake)).toMatchObject(measured);
+    // A template following the default: its count only. Typed: measured.
+    const template = ready({ facts, target: target({ scope: 'template', label: 'Article' }) });
+    expect(descriptionMeter(view(template)!, view(template)!.texts.description, fake)).toMatchObject(count);
+    expect(descriptionMeter(view(run(template, edit('description', t(text))))!, text, fake)).toMatchObject(measured);
+    expect(descriptionMeter(view(template)!, '', fake).state).toBe('empty');
+  });
+
+  it('the preview cuts where the field says, or by characters', () => {
+    // A title over both limits: the shorter cut, the desktop one.
     const long = `${'word '.repeat(15)}words`;
     expect(previewText('title', long, fake)).toBe(
-      truncate(long, LIMITS.title.phone.px, LIMITS.title.font, fake, 2),
+      truncate(long, LIMITS.title.desktop.px, LIMITS.title.font, fake),
     );
+    // A title past 580 px, within two phone lines of 340: cut where the
+    // field says.
+    const title = `${'word '.repeat(11)}words`;
+    expect(previewText('title', title, fake)).toBe(`${'word '.repeat(10)}word…`);
+    expect(previewText('title', title, fake).length).toBe(meter('title', title, fake).shown + 1);
+    // A description of 90 characters: whole.
+    const whole = `${'word '.repeat(17)}words`;
+    expect(previewText('description', whole, fake)).toBe(whole);
+    // Past one desktop line, within three phone lines: ends with the
+    // field's last words that fit, and "…".
+    const wide = `${'word '.repeat(18)}words`;
+    const wideCut = previewText('description', wide, fake);
+    expect(wideCut.endsWith(`${meter('description', wide, fake).after}…`)).toBe(true);
+    expect(wideCut.length).toBe(meter('description', wide, fake).shown + 1);
     const cut = previewText('title', long, null);
     expect(cut.endsWith('…')).toBe(true);
     expect(Array.from(cut).length).toBeLessThanOrEqual(LIMITS.title.chars + 1);
@@ -1708,6 +1746,8 @@ describe('pending changes', () => {
 // What the shell says.
 
 describe('footer and strips', () => {
+  britishDates();
+
   const at = (state: State) => footer(state);
 
   it('target: published, unpublished, draft, translation draft', () => {
@@ -2145,6 +2185,8 @@ describe('footer and strips', () => {
 // What the components lean on.
 
 describe('what previews and rows say', () => {
+  britishDates();
+
   it('an address reads as a breadcrumb', () => {
     expect(breadcrumb('https://www.example.com/blog/hello%20world')).toEqual(['www.example.com', 'blog', 'hello world']);
     expect(breadcrumb('https://www.example.com/')).toEqual(['www.example.com']);
@@ -2362,6 +2404,9 @@ describe('what previews and rows say', () => {
     expect(view(state)!.texts.description).toBe('Our studio makes things.');
     const typed = run(state, { type: 'live', live: { title: 'Pricing', description: 'Typed.' } });
     expect(view(typed)!.texts.description).toBe('Typed.');
+    // Typed: measured as the editor's (Checks, the field).
+    expect(view(state)!.facts.description?.derived).toBe(true);
+    expect(view(typed)!.facts.description?.derived).toBeUndefined();
   });
 
   it('a linked image that gives nothing says so, and what is used instead', () => {

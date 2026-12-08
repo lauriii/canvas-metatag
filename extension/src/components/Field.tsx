@@ -704,6 +704,36 @@ export function Field(
 }
 
 /**
+ * A date input's props. Not a controlled input: a date being retyped (one
+ * part cleared) reads as empty, and writing that back would clear every
+ * part, and its time with it. The stored date stays until the date is whole
+ * again, with a year of four digits, or all of it is cleared; a change from
+ * elsewhere (Reset) is shown once focus is away.
+ */
+export function useDayInput(date: string, commit: (date: string) => void) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const input = ref.current;
+    if (input && input.value !== date && document.activeElement !== input) input.value = date;
+  }, [date]);
+  return {
+    ref,
+    type: 'date',
+    defaultValue: date,
+    onChange: (event: ChangeEvent<HTMLInputElement>) => {
+      if (event.target.value === '' && event.target.validity.badInput) return;
+      // A year being typed passes through 0002, 0020 and 0202: not a date.
+      if (event.target.value.startsWith('0')) return;
+      commit(event.target.value);
+    },
+    // Left half typed, or changed from elsewhere while focused: the stored date.
+    onBlur: (event: FocusEvent<HTMLInputElement>) => {
+      if (event.target.value !== date) event.target.value = date;
+    },
+  };
+}
+
+/**
  * For values whose half-typed states are invalid by nature: the text is the
  * field's own while it has focus and is handed over once, on blur or Enter
  * (Ctrl/Cmd+Enter in a multi-line field).

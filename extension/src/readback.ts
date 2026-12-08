@@ -147,9 +147,9 @@ export const setDateLocale = (locale: string | undefined) => {
 
 /**
  * The locale the dialog writes dates in: the server's for the item, else its
- * language, and for English the style its fields use ("19 June 2027, 19:00").
+ * language, as the server's words are on a site with no country.
  */
-export const dateLocale = (ui: string) => serverDates ?? (ui === 'en' ? 'en-GB' : ui);
+export const dateLocale = (ui: string) => serverDates ?? ui;
 
 /**
  * "2026-07-01T18:00+02:00" as the wall time it names, the one way the whole
@@ -162,7 +162,10 @@ export function dateWords(value: string, ui: string): string | null {
   }
   let day: string;
   try {
-    day = new Intl.DateTimeFormat(dateLocale(ui), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC', calendar: 'gregory' }).format(new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])));
+    // setUTCFullYear: Date.UTC() reads years 0 to 99 as 1900 to 1999.
+    const at = new Date(Date.UTC(2000, +m[2] - 1, +m[3]));
+    at.setUTCFullYear(+m[1]);
+    day = new Intl.DateTimeFormat(dateLocale(ui), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC', calendar: 'gregory' }).format(at);
   } catch {
     return `${m[1]}-${m[2]}-${m[3]}${m[4] ? ` ${m[4]}:${m[5]}` : ''}`;
   }

@@ -191,6 +191,14 @@ verdicts, live while typing, and its checks: text that is not on the page can
 be left out until it is. On a plain web page one item can be what the page is
 mainly about.
 
+A date counts as on the page however the page writes it: the month in words
+or in digits, day or month first, with a weekday, an ordinal ("the 12th of
+February") or the year, either end of a range, or a `time` element. The time
+of day is not compared. A date that is not found is named in the site's date
+words. Not read: a page in a script without spaces between words, Korean, and
+digits other than 0–9, unless the page marks the date with a `time` element;
+and a date shown outside the page's main region.
+
 For experts, **Output › Add details** adds JSON to the module's own items: the
 page's main thing, the page itself, or (at Site scope) the site's identity.
 Details merge at any depth; the page's own values always win, per value, and
@@ -251,6 +259,13 @@ A title is two parts: the page's own words and an ending, joined by the
 separator ("Plans and prices | Example"). The ending is the site name unless a
 content type or a page chooses another one, or "No ending". When a title is
 too long, its words are cut and the ending stays whole.
+
+While a title or a description has focus, its field says whether it fits a
+search result. A description fits when it fits one desktop result line, about
+145 characters: phones wrap it over several lines. The search preview cuts
+where a result may cut, at the words the field names. A description the module
+writes from the page's own text shows only its length in the field, and Checks
+never asks to shorten it; the preview still shows where a result may cut it.
 
 Because page and template settings live in Canvas drafts, they show in "Review
 changes", can be discarded there, and publish together with everything else in

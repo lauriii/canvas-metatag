@@ -433,8 +433,9 @@ and description-like.
   after it only once one before was kept (and the closing mark of an opening
   mark left out with it), and never a trailing run of separators. It returns segments: `Values::texts()` keeps them for the
   title's main part, so a cut drops whole fields before words. A long text in
-  a description-like composition gets the room the rest leaves
-  (`Values::sentences()`).
+  a description-like composition gets the room the rest leaves of 145
+  characters, one desktop result line (`Values::LONG_ROOM`,
+  `Values::sentences()`).
 - **One reader.** `Resolver::read()` reads every value shape for an entity,
   memoised by entity, field and form; `resolve()` uses it with the host's
   facts and `target()` with the referenced page's own. `Sources::reading()`
@@ -855,8 +856,9 @@ request never computes them (`DeliveryPathTest`). The dialog reads the
 graph back (`extension/src/readback.ts`: the first `say` variant whose slots
 all resolve, values formatted with `Intl` in the dialog's language, a fact
 list when a sentence has no translation) and compares it with the page
-(`checks.ts`: text, prices next to a currency with their period, dates four
-ways, images by file, ratings; never codes).
+(`checks.ts`: text, prices next to a currency with their period, dates as
+the same day in any common writing, or a `time` element (`dateOnPage()`,
+`timeOnPage()`), images by file, ratings; never codes).
 
 Registry and rules strings are translated on the server:
 `scripts/registry-strings.php` writes `src/RegistryStrings.php`, one literal
@@ -1320,7 +1322,7 @@ guessed write.
 | Layout URL keys of `autoSavesHash` (mirror `replaceEntityParamsInUrl`) | no token: read-only | same |
 | Action types `formState/setFieldValue` (form `page_data_form`), `layoutModel/setUpdatePreview`, `pageData/updatePageDataExternally`, `pendingChangesApi/invalidateTags` | description not handed over; review list refreshes on Canvas's own poll | `host-contract.spec.ts` "store actions", `page.spec.ts` description test |
 | `drupalSettings.canvas.canvasLayoutRequestInProgress`, `canvasLayoutRequestComplete` event | the write may race an editor save (read-back still retries) | `host-contract.spec.ts` "signal idle", `page.spec.ts` rapid edits |
-| Preview iframe `iframe[data-canvas-preview="true"][data-canvas-swap-active="true"]`, same-origin document, `<main>` | Checks and AI lose page facts | `host-contract.spec.ts` "exposes every path" |
+| Preview iframe `iframe[data-canvas-preview="true"][data-canvas-swap-active="true"]`, same-origin document, `<main>` and the `datetime` of the `time` elements in it | Checks and AI lose page facts | `host-contract.spec.ts` "exposes every path" |
 | `canvas:data:subscribe:previewHtml` bridge message (supported API) | facts not refreshed | `host-contract.spec.ts` |
 | Editor routes `/editor/canvas_page/{id}`, `/template/{type}/{bundle}/{mode}/{id}`, and `/template/node/{bundle}/full` for a type without content (mirror `extractEntityParams`) | wrong or no context | `host.test.ts`, `host-contract.spec.ts` |
 | Dialog frame behavior (named, sized, survives editor navigation until a side-menu click) | layout or lifecycle | `host-contract.spec.ts` "dialog frame" |
@@ -1797,6 +1799,20 @@ limitations of the implementation:
   the Image fact covers it; a multi-value formatted text field is not offered.
 - Not exercised in a browser: a multilingual site, screen readers, Firefox and
   Safari.
+- The date check (`dateOnPage()`) reads words split by spaces: a page in a
+  script with no spaces ("2027年2月12日") is one word, Korean "2월 12일" carries
+  its suffix, and digits other than 0–9 are not read as digits. A `time`
+  element covers all three. Text and `time` elements are read from `<main>`
+  only, so a date shown only outside it is missed. The preview renders in the
+  editor's own timezone, so a template that prints a date through a filter,
+  with no `time` element, can show another day than the value has in the
+  site's timezone. A time with minutes that could be a day ("18:30") before a
+  month-first date with no year ("Doors 18:30 · February 12") reads as that
+  day, so the date is not found.
+- Length guidance is an estimate (`LIMITS` in `model.ts`): a description is
+  measured against one desktop line of 920 px and three phone lines of 340 px,
+  the preview cuts at the shorter of the two, and `14px sans-serif` resolves
+  per operating system.
 
 ## 19. Where to change what
 

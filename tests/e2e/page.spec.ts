@@ -294,6 +294,56 @@ test("the description is Canvas's own field, handed over once when the field is 
   await expect.poll(() => saves.length, { timeout: 30_000 }).toBeGreaterThan(1);
 });
 
+test('a description of one desktop line fits; a longer one is cut where the field says, in the preview and in Checks', async ({ page }) => {
+  const frame = await open(page);
+  const description = textbox(frame, UI.field.description);
+  const before = await description.inputValue();
+  const guide = frame.locator('.seo-field[data-path="description"] .seo-guide');
+  const preview = frame.getByTestId(TEST_ID.search).locator('.seo-result-text');
+  /** The Checks sheet's rows, with the sheet closed again after. */
+  const checks = async () => {
+    await button(frame, UI.tab.checks).click();
+    const panel = sheet(frame, 'Checks');
+    await expect(panel).toBeVisible();
+    const known = frame.locator('.seo-checks-group').filter({ has: frame.getByRole('heading', { name: 'Good to know' }) });
+    const rows = { all: await panel.innerText(), known: (await known.count()) ? await known.innerText() : '' };
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    return rows;
+  };
+
+  // 110 characters: one desktop line, wrapped over a phone's lines.
+  const cup = 'Our everyday cup from a cone dripper: 18 g of coffee, 300 g of water and four minutes. Clear, sweet and quick.';
+  await description.fill(cup);
+  await expect(guide).toContainText('Fits in results');
+  await expect(preview).toHaveText(cup);
+  await description.blur();
+  await expect(page.locator(canvasDescription)).toHaveValue(cup);
+  expect((await checks()).all).not.toContain('Shorten the description');
+
+  // 181 characters: past one desktop line. The preview ends where the field
+  // says, and Checks says so as good to know.
+  const long = `${cup} Grind it medium fine, wet the paper filter, then pour in slow circles.`;
+  await description.fill(long);
+  await expect(guide).toContainText('May be cut off after');
+  const after = (await guide.innerText()).match(/May be cut off after “…(.+?)”/)![1];
+  await expect.poll(async () => (await preview.innerText()).endsWith(`${after}…`)).toBe(true);
+  expect(long.startsWith((await preview.innerText()).slice(0, -1))).toBe(true);
+  await description.blur();
+  await expect(page.locator(canvasDescription)).toHaveValue(long);
+  await expect.poll(async () => (await checks()).known, { timeout: 30_000 }).toContain('Shorten the description');
+
+  // Back to what the tests that follow expect, and saved before they open the
+  // page again: leaving it sooner can drop the save and keep the long text.
+  const restored = page.waitForResponse(
+    (response) => isLayoutSave(pricing.id)(response) && JSON.stringify(response.request().postDataJSON()).includes(JSON.stringify(before).slice(1, -1)),
+  );
+  await description.fill(before);
+  await description.blur();
+  await expect(page.locator(canvasDescription)).toHaveValue(before);
+  expect((await restored).ok()).toBe(true);
+});
+
 test('a Reset keeps the end of the view, or the field in use, in sight, with its Undo beside it', async ({ page }) => {
   const frame = await open(page);
   await page.setViewportSize({ width: 1440, height: 500 });
