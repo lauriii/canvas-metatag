@@ -686,9 +686,15 @@ expands them at load; the client receives the expanded registry.
   above To is left out (`pay_order`).
 - **The job description** is the only text kept as markup:
   `SchemaGraph::filterHtml()` keeps `p ul ol li br strong em` and `a` with an
-  absolute http(s) `href`, removes the content of script, style and template
-  elements, and cuts at 20,000 characters; then every `<` that does not
-  start one of the tags it rebuilt is escaped. It is linked only
+  absolute http(s), `mailto:` or `tel:` `href`; any other `a`, a site path
+  included, is unwrapped to its words with its close tag. A link ends the
+  one open before it, as a browser reads it, and a kept link left open is
+  closed at the end. It removes the content of script, style
+  and template elements, and escapes every other `<` in the same pass as the
+  tags, so removing a tag never forges one. It cuts at 20,000 characters;
+  then every `<` that does not start one of the tags it rebuilt is escaped,
+  so a tag the cut splits stays text. Markup with no words is left out. It
+  is linked only
   (`link_only`), never typed or proposed by AI; job postings are offered on
   templates only. Where the work is (`work`: on site, fully remote, on site
   or remote) is a gate: remote gives `jobLocationType` `TELECOMMUTE`, and it
