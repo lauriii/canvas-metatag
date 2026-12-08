@@ -141,6 +141,13 @@ export const featureLabel = (rules: SearchFeatures, feature: string | null) =>
 export const descriptionSource = (fact: Pick<FactInfo, 'derived' | 'site'> | undefined): string | undefined =>
   fact?.derived ? (fact.site ? "From the site's description" : "From the page's text") : undefined;
 
+/**
+ * The description is the one the module writes from the page's own text:
+ * none is typed, nor linked to anything else. Not the editor's to shorten.
+ */
+export const derivedDescription = (fact: Pick<FactInfo, 'derived'> | undefined, value: Value | undefined): boolean =>
+  !!fact?.derived && (!value || ('fact' in value && value.fact === 'description'));
+
 /** The page's own breadcrumb trail, as it ships: its report node, found by its origin, never by its address. */
 export const ownTrail = (report: Resolved['schema'] | null | undefined) =>
   report?.nodes.find((node) => node.origin === 'page' && node.type === 'BreadcrumbList' && node.at !== undefined);
@@ -852,7 +859,8 @@ export const LIMITS = {
   description: {
     font: '14px sans-serif',
     desktop: { px: 920, lines: 1 },
-    phone: { px: 680, lines: 1 },
+    // A phone result wraps the description, as it wraps the title.
+    phone: { px: 340, lines: 3 },
     chars: 160,
   },
 } as const;
@@ -994,15 +1002,27 @@ export function meter(
   };
 }
 
-/** Preview text at the phone limits; characters when text cannot be measured. */
+/**
+ * The description field's meter. The one the module writes from the page's
+ * own text is not measured, so it shows its length only: Checks never asks
+ * to shorten it (`derivedDescription()`, as `description-long` reads it).
+ */
+export const descriptionMeter = (shown: Pick<View, 'facts' | 'effective'>, text: string, measurer: Measurer): Meter =>
+  meter('description', text, derivedDescription(shown.facts.description, shown.effective.description) ? null : measurer);
+
+/**
+ * Preview text cut where the field says it may be cut: the shorter of the
+ * desktop and the phone cut. By characters when text cannot be measured.
+ */
 export function previewText(
   kind: keyof typeof LIMITS,
   text: string,
   measurer: Measurer,
 ): string {
-  const { font, phone, chars } = LIMITS[kind];
+  const { font, desktop, phone, chars } = LIMITS[kind];
   if (measure(text, font, measurer) !== null) {
-    return truncate(text, phone.px, font, measurer, phone.lines);
+    const cuts = [truncate(text, desktop.px, font, measurer, desktop.lines), truncate(text, phone.px, font, measurer, phone.lines)];
+    return cuts[1].length < cuts[0].length ? cuts[1] : cuts[0];
   }
   const points = Array.from(text);
   if (points.length <= chars) {
@@ -1542,8 +1562,9 @@ export function view(
     // still named for a new page, by its first heading.
     const derived = name === 'description' ? facts.description?.derived && !live?.trim() : live === facts.title?.placeholder;
     if (facts[name] && live !== undefined && !derived) {
-      // Renamed: no longer the name for a new page.
-      facts[name] = { ...facts[name], value: live, placeholder: undefined };
+      // Renamed: no longer the name for a new page. Typed: no longer the
+      // page's own text.
+      facts[name] = { ...facts[name], value: live, placeholder: undefined, derived: undefined };
     }
   }
   const lookup = lookupOf(server, facts, picked);

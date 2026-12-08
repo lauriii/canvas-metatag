@@ -306,7 +306,8 @@ describe('checks()', () => {
     [
       'description-long',
       'info',
-      { facts: { description: text('Description', long(20)) } },
+      // 149 characters at 7 px: past one desktop line of 920 px.
+      { facts: { description: text('Description', long(25)) } },
       ['Shorten the description', 'May be cut off after “…words words words”.'],
     ],
     [

@@ -4,6 +4,7 @@ import type { PageFacts } from './host';
 import {
   andList,
   article,
+  derivedDescription,
   dimensions,
   fileSize,
   inSentence,
@@ -717,8 +718,7 @@ export function checks(input: ChecksInput): Issue[] {
   } else {
     // Written by the module from the page's own text, cut at a sentence: not
     // the editor's to shorten.
-    const typed = effective.description;
-    const derived = lookup.facts.description?.derived && (!typed || ('fact' in typed && typed.fact === 'description'));
+    const derived = derivedDescription(lookup.facts.description, effective.description);
     const descriptionCut = derived ? null : cut('description', texts.description);
     if (descriptionCut) {
       issues.push({

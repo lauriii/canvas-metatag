@@ -260,6 +260,13 @@ separator ("Plans and prices | Example"). The ending is the site name unless a
 content type or a page chooses another one, or "No ending". When a title is
 too long, its words are cut and the ending stays whole.
 
+While a title or a description has focus, its field says whether it fits a
+search result. A description fits when it fits one desktop result line, about
+145 characters: phones wrap it over several lines. The search preview cuts
+where a result may cut, at the words the field names. A description the module
+writes from the page's own text shows only its length in the field, and Checks
+never asks to shorten it; the preview still shows where a result may cut it.
+
 Because page and template settings live in Canvas drafts, they show in "Review
 changes", can be discarded there, and publish together with everything else in
 the draft. Publishing a template also enables it.

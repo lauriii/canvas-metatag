@@ -511,7 +511,7 @@ describe('a composition for the previewed item', () => {
     const value: Value = { parts: [link('body'), { text: ' Free delivery.' }] };
     const joined = [textOf(words)(value, 'words')].flat().join('');
     expect(joined.endsWith('Bring a blanket. Free delivery.')).toBe(true);
-    expect(Array.from(joined).length).toBeLessThanOrEqual(155);
+    expect(Array.from(joined).length).toBeLessThanOrEqual(145);
   });
 
   it('gives its default when every field is empty, and keeps its parts as segments', () => {

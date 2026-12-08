@@ -428,8 +428,9 @@ and description-like.
   after it only once one before was kept (and the closing mark of an opening
   mark left out with it), and never a trailing run of separators. It returns segments: `Values::texts()` keeps them for the
   title's main part, so a cut drops whole fields before words. A long text in
-  a description-like composition gets the room the rest leaves
-  (`Values::sentences()`).
+  a description-like composition gets the room the rest leaves of 145
+  characters, one desktop result line (`Values::LONG_ROOM`,
+  `Values::sentences()`).
 - **One reader.** `Resolver::read()` reads every value shape for an entity,
   memoised by entity, field and form; `resolve()` uses it with the host's
   facts and `target()` with the referenced page's own. `Sources::reading()`
@@ -1804,6 +1805,10 @@ limitations of the implementation:
   site's timezone. A time with minutes that could be a day ("18:30") before a
   month-first date with no year ("Doors 18:30 · February 12") reads as that
   day, so the date is not found.
+- Length guidance is an estimate (`LIMITS` in `model.ts`): a description is
+  measured against one desktop line of 920 px and three phone lines of 340 px,
+  the preview cuts at the shorter of the two, and `14px sans-serif` resolves
+  per operating system.
 
 ## 19. Where to change what
 
