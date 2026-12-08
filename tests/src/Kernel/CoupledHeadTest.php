@@ -714,7 +714,48 @@ final class CoupledHeadTest extends CanvasKernelTestBase {
     self::assertCount(1, $head['json_ld']);
     $graph = self::graph(['script' => [['textContent' => $head['json_ld'][0]]]]);
     self::assertSame('JobPosting', $graph['primary']['@type']);
-    self::assertSame('<p>Hi</p><a>apply</a><ul><li>Design</li></ul>', $graph['primary']['description']);
+    self::assertSame('<p>Hi</p>apply<ul><li>Design</li></ul>', $graph['primary']['description']);
+  }
+
+  /**
+   * A job description keeps its email, phone and web links.
+   *
+   * Any other link, a site path or a fragment, becomes its words: the head
+   * never holds a link with no address.
+   */
+  public function testJobDescriptionLinks(): void {
+    $this->createField('field_job', 'text_long', 'Job description');
+    $node = Node::create([
+      'type' => 'article',
+      'title' => 'Barista',
+      'uid' => $this->author->id(),
+      'field_job' => [
+        'value' => '<p>Write to <a href="mailto:jobs@example.com">jobs@example.com</a>, <a href="tel:+358401234567">call us</a> or <a href="https://www.example.com/apply">apply online</a>.</p><p>See <a href="/careers">careers</a> and <a href="#pay">pay</a>.</p>',
+        'format' => 'plain_text',
+      ],
+    ]);
+    $node->save();
+    $this->createTemplate(TRUE, [
+      'schema' => [
+        'type' => 'JobPosting',
+        'props' => [
+          'description' => [
+            'source' => ['expression' => 'ℹ︎␜entity:node:article␝field_job␞␟value', 'sourceType' => 'entity-field'],
+          ],
+          'hiringOrganization' => ['fact' => 'identity'],
+          'work' => ['text' => 'remote'],
+        ],
+      ],
+    ]);
+    $response = $this->get('/node/' . $node->id());
+    self::assertSame(1, substr_count((string) $response->getContent(), '<script type="application/ld+json">'));
+    $head = self::readHead($response);
+    self::assertCount(1, $head['json_ld']);
+    $graph = self::graph(['script' => [['textContent' => $head['json_ld'][0]]]]);
+    self::assertSame(
+      '<p>Write to <a href="mailto:jobs@example.com">jobs@example.com</a>, <a href="tel:+358401234567">call us</a> or <a href="https://www.example.com/apply">apply online</a>.</p><p>See careers and pay.</p>',
+      $graph['primary']['description'],
+    );
   }
 
   /**

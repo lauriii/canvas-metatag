@@ -87,7 +87,7 @@
         }
     },
     "links": {
-        "ℹ︎␜entity:node:job_posting␝body␞␟value": "<p onclick=\"steal()\">Build <strong>editorial tools</strong> with a small team.</p><ul><li>Drupal 11</li><li>React</li></ul><script>alert(1)</script><p><a href=\"https://www.example.com/jobs\">All jobs</a> <a href=\"javascript:alert(1)\">apply</a></p>",
+        "ℹ︎␜entity:node:job_posting␝body␞␟value": "<p onclick=\"steal()\">Build <strong>editorial tools</strong> with a small team.</p><ul><li>Drupal 11</li><li>React</li></ul><script>alert(1)</script><p><a href=\"https://www.example.com/jobs\">All jobs</a> <a href=\"javascript:alert(1)\">apply</a></p><p>Write to <a href=\"mailto:jobs@example.com\">jobs@example.com</a> or see <a href=\"/careers\">careers</a>.</p>",
         "ℹ︎␜entity:node:job_posting␝field_valid_through␞␟value": "2027-01-31",
         "ℹ︎␜entity:node:job_posting␝field_employment_type␞␟value": [
             "FULL_TIME"
@@ -226,7 +226,7 @@
                     "@id": "https://www.example.com/complex/jobs/senior-drupal-developer#webpage"
                 },
                 "title": "Senior Drupal developer",
-                "description": "<p>Build <strong>editorial tools</strong> with a small team.</p><ul><li>Drupal 11</li><li>React</li></ul><p><a href=\"https://www.example.com/jobs\">All jobs</a> <a>apply</a></p>",
+                "description": "<p>Build <strong>editorial tools</strong> with a small team.</p><ul><li>Drupal 11</li><li>React</li></ul><p><a href=\"https://www.example.com/jobs\">All jobs</a> apply</p><p>Write to <a href=\"mailto:jobs@example.com\">jobs@example.com</a> or see careers.</p>",
                 "datePosted": "2026-05-04T11:00:00+03:00",
                 "validThrough": "2027-01-31",
                 "employmentType": "FULL_TIME",

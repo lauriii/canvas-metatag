@@ -600,9 +600,12 @@ final class SchemaGraph {
    * A job description: formatted text with only basic markup kept.
    *
    * Keeps p, ul, ol, li, br, strong and em without attributes, and a with
-   * its href only when that is an absolute http(s) URL. The content of
-   * script, style and template elements is removed; every other tag is
-   * removed and its text kept. Cut at 20,000 characters.
+   * its href only when that is an absolute http(s) URL or a mailto: or tel:
+   * address. Any other link, a site path included, is unwrapped to its
+   * words with its close tag. A link ends the one open before it, and a
+   * kept link left open is closed at the end. The content of script, style
+   * and template elements is removed; every other tag is removed and its
+   * text kept, and every other "<" is escaped. Cut at 20,000 characters.
    */
   public static function filterHtml(string $html): string {
     if (!mb_check_encoding($html, 'UTF-8')) {
@@ -613,13 +616,27 @@ final class SchemaGraph {
     $html = preg_replace('~<!--.*?(?:-->|\z)~s', '', $html) ?? '';
     $html = preg_replace('~<(script|style|template)\b' . $attributes . '>.*?(?:</\1\s*>|\z)~is', '', $html) ?? '';
     $keep = implode('|', self::HTML_KEEP);
-    $html = preg_replace_callback('~<(/?)([a-zA-Z][a-zA-Z0-9]*)(' . $attributes . ')>~', static function (array $m) use ($keep): string {
+    // Whether the open link kept its address (NULL: none is open). A new
+    // link ends the open one, as a browser reads it; an unwrapped link's
+    // close tag goes with it, and a stray one is dropped.
+    $open = NULL;
+    // Every "<" that does not start a tag is escaped in the same pass, so
+    // removing a tag never joins a "<" to the text after it.
+    $html = preg_replace_callback('~<(/?)([a-zA-Z][a-zA-Z0-9]*)(' . $attributes . ')>|<~', static function (array $m) use ($keep, &$open): string {
+      if (!isset($m[2])) {
+        return '&lt;';
+      }
       $name = strtolower($m[2]);
       if (!preg_match("~^(?:$keep)$~", $name)) {
         return '';
       }
-      if ($m[1] === '/' || $name !== 'a') {
+      if ($name !== 'a') {
         return "<$m[1]$name>";
+      }
+      if ($m[1] === '/') {
+        $kept = $open;
+        $open = NULL;
+        return $kept ? '</a>' : '';
       }
       // Attribute by attribute: "data-href", or "href" inside another
       // attribute's value, is never the link.
@@ -627,18 +644,31 @@ final class SchemaGraph {
       $href = '';
       foreach ($found as $one) {
         if (strtolower($one[1]) === 'href') {
-          $href = html_entity_decode(($one[2] ?? '') . ($one[3] ?? '') . ($one[4] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+          $href = trim(html_entity_decode(($one[2] ?? '') . ($one[3] ?? '') . ($one[4] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
           break;
         }
       }
-      return Values::isHttpUrl($href) ? '<a href="' . htmlspecialchars($href, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '">' : '<a>';
-    }, $html) ?? '';
+      // Addresses that run nothing in any reader: a full web address, an
+      // email address with its recipient, a phone number.
+      $safe = Values::isHttpUrl($href)
+        || preg_match('~^mailto:[^\s@<>"?]+@[^\s<>"?]+(?:\?[^\s<>"]*)?$~iu', $href)
+        || preg_match('~^tel:\+?[0-9][0-9\s().-]*$~i', $href);
+      $end = $open ? '</a>' : '';
+      $open = $safe;
+      return $end . ($safe ? '<a href="' . htmlspecialchars($href, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '">' : '');
+    }, $html);
+    // Should the pass fail, nothing is kept: no closer is added to nothing.
+    if ($html === NULL) {
+      return '';
+    }
+    // A kept link the description never closes is closed at its end.
+    $html .= $open ? '</a>' : '';
     $html = trim((string) preg_replace('/\s+/u', ' ', $html));
     $html = mb_strlen($html) > self::HTML_MAX ? Values::whole($html, mb_substr($html, 0, self::HTML_MAX)) : $html;
     // After the cut: a "<" that does not start one of the exact tags rebuilt
-    // above is text, so an unclosed tag, or one the cut split, never opens.
+    // above is text, so a tag the cut split never opens.
     $tags = implode('|', array_diff(self::HTML_KEEP, ['a']));
-    return preg_replace('~<(?!/?(?:' . $tags . ')>|/a>|a>|a href="[^"<>]*">)~', '&lt;', $html) ?? '';
+    return preg_replace('~<(?!/?(?:' . $tags . ')>|/a>|a href="[^"<>]*">)~', '&lt;', $html) ?? '';
   }
 
   /**
@@ -1890,7 +1920,8 @@ final class SchemaGraph {
     }
     if (!empty($prop['html'])) {
       $html = self::filterHtml(is_string($resolved) ? $resolved : '');
-      return $html === '' ? NULL : $html;
+      // Markup with no words in it is no description.
+      return preg_match('/\S/u', html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8')) ? $html : NULL;
     }
     $value = Values::plain(is_string($resolved) ? $resolved : '', 2000);
     if (isset($prop['unit']) && $value !== '') {

@@ -166,7 +166,9 @@ is offered only where that holds (a contract test pins it):
   minutes; a linked one asks whether its field counts minutes or hours.
 - **Opening hours** are a week with special days, in one sheet.
 - **A job description** is linked from a formatted field and keeps only
-  paragraphs, lists, line breaks, bold, italics and links to full addresses.
+  paragraphs, lists, line breaks, bold, italics and links to full web
+  addresses, email addresses and phone numbers; any other link keeps its
+  words.
   Where the work is is one answer (on site, fully remote, or on site or
   remote); the workplace and the countries people can apply from follow it.
 - **A list page** (a collection page on a content type) lists the pages a
