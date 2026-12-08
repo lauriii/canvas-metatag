@@ -27,7 +27,7 @@ import {
 import { durationText, partNoun, plainText } from './controls';
 import { AI_USE_FROM, aiUseContents, aiUseNotYet, dayWords, nowIn, stopDay, stopPassed } from './tags';
 import { dateWords, itemName, trailName } from './readback';
-import { footerProfiles, hostOf, profileDrift, shipped } from './publisher';
+import { comparable, followSiteProfiles, hostOf, placeWords, profileDrift, shipped, siteProfiles } from './publisher';
 import { emptyWords, linkedField, shapeNeed } from './custom/sheet';
 import type {
   FeatureFact,
@@ -1142,30 +1142,44 @@ export function checks(input: ChecksInput): Issue[] {
   issues.push(...structured(input, { page, onPage, jump, hidden, broken }).filter((issue) => !(carded && issue.id === 'schema-empty:image')));
 
   // Who runs the site: never counted, and only for people who can fix it.
+  // The site's profile links that Profiles miss (in the page regions, or on
+  // the front page while no region has one), named by where they are. While
+  // no profile ships, the identity row names them: it claims nothing until
+  // they are used.
+  const { identity } = input.site;
+  const publisher = input.publisher ?? [];
   const gaps = input.can.site ? identityGaps(input.site, lookup.facts.identity?.value ?? '', !!input.share?.theme_logo, input.publisher) : [];
+  const missing = input.can.site ? profileDrift(identity, publisher) : null;
+  const linked = (found: NonNullable<typeof missing>) => `${placeWords([found[0].source])} links ${andWords([...new Set(found.map((one) => hostOf(one.url)))])}`;
+  // Only Profiles' link: Checks read the saved Site, and an unsaved Email
+  // link or unlink stays.
+  const follow = { label: 'Use these profiles', site: { path: 'identity.links.same_as', value: followSiteProfiles(publisher) } };
+  const offer = gaps.some((gap) => gap.field === 'identity.same_as') ? siteProfiles(publisher) : [];
   if (gaps.length) {
     issues.push({
       id: 'identity-incomplete',
       severity: 'info',
       message: identitySentence(gaps),
-      jump: { scope: 'site', tab: 'identity', field: gaps[0].field },
+      ...(offer.length > 0 && { detail: `${linked(offer)}.`, fix: follow }),
+      jump: { scope: 'site', tab: 'identity', field: offer.length ? 'identity.same_as' : gaps[0].field },
     });
   }
-  // Typed profiles that differ from the profile links of the last component
-  // that has some (the footer, mostly): only links that would be ticked as
-  // profiles are compared. Named by that component's own label.
-  const drift = input.can.site ? profileDrift(input.site.identity, input.publisher ?? []) : null;
-  if (drift) {
-    const where = drift.footer.label.toLowerCase();
+  if (missing && identity.same_as.length) {
+    // Following loses nothing while every typed profile is the site's;
+    // else the missing ones are added to the typed ones, within their 10.
+    const site = new Set(siteProfiles(publisher).map((one) => one.key));
+    const added = [...identity.same_as, ...missing.map((one) => one.url)];
     issues.push({
       id: 'profile-drift',
       severity: 'improve',
-      message: `Match your ${where}'s profiles`,
-      detail: `Your ${where} links ${andWords(drift.profiles.map(hostOf))}. Follow the ${where} so your profiles stay in step.`,
+      message: 'Match the profiles your site links',
+      detail: `${linked(missing)}, which Profiles don't list.`,
       jump: { scope: 'site', tab: 'identity', field: 'identity.same_as' },
-      // Only Profiles' link: Checks read the saved Site, and an unsaved Email
-      // link or unlink stays.
-      fix: { label: `Use the ${where}'s profiles`, site: { path: 'identity.links.same_as', value: footerProfiles(drift.footer) } },
+      fix: identity.same_as.every((url) => site.has(comparable(url)))
+        ? follow
+        : added.length <= 10
+          ? { label: 'Add these profiles', site: { path: 'identity.same_as', value: added } }
+          : undefined,
     });
   }
   return issues;

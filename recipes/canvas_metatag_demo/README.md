@@ -40,7 +40,7 @@ structured data from the first visit:
 
 - **Site**: the publisher's name, logo (for share cards) and description, the
   currency of prices (EUR) and the site's country (Finland). Profiles follow
-  the footer's Bluesky button, so no page starts with a profile warning. The
+  both footer profile buttons, so every page names both profiles. The
   legal name is left for Site settings, which proposes it from the footer's
   copyright line. The footer's Bluesky and Mastodon links are placeholders
   that no account can ever hold: both handles are on `halla-coffee.example`,

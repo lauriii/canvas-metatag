@@ -384,18 +384,22 @@ canvas_metatag.site:
               label: 'Profiles'
               requiredKey: false
               mapping:
-                source:
-                  type: string
-                  label: 'Where the component is: region or front_page'
-                uuid:
-                  type: string
-                  label: 'Component instance UUID'
-                props:
+                links:
                   type: sequence
-                  label: 'The link props ticked as profiles'
+                  label: 'The links ticked as profiles, at most 30'
                   sequence:
-                    type: string
-                    label: 'Prop name'
+                    type: mapping
+                    label: 'Link'
+                    mapping:
+                      source:
+                        type: string
+                        label: 'Where the component is: region or front_page'
+                      uuid:
+                        type: string
+                        label: 'Component instance UUID'
+                      prop:
+                        type: string
+                        label: 'The link prop'
                 hosts:
                   type: sequence
                   label: 'Hosts of links ticked by hand, off the profile host list'

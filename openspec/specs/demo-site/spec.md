@@ -49,7 +49,7 @@ and the recipe MUST credit each photo's source and licence.
 #### Scenario: No finding waiting on a fresh install
 
 - **WHEN** an editor opens the SEO dialog on any page or template of a fresh install
-- **THEN** the site's profiles MUST already follow a profile link of the footer, so no page starts with a profile finding, and the head's `sameAs` MUST name that link
+- **THEN** the site's profiles MUST already follow every profile link of the footer, and the head's `sameAs` MUST name each of them
 
 ### Requirement: The demo screencast can be recorded again
 

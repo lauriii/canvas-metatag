@@ -30,16 +30,17 @@ config:
         # The frost mark's media item, imported with this recipe's content.
         identity.logo: 4a6e018e-1851-4eef-87c3-004a2668126b
         identity.description: 'A specialty coffee roaster in Helsinki with two cafés, in Punavuori and Kallio.'
-        # Profiles follow the footer's Bluesky button, so the profile the
-        # site claims stays in step with the footer, reads plainly
-        # (bsky.app/profile/halla-coffee.example), and no page starts with
-        # "Match your button's profiles": profiles that follow a component
-        # are never compared with it.
+        # Profiles follow both footer profile buttons, as one click on
+        # "Use these profiles" sets them, so they stay in step with the footer.
         identity.links:
           same_as:
-            source: region
-            uuid: ef9cee08-77b9-4a71-8c6b-b20a4aea8685
-            props: [href]
+            links:
+              - source: region
+                uuid: ef9cee08-77b9-4a71-8c6b-b20a4aea8685
+                prop: href
+              - source: region
+                uuid: cdf131bb-a73c-4084-84e1-9a72334c9ce6
+                prop: href
         currency: EUR
     canvas.brand_kit.global:
       setMultiple:

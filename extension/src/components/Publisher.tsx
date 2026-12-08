@@ -6,7 +6,7 @@ import { useApp } from '../App';
 import { QUIET, lineName, verdictText } from '../checks';
 import { choicesOf, hoursLine, parseHours } from '../controls';
 import { featureLabel } from '../model';
-import { addressComplete, addressLine, businessKinds, followProfiles, isBusiness, kindName, legalProposal, publisherSentence, publisherVerdicts, shipped, tickedProps } from '../publisher';
+import { addressComplete, addressLine, businessKinds, followProfiles, followedSource, isBusiness, kindName, legalProposal, placeWords, profileChoices, publisherSentence, publisherVerdicts, shipped } from '../publisher';
 import type { Address, IdentityLinks, PublisherComponent, Verdict } from '../types';
 import { Picker } from './Controls';
 import { Field, type FieldParts, useHeld } from './Field';
@@ -21,9 +21,6 @@ const EMPTY_ADDRESS: Address = {
   region: '',
   country: '',
 };
-
-/** Where a component is, in words. */
-const whereWords = (component: PublisherComponent) => (component.source === 'region' ? 'on every page' : 'on the home page');
 
 const shortUrl = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
 
@@ -230,19 +227,21 @@ function SiteProof(props: { verdict: Verdict; label: string; words: string; name
   );
 }
 
-/** The components a value may follow: none for who can't change Site. */
+/** The components a value may follow: none for who can't change Site, nor while none has such a link. */
 function useFollowable(kind: 'same_as' | 'email'): PublisherComponent[] {
   const { state, locked } = useApp();
   const server = state.server!;
+  const components = server.publisher ?? [];
   if (locked.site || !server.can.site) return [];
-  return (server.publisher ?? []).filter((one) => one.links.some((link) => (kind === 'email' ? link.email : link.offered)));
+  return components.some((one) => one.links.some((link) => (kind === 'email' ? link.email : link.offered))) ? components : [];
 }
 
 /**
- * The follow menu: the components that render with the front page, each
- * link with a tick (profiles) or a choice (email). Profile pages come
- * ticked; links on this site, a network's own home page and mailto: links
- * are never offered as profiles. Each tick is a tab stop of its own.
+ * The follow menu: the links of the components that render with the front
+ * page, grouped by where they are. Profiles: one tick per address, its
+ * copies followed together, and one Follow; links on this site, a network's
+ * own home page and mailto: links are never offered. Email: one Follow per
+ * address. Each tick is a tab stop of its own.
  */
 function FollowMenu(props: {
   kind: 'same_as' | 'email';
@@ -250,19 +249,26 @@ function FollowMenu(props: {
   current: IdentityLinks['same_as'] | IdentityLinks['email'];
   /** Room kept free above and below: the dialog's header and save bar. */
   padding: { top: number; bottom: number };
-  /** The component followed now, by its label ("footer"), and the Unlink name. */
-  followed?: string;
+  /** The Unlink button's name. */
   unlink: string;
-  /** A component's links to follow, or null to unlink. */
+  /** The links to follow, or null to unlink. */
   onFollow(value: NonNullable<IdentityLinks['same_as'] | IdentityLinks['email']> | null): void;
 }) {
-  const [ticks, setTicks] = useState<Record<string, string[]>>({});
+  const { state } = useApp();
+  // Nothing read at all: the front page is unpublished, or links nothing.
+  const unread = !state.server?.publisher?.length;
   const chose = useRef(false);
   const titleId = useId();
   const email = props.kind === 'email';
-  const key = (one: PublisherComponent) => `${one.source}:${one.uuid}`;
-  const ticked = (one: PublisherComponent) => tickedProps(one, props.current, ticks[key(one)]);
-  const only = props.components.length === 1 ? props.components[0].label.toLowerCase() : null;
+  const current = props.current && 'links' in props.current ? props.current : undefined;
+  const choices = email ? [] : profileChoices(props.components, current);
+  const emails = !email
+    ? []
+    : props.components
+        .flatMap((one) => one.links.filter((link) => link.email).map((link) => ({ source: one.source, uuid: one.uuid, prop: link.prop, email: link.email! })))
+        .filter((one, at, all) => all.findIndex((other) => other.source === one.source && other.email === one.email) === at);
+  const [ticks, setTicks] = useState(() => choices.filter((one) => one.ticked).map((one) => one.key));
+  const groups = [...new Set([...choices, ...emails].map((one) => one.source))];
   const follow = (value: Parameters<typeof props.onFollow>[0]) => {
     chose.current = true;
     props.onFollow(value);
@@ -280,75 +286,79 @@ function FollowMenu(props: {
         if (chose.current) event.preventDefault();
       }}
     >
-      <h4 id={titleId} className="seo-follow-title">
-        {props.components.length === 0 ? `Nothing to follow in the ${props.followed ?? 'component'}` : email ? (only ? `Follow ${only} email` : 'Follow an email on your site') : only ? `Follow ${only} profiles` : 'Follow profiles on your site'}
-      </h4>
-      {props.components.length === 0 && (
-        // Followed, with nothing to follow now: why, and the way out.
-        <section className="seo-follow-group">
-          <p className="seo-follow-where">
-            {email
-              ? `The ${props.followed ?? 'component'} has no email link now.`
-              : `None of its links can be a profile now: links to this site, a network's home page and email links never are.`}
-          </p>
-          <Btn variant="soft" size={24} onClick={() => follow(null)}>
-            {props.unlink}
-          </Btn>
-        </section>
-      )}
-      {props.components.map((one) => {
-        const where = `${one.label.toLowerCase()} ${whereWords(one)}`;
-        const now = ticked(one);
-        return (
-          <section key={key(one)} className="seo-follow-group" aria-label={`The ${where}`}>
+      {/* The ticks scroll in a short frame; Follow stays in sight under them.
+          A control reached by keyboard scrolls in with its 4 px ring, once
+          the browser's own focus scroll (flush to the edge) is done. */}
+      <div
+        className="seo-follow-body"
+        onFocus={(event) => {
+          const [body, control] = [event.currentTarget, event.target];
+          requestAnimationFrame(() => {
+            const [room, one] = [body.getBoundingClientRect(), control.getBoundingClientRect()];
+            body.scrollTop += Math.min(0, one.top - 4 - room.top) || Math.max(0, one.bottom + 4 - room.bottom);
+          });
+        }}
+      >
+        <h4 id={titleId} className="seo-follow-title">
+          {groups.length === 0 ? 'Nothing to follow on your site' : email ? 'Follow an email on your site' : 'Follow profiles on your site'}
+        </h4>
+        {groups.length === 0 && (
+          // Followed, with nothing to follow now: why, and the way out.
+          <section className="seo-follow-group">
             <p className="seo-follow-where">
-              {email ? 'Email links' : 'Links'} in the {where}
+              {email
+                ? 'Your site has no email link now.'
+                : unread
+                  ? 'Visitors see no links on your site now: your home page may be unpublished.'
+                  : `None of your site's links can be a profile now: links to this site, a network's home page and email links never are.`}
+            </p>
+            <Btn variant="soft" size={24} onClick={() => follow(null)}>
+              {props.unlink}
+            </Btn>
+          </section>
+        )}
+        {groups.map((source) => (
+          <section key={source} className="seo-follow-group">
+            <p className="seo-follow-where" id={`${titleId}-${source}`}>
+              On {placeWords([source]).toLowerCase()}
             </p>
             {email ? (
-              one.links
-                .filter((item) => item.email)
-                .map((item) => (
-                  <Btn key={item.prop} variant="soft" size={24} onClick={() => follow({ source: one.source, uuid: one.uuid, prop: item.prop })}>
-                    Follow {item.email}
-                  </Btn>
-                ))
+              <div className="seo-follow-emails" role="group" aria-labelledby={`${titleId}-${source}`}>
+                {emails
+                  .filter((one) => one.source === source)
+                  .map((one) => (
+                    <Btn key={`${one.uuid}:${one.prop}`} variant="soft" size={24} onClick={() => follow({ source: one.source, uuid: one.uuid, prop: one.prop })}>
+                      Follow {one.email}
+                    </Btn>
+                  ))}
+              </div>
             ) : (
-              <>
-                <div className="seo-check-rows" role="group" aria-label={`Links in the ${where}`}>
-                  {one.links
-                    .filter((item) => item.offered)
-                    .map((item) => (
-                      <Text as="label" size="2" key={item.prop} className="seo-check-row">
-                        <Checkbox
-                          checked={now.includes(item.prop)}
-                          onCheckedChange={(on) =>
-                            setTicks({ ...ticks, [key(one)]: on === true ? [...now, item.prop] : now.filter((prop) => prop !== item.prop) })
-                          }
-                        />
-                        <span dir="auto">{shortUrl(item.url)}</span>
-                      </Text>
-                    ))}
-                </div>
-                <Btn variant="soft" size={24} disabled={!now.length} onClick={() => follow(followProfiles(one, now, props.current))}>
-                  {now.length ? `Follow ${now.length} ${now.length === 1 ? 'link' : 'links'}` : 'Follow the ticked links'}
-                </Btn>
-              </>
+              <div className="seo-check-rows" role="group" aria-labelledby={`${titleId}-${source}`}>
+                {choices
+                  .filter((one) => one.source === source)
+                  .map((one) => (
+                    <Text as="label" size="2" key={one.key} className="seo-check-row">
+                      <Checkbox
+                        checked={ticks.includes(one.key)}
+                        onCheckedChange={(on) => setTicks(on === true ? [...ticks, one.key] : ticks.filter((key) => key !== one.key))}
+                      />
+                      <span dir="auto">{shortUrl(one.url)}</span>
+                    </Text>
+                  ))}
+              </div>
             )}
           </section>
-        );
-      })}
-      {props.components.length > 0 && <p className="seo-follow-note">{email ? 'The email follows the link when it changes.' : 'Only ticked links are your profiles. Links to this site and email links never are.'}</p>}
+        ))}
+      </div>
+      {!email && groups.length > 0 && (
+        <Btn variant="soft" size={24} disabled={!ticks.length} onClick={() => follow(followProfiles(props.components, ticks, current))}>
+          {ticks.length ? `Follow ${ticks.length} ${ticks.length === 1 ? 'link' : 'links'}` : 'Follow the ticked links'}
+        </Btn>
+      )}
+      {groups.length > 0 && <p className="seo-follow-note">{email ? 'The email follows the link when it changes.' : 'Only ticked links are your profiles. Links to this site and email links never are.'}</p>}
     </Popover.Content>
   );
 }
-
-/** The component a link follows, by its label in a sentence: "footer". */
-const followedLabel = (components: PublisherComponent[], link: { source: string; uuid: string }) =>
-  (components.find((one) => one.source === link.source && one.uuid === link.uuid)?.label ?? 'component').toLowerCase();
-
-/** The component a link follows, by its label: "From the footer". */
-export const followedSource = (components: PublisherComponent[], link: { source: string; uuid: string } | undefined) =>
-  link ? `From the ${followedLabel(components, link)}` : undefined;
 
 /**
  * Profiles or email: typed, or following a component's links. A followed
@@ -363,6 +373,8 @@ function FollowField(props: {
   label: string;
   /** What a followed value that gives nothing says. */
   empty: string;
+  /** Typed text not yet committed: the line about the saved value goes. */
+  held?: boolean;
   typed(field: FieldParts & { describedBy?: string }): ReactElement;
 }) {
   const { state, dispatch } = useApp();
@@ -409,13 +421,15 @@ function FollowField(props: {
       // The field at the top of the view, so the menu hangs below it, clear
       // of the dialog's header and of the save bar.
       // In a short frame there is no room between them: the menu may cover
-      // the save bar, never the field it hangs from.
+      // the save bar and the header, never the field it hangs from, and
+      // opens on the side of the field with more room.
       reveal(document.getElementById(fieldId.current)?.closest('.seo-field'), 'start');
       const header = document.querySelector('.seo-header')?.getBoundingClientRect().bottom ?? 0;
       const bar = document.querySelector('.seo-bar')?.getBoundingClientRect();
       const below = anchor.current.getBoundingClientRect().bottom;
       const clear = bar ? Math.max(8, window.innerHeight - bar.top + 8) : 8;
-      setPadding({ top: header + 8, bottom: window.innerHeight - clear - below < 160 ? 8 : clear });
+      const short = window.innerHeight - clear - below < 160;
+      setPadding({ top: short ? 8 : header + 8, bottom: short ? 8 : clear });
     }
     setOpen(next);
   };
@@ -426,6 +440,7 @@ function FollowField(props: {
         path={props.path}
         also={[`identity.links.${props.kind}`]}
         label={props.label}
+        held={props.held}
         noReset={!!linked || undefined}
         link={
           followable.length && !linked ? (
@@ -457,7 +472,7 @@ function FollowField(props: {
               <span className="seo-linked-tag">
                 <Link2Icon aria-hidden />
                 <span id={tagId} className="seo-linked-leaf">
-                  {followedSource(components, linked)}
+                  {followedSource(linked)}
                 </span>
               </span>
               <span id={valueId} className="seo-linked-value" data-state={values.length ? 'ok' : 'empty'} data-list={values.length > 1 || undefined}>
@@ -497,7 +512,6 @@ function FollowField(props: {
           components={followable}
           current={linked}
           padding={padding}
-          followed={linked ? followedLabel(components, linked) : undefined}
           unlink={`Unlink ${props.label}`}
           onFollow={(value) => {
             setLink(value ?? undefined);
@@ -533,6 +547,7 @@ export function ProfilesField() {
       path="identity.same_as"
       label="Profiles"
       empty="No ticked link is there now"
+      held={profiles.value !== identity.same_as.join('\n')}
       typed={(field) => (
         <textarea
           id={field.id}
@@ -612,9 +627,10 @@ export function PublisherContact() {
             note={
               proposal ? (
                 <>
-                  The {proposal.where.toLowerCase()} says “<bdi>{proposal.name}</bdi>”{' '}
+                  A line on {proposal.where} says “<bdi>{proposal.name}</bdi>”{' '}
                   <Btn
-                    variant="soft"
+                    variant="ghost"
+                    size={24}
                     aria-label={`Use “${proposal.name}” as the legal name`}
                     onClick={() => {
                       edit('identity.legal_name', proposal.name);

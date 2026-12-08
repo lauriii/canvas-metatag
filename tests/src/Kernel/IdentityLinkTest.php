@@ -13,6 +13,7 @@ use Drupal\canvas_metatag\Hook\PublisherHooks;
 use Drupal\canvas_metatag\Publisher;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
+use Drupal\Core\Logger\RfcLogLevel;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\node\Entity\Node;
@@ -24,6 +25,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Psr\Log\AbstractLogger;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -114,6 +116,21 @@ final class IdentityLinkTest extends CanvasKernelTestBase {
   }
 
   /**
+   * Profiles that follow some link props of one component.
+   */
+  private static function follows(string $source, string $uuid, string ...$props): array {
+    $link = static fn (string $prop): array => ['source' => $source, 'uuid' => $uuid, 'prop' => $prop];
+    return ['links' => array_map($link, $props)];
+  }
+
+  /**
+   * A footer component that links one address, in its first link.
+   */
+  private static function button(string $uuid, string $url): array {
+    return self::placed($uuid, 'sdc.canvas_metatag_footer_test.footer', ['first' => ['uri' => $url, 'options' => []]]);
+  }
+
+  /**
    * The front page's tree: a hero heading and the footer.
    */
   private static function tree(string $hero, string $first): array {
@@ -168,7 +185,7 @@ final class IdentityLinkTest extends CanvasKernelTestBase {
     // Linked: only the ticked links are the publisher's profiles; the email
     // is the mailto: link's address.
     $this->config('canvas_metatag.site')->set('identity.links', [
-      'same_as' => ['source' => 'front_page', 'uuid' => self::FOOTER, 'props' => ['first', 'second']],
+      'same_as' => self::follows('front_page', self::FOOTER, 'first', 'second'),
       'email' => ['source' => 'front_page', 'uuid' => self::FOOTER, 'prop' => 'email'],
     ])->set('identity.same_as', ['https://typed.example.org/old'])->save();
     // An editor who may not change Site reads the followed links as they
@@ -186,12 +203,7 @@ final class IdentityLinkTest extends CanvasKernelTestBase {
     // partner's host (a domain alias, say), the menu there does not offer
     // the partner's link, yet a hand-ticked partner still ships.
     $links = [
-      'same_as' => [
-        'source' => 'front_page',
-        'uuid' => self::FOOTER,
-        'props' => ['first', 'third'],
-        'hosts' => ['partner-agency.example.net'],
-      ],
+      'same_as' => self::follows('front_page', self::FOOTER, 'first', 'third') + ['hosts' => ['partner-agency.example.net']],
     ];
     $stack = $this->container->get('request_stack');
     $stack->push(Request::create('https://partner-agency.example.net/'));
@@ -223,7 +235,7 @@ final class IdentityLinkTest extends CanvasKernelTestBase {
     ]);
     $this->config('system.site')->set('page.front', '/page/' . $home->id())->save();
     $this->config('canvas_metatag.site')->set('identity.links', [
-      'same_as' => ['source' => 'front_page', 'uuid' => self::FOOTER, 'props' => ['first', 'second']],
+      'same_as' => self::follows('front_page', self::FOOTER, 'first', 'second'),
     ])->save();
     $this->createPage();
     $same_as = fn (): array => self::readHead($this->get('/pricing'))['json_ld'][0]['@graph'][0]['sameAs'] ?? [];
@@ -292,7 +304,7 @@ final class IdentityLinkTest extends CanvasKernelTestBase {
     self::assertSame(['first' => TRUE, 'second' => TRUE, 'email' => FALSE], array_column($footer[0]['links'], 'profile', 'prop'));
 
     $this->config('canvas_metatag.site')->set('identity.links', [
-      'same_as' => ['source' => 'region', 'uuid' => self::FOOTER, 'props' => ['first', 'second']],
+      'same_as' => self::follows('region', self::FOOTER, 'first', 'second'),
     ])->save();
     $this->createPage();
     $same_as = fn (): array => self::readHead($this->get('/pricing'))['json_ld'][0]['@graph'][0]['sameAs'] ?? [];
@@ -341,6 +353,135 @@ final class IdentityLinkTest extends CanvasKernelTestBase {
   }
 
   /**
+   * Profiles that follow one link in each of two components.
+   *
+   * Site-seo "A profile in each of two components"; head-output "A linked
+   * identity invalidates heads only when it changes", per followed link.
+   */
+  public function testSeparateComponents(): void {
+    [$one, $two] = self::profiles();
+    $first = 'f0f0f0f0-0000-4000-8000-000000000011';
+    $second = 'f0f0f0f0-0000-4000-8000-000000000012';
+    $partner = 'f0f0f0f0-0000-4000-8000-000000000013';
+    $home = $this->createPage([
+      'title' => 'Home',
+      'path' => ['alias' => '/home'],
+      'components' => [self::placed(self::HERO, 'sdc.canvas_test_sdc.heading', ['text' => 'Welcome', 'element' => 'h1'])],
+    ]);
+    $this->config('system.site')->set('page.front', '/page/' . $home->id())->save();
+    // One component per profile, and a partner's, in a page variant.
+    $chrome = fn (string $second_url, string $partner_url = 'https://partner-agency.example.net/'): array => [
+      self::button($first, $one),
+      self::button($second, $second_url),
+      self::button($partner, $partner_url),
+      self::placed('cccccccc-0000-4000-8000-000000000001', Marker::PAGE_CONTENT_COMPONENT_ID),
+    ];
+    $variant = $this->createChrome();
+    $variant->setComponentTree($chrome($two))->save();
+    $publisher = $this->container->get(Publisher::class);
+    self::assertSame([[$first, 'first'], [$second, 'first'], [$partner, 'first']], array_map(
+      static fn (array $component): array => [$component['uuid'], ...array_column($component['links'], 'prop')],
+      $publisher->components('en'),
+    ));
+
+    // Both followed: every page names both.
+    $this->config('canvas_metatag.site')->set('identity.links', [
+      'same_as' => [
+        'links' => [
+          ['source' => 'region', 'uuid' => $first, 'prop' => 'first'],
+          ['source' => 'region', 'uuid' => $second, 'prop' => 'first'],
+        ],
+      ],
+    ])->save();
+    $this->createPage();
+    $same_as = fn (): array => self::readHead($this->get('/pricing'))['json_ld'][0]['@graph'][0]['sameAs'] ?? [];
+    self::assertSame([$one, $two], $same_as());
+    self::assertSame('HIT', $this->get('/pricing')->headers->get('X-Drupal-Cache'));
+    // Every page renders in its chrome, so a chrome save rebuilds pages
+    // anyway: the identity's tag, which heads elsewhere (headless) depend
+    // on, is what moves only when a followed link does.
+    $checksum = fn (): int|string => $this->container->get('cache_tags.invalidator.checksum')->getCurrentChecksum([Publisher::TAG]);
+    $before = $checksum();
+
+    // A save that changes neither followed link (only the partner's): the
+    // tag stays.
+    $variant->setComponentTree($chrome($two, 'https://partner-agency.example.net/work'))->save();
+    self::assertSame($before, $checksum());
+
+    // One of them changes: the tag moves, and /pricing is built again with
+    // the new link beside the other.
+    $moved = str_replace('/humanify', '/humanify-studio', $two);
+    $variant->setComponentTree($chrome($moved))->save();
+    self::assertNotSame($before, $checksum());
+    self::assertSame('MISS', $this->get('/pricing')->headers->get('X-Drupal-Cache'));
+    self::assertSame([$one, $moved], $same_as());
+
+    // Both buttons link one profile, written two ways: one address ships,
+    // the first copy's, as the dialog ticks it once.
+    $variant->setComponentTree($chrome('http://WWW.' . strtoupper(parse_url($one, PHP_URL_HOST)) . '/humanify/'))->save();
+    self::assertSame([$one], $same_as());
+    // A path in other capitals is another handle on some networks: both ship.
+    $capitals = str_replace('/humanify', '/Humanify', $one);
+    $variant->setComponentTree($chrome($capitals))->save();
+    self::assertSame([$one, $capitals], $same_as());
+  }
+
+  /**
+   * Profiles stored in the earlier shape, before the database updates run.
+   *
+   * Site-seo "A stored link from before": two props of one component, from
+   * stored configuration or an import, still ship both links.
+   */
+  public function testEarlierShape(): void {
+    [$one, $two] = self::profiles();
+    $home = $this->createPage([
+      'title' => 'Home',
+      'path' => ['alias' => '/home'],
+      'components' => self::tree('Welcome', $one),
+    ]);
+    $this->config('system.site')->set('page.front', '/page/' . $home->id())->save();
+    // Written as an import of an earlier export writes it: no update run.
+    $storage = $this->container->get('config.storage');
+    $data = $storage->read('canvas_metatag.site');
+    $data['identity']['links']['same_as'] = [
+      'source' => 'front_page',
+      'uuid' => self::FOOTER,
+      'props' => ['first', 'second'],
+    ];
+    $storage->write('canvas_metatag.site', $data);
+    $this->container->get('config.factory')->reset('canvas_metatag.site');
+    $logger = new class() extends AbstractLogger {
+
+      /**
+       * Warnings and worse.
+       *
+       * @var list<string>
+       */
+      public array $logged = [];
+
+      /**
+       * {@inheritdoc}
+       */
+      public function log($level, string|\Stringable $message, array $context = []): void {
+        if ($level <= RfcLogLevel::WARNING) {
+          $this->logged[] = strtr((string) $message, array_map('strval', array_filter($context, 'is_scalar')));
+        }
+      }
+
+    };
+    $this->container->get('logger.factory')->addLogger($logger);
+
+    $this->createPage();
+    $same_as = fn (): array => self::readHead($this->get('/pricing'))['json_ld'][0]['@graph'][0]['sameAs'] ?? [];
+    self::assertSame([$one, $two], $same_as());
+    // A front page save reads the followed links again, as they are stored.
+    $moved = str_replace('/humanify', '/humanify-studio', $one);
+    Page::load($home->id())->set('components', self::tree('Welcome', $moved))->save();
+    self::assertSame([$moved, $two], $same_as());
+    self::assertSame([], $logger->logged);
+  }
+
+  /**
    * A node front page: the footer is in the content template it renders with.
    *
    * Head-output "A linked identity invalidates heads only when it changes"
@@ -365,7 +506,7 @@ final class IdentityLinkTest extends CanvasKernelTestBase {
     self::assertSame(['front_page', self::FOOTER], [$footer[0]['source'], $footer[0]['uuid']]);
 
     $this->config('canvas_metatag.site')->set('identity.links', [
-      'same_as' => ['source' => 'front_page', 'uuid' => self::FOOTER, 'props' => ['first', 'second']],
+      'same_as' => self::follows('front_page', self::FOOTER, 'first', 'second'),
     ])->save();
     $this->createPage();
     $same_as = fn (): array => self::readHead($this->get('/pricing'))['json_ld'][0]['@graph'][0]['sameAs'] ?? [];
@@ -452,7 +593,7 @@ final class IdentityLinkTest extends CanvasKernelTestBase {
     $home->save();
     $this->config('system.site')->set('page.front', '/node/' . $home->id())->save();
     $this->config('canvas_metatag.site')->set('identity.links', [
-      'same_as' => ['source' => 'front_page', 'uuid' => self::FOOTER, 'props' => ['first', 'second']],
+      'same_as' => self::follows('front_page', self::FOOTER, 'first', 'second'),
     ])->save();
     $this->createPage();
     $same_as = fn (): array => self::readHead($this->get('/pricing'))['json_ld'][0]['@graph'][0]['sameAs'] ?? [];

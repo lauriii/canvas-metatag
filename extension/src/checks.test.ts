@@ -3111,57 +3111,121 @@ describe('the home page (front-page)', () => {
   });
 });
 
-describe('profile drift (describe-the-publisher)', () => {
-  const footer: PublisherComponent = {
-    source: 'front_page',
-    uuid: 'c3ba66be-2b6b-4030-96d0-3a99b77471fe',
-    label: 'Footer',
-    links: [
-      { prop: 'first', url: 'https://social.example.com/example', profile: true, offered: true, email: null },
-      { prop: 'second', url: 'https://videos.example.org/example', profile: true, offered: true, email: null },
-      { prop: 'partner', url: 'https://partner-agency.example.net/', profile: false, offered: true, email: null },
-      { prop: 'email', url: 'mailto:hello@example.com', profile: false, offered: false, email: 'hello@example.com' },
-    ],
+describe('profile links the identity misses (follow-every-profile-link)', () => {
+  /** A component that links one address, as a component library's button does. */
+  const button = (uuid: string, url: string, link: Partial<PublisherComponent['links'][number]> = {}, source: PublisherComponent['source'] = 'region'): PublisherComponent => ({
+    source,
+    uuid,
+    label: 'Button',
+    links: [{ prop: 'href', url, profile: true, offered: true, email: null, ...link }],
     legal: null,
-  };
-  const drift = (identity: Partial<Identity> = {}, can = { target: true, site: true }) =>
-    find({ input: { publisher: [footer], can, site: { ...SITE, identity: { ...SITE.identity, ...identity } } } }, 'profile-drift');
+  });
+  // The demo site's footer, as the server reads it: an email button, a
+  // partner's, the copyright line, and one button for each of two profiles.
+  const SOCIAL = button('ef9cee08-77b9-4a71-8c6b-b20a4aea8685', 'https://social.example.com/halla');
+  const VIDEOS = button('cdf131bb-a73c-4084-84e1-9a72334c9ce6', 'https://videos.example.org/halla');
+  const FOOTER: PublisherComponent[] = [
+    button('0d0e7f5a-0000-4000-8000-000000000001', 'mailto:hello@halla.example', { profile: false, offered: false, email: 'hello@halla.example' }),
+    button('0d0e7f5a-0000-4000-8000-000000000002', 'https://partner-agency.example.net/', { profile: false }),
+    { source: 'region', uuid: '0d0e7f5a-0000-4000-8000-000000000003', label: 'Text', links: [], legal: 'Halla Coffee Oy' },
+    SOCIAL,
+    VIDEOS,
+  ];
+  const BOTH = { links: [SOCIAL, VIDEOS].map((one) => ({ source: one.source, uuid: one.uuid, prop: 'href' })) };
+  const setup = (identity: Partial<Identity>, publisher = FOOTER, can = { target: true, site: true }) => ({
+    input: { publisher, can, site: { ...SITE, identity: { ...SITE.identity, ...identity } } },
+  });
+  const drift = (identity: Partial<Identity>, publisher = FOOTER) => find(setup(identity, publisher), 'profile-drift');
 
-  it('says when the typed profiles differ, comparing profile links only', () => {
-    const issue = drift();
-    expect(issue).toMatchObject({
+  it('with nothing set up, counts nothing and names the links in the identity row', () => {
+    const issues = checks(input(setup({ same_as: [] })));
+    expect(ids(issues)).toEqual(['identity-incomplete']);
+    expect(countIssues(issues)).toBe(0);
+    expect(issues[0]).toMatchObject({
+      severity: 'info',
+      message: 'Search engines know little about who runs this site: no profile link.',
+      detail: 'Every page links social.example.com and videos.example.org.',
+      // Where the click lands: Profiles, never the first gap.
+      jump: { scope: 'site', tab: 'identity', field: 'identity.same_as' },
+      fix: { label: 'Use these profiles', site: { path: 'identity.links.same_as', value: BOTH } },
+    });
+    // Profiles, though the logo is the first gap: where the click lands.
+    expect(find(setup({ same_as: [], logo: '' }), 'identity-incomplete')?.jump).toEqual({ scope: 'site', tab: 'identity', field: 'identity.same_as' });
+    // Without profile links, the row is as it was.
+    expect(find(setup({ same_as: [], logo: '' }, []), 'identity-incomplete')).toEqual({
+      id: 'identity-incomplete',
+      severity: 'info',
+      message: 'Search engines know little about who runs this site: no logo, no profile link.',
+      jump: { scope: 'site', tab: 'identity', field: 'identity.logo' },
+    });
+  });
+
+  it('names a missing profile and follows both', () => {
+    expect(drift({ same_as: ['https://social.example.com/halla'] })).toEqual({
+      id: 'profile-drift',
       severity: 'improve',
-      message: "Match your footer's profiles",
-      detail: 'Your footer links social.example.com and videos.example.org. Follow the footer so your profiles stay in step.',
-      jump: { scope: 'site', field: 'identity.same_as' },
+      message: 'Match the profiles your site links',
+      detail: "Every page links videos.example.org, which Profiles don't list.",
+      jump: { scope: 'site', tab: 'identity', field: 'identity.same_as' },
+      fix: { label: 'Use these profiles', site: { path: 'identity.links.same_as', value: BOTH } },
     });
-    // "Use the footer's profiles" links Profiles to the two profile links.
-    expect(issue?.fix).toEqual({
-      label: "Use the footer's profiles",
-      site: { path: 'identity.links.same_as', value: { source: 'front_page', uuid: footer.uuid, props: ['first', 'second'] } },
+    expect(find(setup({ same_as: ['https://social.example.com/halla'] }), 'identity-incomplete')).toBeUndefined();
+  });
+
+  it('says nothing of typed profiles the site does not link, and keeps them', () => {
+    const entry = 'https://knowledge.example.org/wiki/Halla';
+    expect(drift({ same_as: [SOCIAL.links[0].url, VIDEOS.links[0].url, entry] })).toBeUndefined();
+    // Following would drop the entry: the fix adds the missing one instead.
+    expect(drift({ same_as: [entry, SOCIAL.links[0].url] })?.fix).toEqual({
+      label: 'Add these profiles',
+      site: { path: 'identity.same_as', value: [entry, SOCIAL.links[0].url, VIDEOS.links[0].url] },
+    });
+    // Past the 10 typed profiles there may be, only the way there.
+    const nine = Array.from({ length: 9 }, (_, at) => `https://knowledge.example.org/wiki/${at}`);
+    const full = drift({ same_as: nine });
+    expect(full?.detail).toBe("Every page links social.example.com and videos.example.org, which Profiles don't list.");
+    expect(full?.fix).toBeUndefined();
+    expect(full?.jump).toEqual({ scope: 'site', tab: 'identity', field: 'identity.same_as' });
+  });
+
+  it('reads a profile written differently as the same one', () => {
+    // Typed with https:// and no www.; the footer links it with http://www.
+    // and a trailing slash. Not missing, and no fix adds it again.
+    const written = [button(SOCIAL.uuid, 'http://www.social.example.com/halla/'), VIDEOS];
+    expect(drift({ same_as: ['https://social.example.com/halla', VIDEOS.links[0].url] }, written)).toBeUndefined();
+    expect(drift({ same_as: ['https://social.example.com/halla', 'https://knowledge.example.org/wiki/Halla'] }, written)?.fix).toEqual({
+      label: 'Add these profiles',
+      site: { path: 'identity.same_as', value: ['https://social.example.com/halla', 'https://knowledge.example.org/wiki/Halla', VIDEOS.links[0].url] },
     });
   });
 
-  it('names the component that has the profiles, by its own label', () => {
-    const header = { ...footer, label: 'Header' };
-    const issue = find({ input: { publisher: [header], can: { target: true, site: true }, site: SITE } }, 'profile-drift');
-    expect(issue?.message).toBe("Match your header's profiles");
-    expect(issue?.fix?.label).toBe("Use the header's profiles");
+  it('names a host once, and the home page when no region links a profile', () => {
+    const second = button('0d0e7f5a-0000-4000-8000-000000000004', 'https://social.example.com/halla-roastery');
+    expect(drift({ same_as: [VIDEOS.links[0].url] }, [...FOOTER, second])?.detail).toBe("Every page links social.example.com, which Profiles don't list.");
+    const home = [SOCIAL, VIDEOS].map((one): PublisherComponent => ({ ...one, source: 'front_page' }));
+    expect(drift({ same_as: [VIDEOS.links[0].url] }, home)?.detail).toBe(
+      "Your home page links social.example.com, which Profiles don't list.",
+    );
   });
 
-  it('is absent once they match, once linked, and for editors', () => {
-    // The partner agency is no profile: the same two, in any order.
-    expect(drift({ same_as: ['https://videos.example.org/example/', 'https://social.example.com/example'] })).toBeUndefined();
-    expect(drift({ links: { same_as: { source: 'front_page', uuid: footer.uuid, props: ['first'] } } })).toBeUndefined();
-    expect(drift({}, { target: true, site: false })).toBeUndefined();
+  it('while Profiles follow links that give nothing now, offers the site\'s links in the identity row', () => {
+    const gone = { links: [{ source: 'region' as const, uuid: '99999999-0000-4000-8000-000000000009', prop: 'href' }] };
+    const issues = checks(input(setup({ same_as: [], links: { same_as: gone } })));
+    expect(ids(issues)).toEqual(['identity-incomplete']);
+    expect(issues[0]).toMatchObject({ detail: 'Every page links social.example.com and videos.example.org.', fix: { label: 'Use these profiles' } });
+    // Following links that ship: nothing about profiles.
+    expect(ids(checks(input(setup({ same_as: [], links: { same_as: BOTH } }))))).toEqual([]);
+    expect(ids(checks(input(setup({ same_as: [], links: { same_as: { links: BOTH.links.slice(0, 1) } } }))))).toEqual([]);
+  });
+
+  it('is only for people who can change Site', () => {
+    expect(ids(checks(input(setup({ same_as: ['https://social.example.com/halla'] }, FOOTER, { target: true, site: false }))))).toEqual([]);
   });
 
   it('counts the profiles a linked Profiles ships, not the typed ones', () => {
-    const linked = { ...SITE.identity, same_as: [], links: { same_as: { source: 'front_page' as const, uuid: footer.uuid, props: ['first'] } } };
-    const site = { ...SITE, identity: linked };
-    expect(identityGaps(site, 'Example', true, [footer]).map((gap) => gap.field)).not.toContain('identity.same_as');
+    const site = { ...SITE, identity: { ...SITE.identity, same_as: [], links: { same_as: BOTH } } };
+    expect(identityGaps(site, 'Example', true, FOOTER).map((gap) => gap.field)).not.toContain('identity.same_as');
     // A followed link that is gone now ships nothing.
     expect(identityGaps(site, 'Example', true, []).map((gap) => gap.field)).toContain('identity.same_as');
-    expect(find({ input: { publisher: [footer], can: { target: true, site: true }, site } }, 'identity-incomplete')?.message ?? '').not.toContain('profile');
   });
 });

@@ -2271,10 +2271,14 @@ export function footer(state: State): Footer {
     return { dot: 'gray', text: '', actions: [] };
   }
   if (state.flash) {
-    return { dot: 'info', text: state.flash, actions: [] };
+    // A jump that came with an edit (a Checks fix of Site) keeps the bar's
+    // buttons: the focused field says where it went.
+    const rest = state.flash.startsWith('Moved to ') ? footer({ ...state, flash: null }) : null;
+    return rest?.actions.some((action) => action !== 'output') ? rest : { dot: 'info', text: state.flash, actions: [] };
   }
   const save = state.save[state.scope];
-  const refused = Object.keys(state.errors[state.scope]).length;
+  // Fields, not lines: two bad lines of Profiles are one field to fix.
+  const refused = new Set(Object.keys(state.errors[state.scope]).map((key) => key.replace(/\.\d+$/, ''))).size;
   // Reset shows its own Undo, in the field's source line.
   const undo = state.undo && state.undo.text !== 'Reset' ? state.undo : null;
 

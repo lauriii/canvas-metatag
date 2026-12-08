@@ -352,17 +352,21 @@ function useIssue(scope: Scope, path: string): Issue | undefined {
           !issue.id.startsWith('link-'),
       )
     : // Site: a row with a Site fix stays under the field it changes
-      // ("Use the footer's profiles" under Profiles), until what it would
-      // change is edited: Checks read the saved Site.
-      issues.find(
-        (issue) =>
-          issue.severity !== 'info' &&
+      // ("Use these profiles" under Profiles), until the field or what the
+      // fix would change is edited: Checks read the saved Site. The
+      // identity row is good to know, and shows only while it offers the
+      // site's profile links; the drift row says what Profiles miss even
+      // with no fix (past the typed profiles' 10).
+      issues.find((issue) => {
+        const changes = issue.fix && 'site' in issue.fix ? issue.fix.site.path : issue.id === 'profile-drift' ? path : null;
+        return (
+          (issue.severity !== 'info' || issue.id === 'identity-incomplete') &&
           issue.jump?.scope === 'site' &&
           issue.jump.field === path &&
-          !!issue.fix &&
-          'site' in issue.fix &&
-          JSON.stringify(at(state.edits.site, issue.fix.site.path)) === JSON.stringify(at(state.server?.site, issue.fix.site.path)),
-      );
+          changes !== null &&
+          [path, changes].every((one) => JSON.stringify(at(state.edits.site, one)) === JSON.stringify(at(state.server?.site, one)))
+        );
+      });
 }
 
 /** The value at a dotted path, or undefined. */
@@ -507,6 +511,8 @@ export function Field(
     onSuggest?(): void;
     /** Under the guidance line: the suggestions tray. */
     after?: ReactNode;
+    /** Typed text not yet committed: a Site row about the saved value goes. */
+    held?: boolean;
     /** The control shows the field's error itself, beside what it is about. */
     errorInside?: boolean;
     children(field: FieldParts & { describedBy?: string }): ReactNode;
@@ -518,6 +524,7 @@ export function Field(
   // What the Schema stage already says about the page is said here again
   // only once the field is in use: one line at rest, not two.
   const issue =
+    props.held ||
     (found && !field.focused && found === stageMatch(issues)) ||
     (props.quiet && found && /^schema-(incomplete|not-on-page):/.test(found.id))
       ? undefined
@@ -551,12 +558,13 @@ export function Field(
     guide = (
       <Guide
         id={guideId}
-        tone={issue.severity === 'fix' ? 'fix' : 'improve'}
+        tone={issue.severity === 'info' ? undefined : issue.severity}
         count={count}
       >
         {/* Under its field, a fix named as the issue says what it is about;
-            a home page's vague title, what is vague in it (Checks' sentence). */}
-        {(issue.fix?.label === issue.message || issue.id === 'home-name') && issue.detail ? issue.detail : issue.message}
+            a home page's vague title, what is vague in it (Checks' sentence);
+            the identity and profile rows, the profile links they name. */}
+        {(issue.fix?.label === issue.message || ['home-name', 'identity-incomplete', 'profile-drift'].includes(issue.id)) && issue.detail ? issue.detail : issue.message}
         <IssueFix
           issue={issue}
           label={props.label.toLowerCase()}

@@ -570,3 +570,27 @@ function canvas_metatag_post_update_share_fallback(): string {
 function canvas_metatag_post_update_front_page(): void {
   Cache::invalidateTags(['rendered']);
 }
+
+/**
+ * Stores the links Profiles follow one by one.
+ *
+ * Profiles followed props of one component; they now follow links in any
+ * components. The earlier shape is still read, so nothing ships differently:
+ * this only gives the stored configuration, and its next export, the new
+ * shape.
+ */
+function canvas_metatag_post_update_profile_links(): void {
+  $config = \Drupal::configFactory()->getEditable('canvas_metatag.site');
+  $same_as = $config->get('identity.links.same_as');
+  if (!is_array($same_as) || array_key_exists('links', $same_as)) {
+    return;
+  }
+  $links = Values::cleanIdentity(['links' => ['same_as' => $same_as]])[0]['links'];
+  if (isset($links['same_as'])) {
+    $config->set('identity.links.same_as', $links['same_as']);
+  }
+  else {
+    $config->clear('identity.links.same_as');
+  }
+  $config->save();
+}

@@ -1513,11 +1513,22 @@ button.seo-feature-line:hover {
 .seo-follow {
   width: min(320px, calc(100vw - 32px));
   max-height: min(420px, var(--radix-popover-content-available-height, 420px));
-  overflow: auto;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: var(--seo-3);
   padding: var(--seo-3);
+}
+/* Only the ticks scroll: Follow stays in sight under them. Its edge room
+   keeps a control's ring inside the menu. */
+.seo-follow-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--seo-3);
+  min-height: 0;
+  overflow: auto;
+  margin: -4px;
+  padding: 4px;
 }
 .seo-follow-title {
   margin: 0;
@@ -1526,6 +1537,12 @@ button.seo-feature-line:hover {
   line-height: 18px;
 }
 .seo-follow-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--seo-2);
+}
+.seo-follow-emails {
   display: flex;
   flex-direction: column;
   align-items: flex-start;

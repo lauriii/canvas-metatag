@@ -586,14 +586,20 @@ or saved.
 
 An action bar MUST float over the end of the view only while a button is needed
 (Undo, Show, Try again, Discard, Save, Hide site) or a passing message is shown.
-A jump's "Moved to" message MUST NOT show it. When a pressed button goes away,
-focus MUST move to the button now in its place, else to the scope button from
-the bar, or to the first field from a notice.
+A jump's "Moved to" message MUST NOT show it, nor hide a button that is needed.
+When a pressed button goes away, focus MUST move to the button now in its
+place, else to the scope button from the bar, or to the first field from a
+notice.
 
 #### Scenario: Nothing to do
 
 - **WHEN** a page's settings match the published page
 - **THEN** no action bar MUST be shown
+
+#### Scenario: A fix that moves to its field
+
+- **WHEN** a fix in Checks changes Site and moves to the field it changed
+- **THEN** Discard and Save MUST show at once, with the field focused
 
 ### Requirement: Refused fields keep what was typed
 
@@ -611,6 +617,11 @@ keep the typed text, while the field is written at its last saved value
 
 - **WHEN** a write is refused again for the same fields
 - **THEN** the status MUST say "· other changes not saved"
+
+#### Scenario: Two refused lines of one field
+
+- **WHEN** two lines of Profiles are refused
+- **THEN** the status MUST say "1 field needs attention", since it counts fields, not lines
 
 ### Requirement: Save failures are explained
 

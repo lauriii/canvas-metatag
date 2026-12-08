@@ -262,8 +262,11 @@ the width is locked. At most one solid button per view.
   - error (server refused): `--seo-danger` with icon, `role="alert"`, the
     control gets the error border; typed text is kept, focus never moves;
   - issue (persistent): the first to-fix or to-improve issue about this field
-    (never good-to-know), amber or red with an icon, with its fix or Suggest
-    as an inline 24 px ghost button right after the message;
+    (never good-to-know, except the identity row under Site › Profiles while
+    it offers "Use these profiles", drawn with no icon), amber or red with an
+    icon, with its fix or Suggest as an inline 24 px ghost button right after
+    the message; a proposal under a field ("Use it" under Legal name) takes
+    the same button;
   - resolved (on focus, only when no preview of it is in sight): "→ ‹value›",
     one line, ellipsis;
   - focus info, on focus only: "Fits in results" + count, "May be cut off

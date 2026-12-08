@@ -11,6 +11,7 @@ use Drupal\canvas\Entity\Component;
 use Drupal\canvas\Entity\ContentTemplate;
 use Drupal\canvas\Entity\JavaScriptComponent;
 use Drupal\canvas\Entity\Page;
+use Drupal\canvas\Entity\PageRegion;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\Field\Entity\BaseFieldOverride;
 use Drupal\Core\Language\LanguageInterface;
@@ -81,9 +82,15 @@ class CanvasMetatagTestSetup implements TestSetupInterface {
   public const string HOME_TITLE = 'Home';
 
   /**
-   * The footer instance on the home page (publisher.spec.ts).
+   * The footer's two instances in a page region (publisher.spec.ts).
    */
   public const string FOOTER = 'f0f0f0f0-0000-4000-8000-00000000f007';
+  public const string FOOTER_SECOND = 'f0f0f0f0-0000-4000-8000-00000000f008';
+
+  /**
+   * An instance on the home page that links a video (publisher.spec.ts).
+   */
+  public const string VIDEO = 'f0f0f0f0-0000-4000-8000-00000000f009';
   public const string PRICING_TITLE = 'Pricing';
   public const string PRICING_DESCRIPTION = 'Simple plans for teams of every size. Start free, upgrade when you grow.';
   public const string PRICING_HEADING = 'Plans and prices';
@@ -241,10 +248,11 @@ class CanvasMetatagTestSetup implements TestSetupInterface {
   }
 
   /**
-   * A footer on the home page, as a site builds it (publisher.spec.ts).
+   * A footer in a page region, as a site builds it (publisher.spec.ts).
    *
    * Two links on hosts of the profile list (the test names none itself), a
-   * partner's site, a page of this site, an email link and a copyright line.
+   * partner's site, a page of this site, an email link and a copyright line;
+   * and a video on a third listed host in the home page's content.
    */
   private function placeFooter(): void {
     $source = <<<JS
@@ -283,23 +291,34 @@ class CanvasMetatagTestSetup implements TestSetupInterface {
     \assert($component instanceof Component);
     $hosts = \json_decode((string) \file_get_contents(\dirname(__DIR__, 3) . '/data/profile-hosts.json'), TRUE)['hosts'];
     $uri = static fn (string $uri): array => ['uri' => $uri, 'options' => []];
-    $home = \current(\Drupal::entityTypeManager()->getStorage(Page::ENTITY_TYPE_ID)->loadByProperties(['title' => self::HOME_TITLE]));
-    \assert($home instanceof Page);
-    $home->set('components', [
-      [
-        'uuid' => self::FOOTER,
-        'component_id' => $component->id(),
-        'component_version' => $component->getActiveVersion(),
-        'inputs' => [
+    $placed = static fn (string $uuid, array $inputs): array => [
+      'uuid' => $uuid,
+      'component_id' => $component->id(),
+      'component_version' => $component->getActiveVersion(),
+      'inputs' => $inputs,
+    ];
+    // The footer in the default theme's footer region, in two instances:
+    // the second holds only the second profile, as a component library's
+    // one button per network does.
+    PageRegion::create([
+      'theme' => \Drupal::config('system.theme')->get('default'),
+      'region' => 'footer',
+      'component_tree' => [
+        $placed(self::FOOTER, [
           'first' => $uri("https://{$hosts[0]}/example"),
-          'second' => $uri("https://www.{$hosts[1]}/example"),
           'partner' => $uri('https://partner-agency.example.net/'),
           'privacy' => $uri('internal:/privacy'),
           'email' => $uri('mailto:hello@example.com'),
           'copyright' => '© 2025–2026 Example Ventures Inc.',
-        ],
+        ]),
+        $placed(self::FOOTER_SECOND, ['second' => $uri("https://www.{$hosts[1]}/example")]),
       ],
     ])->save();
+    // The home page's own content links a video, on a listed host: never
+    // one of the site's profiles.
+    $home = \current(\Drupal::entityTypeManager()->getStorage(Page::ENTITY_TYPE_ID)->loadByProperties(['title' => self::HOME_TITLE]));
+    \assert($home instanceof Page);
+    $home->set('components', [$placed(self::VIDEO, ['first' => $uri("https://{$hosts[2]}/example/watch")])])->save();
   }
 
   /**

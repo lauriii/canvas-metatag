@@ -550,37 +550,51 @@ final class Values {
       $errors['identity.subtype'] = self::LITERAL['enum'];
     }
 
-    // Profiles and email may follow a component's link props: on a page
-    // region, or on the front page (Publisher).
+    // Profiles and email may follow component link props: in a page region,
+    // or on the front page (Publisher). Email follows one link, Profiles up
+    // to 30 in any components.
     $links = $input['links'] ?? [];
     if (!is_array($links)) {
       $errors['identity.links'] = self::INVALID;
       $links = [];
     }
-    foreach (['same_as' => 'props', 'email' => 'prop'] as $key => $member) {
-      $link = $links[$key] ?? NULL;
-      if ($link === NULL) {
-        continue;
+    $link = static fn (mixed $one): ?array => is_array($one)
+      && in_array($one['source'] ?? NULL, ['region', 'front_page'], TRUE)
+      && is_string($one['uuid'] ?? NULL) && Uuid::isValid($one['uuid'])
+      && is_string($one['prop'] ?? NULL) && preg_match('/^[A-Za-z0-9_]{1,64}$/D', $one['prop'])
+        ? ['source' => $one['source'], 'uuid' => $one['uuid'], 'prop' => $one['prop']]
+        : NULL;
+    if (isset($links['email'])) {
+      $email = $link($links['email']);
+      if ($email === NULL) {
+        $errors['identity.links.email'] = self::INVALID;
       }
-      $props = is_array($link) ? ($member === 'props' ? $link['props'] ?? NULL : [$link['prop'] ?? NULL]) : NULL;
-      $well = is_array($link)
-        && in_array($link['source'] ?? NULL, ['region', 'front_page'], TRUE)
-        && is_string($link['uuid'] ?? NULL) && Uuid::isValid($link['uuid'])
-        && is_array($props) && array_is_list($props) && count($props) <= 10
-        && array_filter($props, static fn (mixed $prop): bool => !is_string($prop) || !preg_match('/^[A-Za-z0-9_]{1,64}$/D', $prop)) === [];
-      // Profiles: the hosts of links ticked by hand, off the profile list.
-      $hosts = $member === 'props' ? $link['hosts'] ?? [] : [];
-      $well = $well && is_array($hosts) && array_is_list($hosts) && count($hosts) <= 10
+      else {
+        $clean['links']['email'] = $email;
+      }
+    }
+    if (isset($links['same_as'])) {
+      $same_as = $links['same_as'];
+      // The earlier shape, one component's props, is one link per prop,
+      // wherever it comes from (an import, a recipe).
+      if (is_array($same_as) && !array_key_exists('links', $same_as) && is_array($same_as['props'] ?? NULL) && array_is_list($same_as['props'])) {
+        $same_as['links'] = array_map(static fn (mixed $prop): array => ['prop' => $prop] + $same_as, $same_as['props']);
+      }
+      $entries = is_array($same_as) && is_array($same_as['links'] ?? NULL) && array_is_list($same_as['links']) ? array_map($link, $same_as['links']) : [NULL];
+      // Each link once.
+      $entries = array_values(array_combine(array_map('json_encode', $entries), $entries));
+      // The hosts of links ticked by hand, off the profile list.
+      $hosts = is_array($same_as) ? $same_as['hosts'] ?? [] : NULL;
+      // Following nothing is not following: at least one link.
+      $well = $entries !== [] && !in_array(NULL, $entries, TRUE) && count($entries) <= 30
+        && is_array($hosts) && array_is_list($hosts) && count($hosts) <= 10
         && array_filter($hosts, static fn (mixed $host): bool => !is_string($host) || !preg_match('/^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$/D', $host)) === [];
       if (!$well) {
-        $errors["identity.links.$key"] = self::INVALID;
-        continue;
+        $errors['identity.links.same_as'] = self::INVALID;
       }
-      $clean['links'][$key] = [
-        'source' => $link['source'],
-        'uuid' => $link['uuid'],
-        $member => $member === 'props' ? array_values(array_unique($props)) : $props[0],
-      ] + ($hosts !== [] ? ['hosts' => array_values(array_unique($hosts))] : []);
+      else {
+        $clean['links']['same_as'] = ['links' => $entries] + ($hosts !== [] ? ['hosts' => array_values(array_unique($hosts))] : []);
+      }
     }
   }
 

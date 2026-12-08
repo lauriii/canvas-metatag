@@ -222,10 +222,15 @@ not change when nothing changed.
   `opening_hours` in the grammar `SchemaGraph::hours()` reads ("Mo-Fr
   09:00-17:00; Sa 10:00-14:00", ranges in order, never overlapping);
   `subtype` `Organization` or one of `Values::businessKinds()`; `links`
-  `{same_as: {source: region|front_page, uuid, props ≤ 10, hosts? ≤ 10},
-  email: {source, uuid, prop}}`, props of `[A-Za-z0-9_]` and hosts as
-  lower-case host names. All are the same in every language (typed
-  `string`, never translatable).
+  `{same_as: {links: [{source: region|front_page, uuid, prop}] ≤ 30, each
+  once, hosts? ≤ 10}, email: {source, uuid, prop}}`, props of
+  `[A-Za-z0-9_]` and hosts as lower-case host names. The earlier
+  `same_as: {source, uuid, props, hosts?}` is still read, as one link per
+  prop with the same hosts, wherever it comes from (a configuration import,
+  a recipe): `Publisher::links()` reads the links through
+  `Values::cleanIdentity()`, and `canvas_metatag_post_update_profile_links()`
+  rewrites stored configuration once. All are the same in every language
+  (typed `string`, never translatable).
 - `schema.type` is a key of `data/schema-types.json` (read mode keeps a type
   the registry no longer has, so the dialog can say so; output is a web
   page); `schema.props` are that type's property keys; `schema.custom` is
@@ -723,25 +728,24 @@ renders it nowhere else. Nothing in the head comes from the page's chrome,
 so the head never reads it and never carries its cache tags: only
 `tree(chrome: TRUE)` adds it, the page variant `PageVariantResolver`
 resolves, else the default theme's legacy page regions (owner `region`), as
-published, for `Publisher` (the site's identity links follow a footer
-there). A draft of the chrome changes nothing the dialog shows.
-`Sources::instances()` lists what renders: each instance with its component,
-its owner and the version it was placed with; a personalization case other
-than the one Canvas renders for a visitor in no segment (its `segments` hold
-`default`) is reported (`personalized`)
-and what is inside it left out with it, and an instance whose component or
-version cannot be loaded is reported and logged (`error`), what is inside it
-left out with it. A failure of the whole reading (Canvas cannot build the
-tree) is caught in `Resolver::trail()`: the head is built without component
-values and reports one `error` with an empty uuid and component; a
-breadcrumb builder that fails costs the trail only, reported as one `error`
-with an empty uuid and the component `breadcrumb` (never a component id,
-which is `{source}.{name}`). The trail does not read the tree, so a tree
-that cannot be read keeps it. What was
-left out is the report's `skipped_parts` ({uuid, component, label, owner,
-reason, prop?, version?}); the dialog lists all but `personalized` under Good
-to know, for site builders only, one row per component, reason and prop with
-how many copies.
+published, for `Publisher` (the site's identity links follow links there, the
+header's and footer's in practice). A draft of the chrome changes nothing the
+dialog shows. `Sources::instances()` lists what renders: each instance with its
+component, its owner and the version it was placed with; a personalization case
+other than the one Canvas renders for a visitor in no segment (its `segments`
+hold `default`) is reported (`personalized`) and what is inside it left out
+with it, and an instance whose component or version cannot be loaded is
+reported and logged (`error`), what is inside it left out with it. A failure of
+the whole reading (Canvas cannot build the tree) is caught in
+`Resolver::trail()`: the head is built without component values and reports one
+`error` with an empty uuid and component; a breadcrumb builder that fails costs
+the trail only, reported as one `error` with an empty uuid and the component
+`breadcrumb` (never a component id, which is `{source}.{name}`). The trail does
+not read the tree, so a tree that cannot be read keeps it. What was left out is
+the report's `skipped_parts` ({uuid, component, label, owner, reason, prop?,
+version?}); the dialog lists all but `personalized` under Good to know, for
+site builders only, one row per component, reason and prop with how many
+copies.
 
 `Sources::props($instance, $kinds, $page)` reads chosen props of one
 instance against the prop definitions of its own version
@@ -1271,7 +1275,7 @@ loudly.
 | `ComponentTreeItem::getComponentVersion()`, `getInputs()`, `getParentUuid()`; `Component::getSettings($version)` and its `prop_field_definitions` (`field_type`, `expression`, `field_storage_settings`, `field_instance_settings`, `cardinality`) | `Sources::instances()`, `props()` | instances are `error`, or props are read against the wrong version | `SourcesTreeTest::testVersions`, `testErrors`, `ResolverTest::testUnreadableComponents` |
 | `PropSource::parse()` of a whole stored input (static or entity-field), `evaluate($host, FALSE)` and its `EvaluationResult` cacheability | `Sources::props()` | values read nothing (`broken`) | `SourcesTreeTest::testValues`, `testGuards` |
 | The image prop's expression on a media reference, ending in `{src↠src_with_alternate_widths,alt↠alt,width↠width,height↠height}` | `Sources::props()` (rewritten to the file's URI, as a linked image is) | images give nothing | `SourcesTreeTest::testValues` |
-| `hook_ENTITY_TYPE_update()` (through `hook_entity_insert/update/delete`) for the front page entity, `page_region`, `page_variant` and `content_template`, and `ConfigEvents::SAVE` for `system.theme` and `canvas.settings` (which chrome renders): a Canvas publish saves the entity; a link prop is a `link` field type whose `url` property gives the address (`mailto:` included) | `PublisherHooks::save()`, `Publisher::onConfigSave()` → `Publisher::refresh()`; `Publisher::components()` | linked profiles and email go stale until the next save, or read nothing | `IdentityLinkTest::testInvalidation` (a hero edit keeps `/pricing` cached; a footer link edit invalidates it), `IdentityLinkTest::testRegionLinks` (a page variant and a page region save, and a default theme switch alone: the tag moves only when a followed link does), `IdentityLinkTest::testTemplateLinks` (a node front page's content template save), `IdentityLinkTest::testFooterLinks` |
+| `hook_ENTITY_TYPE_update()` (through `hook_entity_insert/update/delete`) for the front page entity, `page_region`, `page_variant` and `content_template`, and `ConfigEvents::SAVE` for `system.theme` and `canvas.settings` (which chrome renders): a Canvas publish saves the entity; a link prop is a `link` field type whose `url` property gives the address (`mailto:` included) | `PublisherHooks::save()`, `Publisher::onConfigSave()` → `Publisher::refresh()`; `Publisher::components()` | linked profiles and email go stale until the next save, or read nothing | `IdentityLinkTest::testInvalidation` (a hero edit keeps `/pricing` cached; a footer link edit invalidates it), `IdentityLinkTest::testRegionLinks` (a page variant and a page region save, and a default theme switch alone: the tag moves only when a followed link does), `IdentityLinkTest::testTemplateLinks` (a node front page's content template save), `IdentityLinkTest::testSeparateComponents` (one followed link in each of two components), `IdentityLinkTest::testFooterLinks` |
 | `ComponentSourceWithSwitchCasesInterface::isCase()` and a case's input `segments` holding `default`, the case `Personalization::isNegotiatedCase()` renders for a visitor in no segment (highly experimental) | `Sources::instances()` | without the input every case is left out (fails closed) | `SourcesTreeTest::testGuards` |
 | `PageVariantResolver::resolve($entity, $template)`, `PageVariant::getComponentTree()`, `canvas.settings:default_page_variant`, legacy `PageRegion::loadForTheme()` (the site's identity links only); the template's auto-save in previews (`AutoSaveManager::getAutoSaveEntity()`) | `Sources::tree()` | the footer's links are not seen, or a template preview misses its draft | `SourcesTreeTest::testTree`, `testChrome`, `IdentityLinkTest::testRegionLinks` |
 | The `component_tree` field type's `component_id` column | `Sources::usage()` | usage counts nothing | `SourcesTreeTest::testUsage` |
@@ -1686,7 +1690,7 @@ each row names the test that fails when it changes.
 | `ResolverTest` | ownership, layers, facts and access, the form's order, linked values (empty, hidden, deleted field, formatted text), the head, cacheability and drafts, the public base | PHPUnit (kernel) |
 | `SourcesTest` (group `canvas_metatag_canvas_contract`) | the Canvas contract of `src/Sources.php`: vocabulary, exclusions, labels, the image rewrite, a round trip and value per field type, every status and the account rule, `accepts()` | PHPUnit (kernel); also against Canvas 1.x-dev in CI |
 | `BoundaryTest` | only `src/Sources.php` uses Canvas's prop source code | PHPUnit (unit) |
-| `LegacyTest`, `PostUpdateTest` | the conversion of token strings, each loss logged; the post_update on site, templates, drafts, page revisions and page drafts; the site kept as the organizer of event templates; venue countries stored as codes | PHPUnit (unit, kernel) |
+| `LegacyTest`, `PostUpdateTest` | the conversion of token strings, each loss logged; the post_update on site, templates, drafts, page revisions and page drafts; the site kept as the organizer of event templates; venue countries stored as codes; profiles that followed one component's props stored link by link, with the same `sameAs` before and after (`PostUpdateTest::testProfileLinks`) | PHPUnit (unit, kernel) |
 | `PageDraftTest`, `TemplateDraftTest` | the draft transport against real Canvas: editor saves carry our value, the conflict rule, publish, translations (incl. draft-only, the details of a published type, a new translation equal to the default), refusals, duplicate | PHPUnit (kernel) |
 | `CoupledHeadTest` | the HTML head an anonymous visitor gets, with both page caches; non-owned routes untouched; a failing build serves core's head | PHPUnit (kernel) |
 | `HeadlessHeadTest` | the content API head and its `breadcrumb`, preview drafts, routes left alone, the runtime requirement | PHPUnit (kernel) |
@@ -1712,8 +1716,8 @@ each row names the test that fails when it changes.
 | Playwright `host-contract` | every Canvas internal of section 11 in the real editor | runs first |
 | Playwright `coupled` (`page`, `template`, `site`, `access`, `schema`) |
  the dialog in the real editor end to end: inheritance, draft saves surviving editor saves, closing mid-edit, publish to head, Output catching up, templates linked to fields, title endings, site settings, read-only and conflict states, keyboard, axe scan, 200 % zoom, windows 350 and 420 px tall | |
-| `IdentityLinkTest`, `PublisherTest`, `extension/src/publisher.test.ts` | the publisher (describe-the-publisher): a footer's links read as visitors see the front page (two ticked, a partner unticked, a page of the site and `mailto:` never profiles, the email from `mailto:`, the legal name from the copyright line), linked values on every head under one tag, a hero edit keeping `/pricing` cached and a footer link edit invalidating it, the footer in a page variant or region, or in a node front page's content template, a ticked link moved to a partner dropped (`tests/modules/canvas_metatag_footer_test`); which links are offered and ticked, a network's own home page and an address by number never (`PublisherTest`); the sentence, the verdict lines, the follow menu's ticks and the drift | PHPUnit (kernel, unit), `npm run verify` |
-| Playwright `publisher` | Site's sentence and lines, ticks and "Follow 2 links", the email link, "Use it" for the legal name, "Save and apply" to every page's head, a store's address and hours, a place's "Same as ‹Site›", the drift row's fix; its seed puts a footer on the home page (`CANVAS_METATAG_E2E_PUBLISHER`) | |
+| `IdentityLinkTest`, `PublisherTest`, `extension/src/publisher.test.ts` | the publisher (describe-the-publisher): a footer's links read as visitors see the front page (two ticked, a partner unticked, a page of the site and `mailto:` never profiles, the email from `mailto:`, the legal name from the copyright line), linked values on every head under one tag, a hero edit keeping `/pricing` cached and a footer link edit invalidating it, the footer in a page variant or region, or in a node front page's content template, a ticked link moved to a partner dropped (`tests/modules/canvas_metatag_footer_test`); one followed link in each of two components, both in `sameAs` and the tag moving only when one of them does (`IdentityLinkTest::testSeparateComponents`); the earlier stored shape still shipping both links with no update run (`IdentityLinkTest::testEarlierShape`); which links are offered and ticked, a network's own home page and an address by number never, and an editor reading only the followed links of each component (`PublisherTest`); the sentence, the verdict lines, the follow menu's one tick per address and a link unticked on purpose kept unticked, the site's profile links (the regions', else the front page's) and the missing ones (`publisher.test.ts`, `checks.test.ts`) | PHPUnit (kernel, unit), `npm run verify` |
+| Playwright `publisher` | with nothing set up no profile row counted and the identity row's "Use these profiles" (in Checks and under Profiles), the drift row for one typed profile; Site's sentence and lines, the follow menu grouped by place with "Follow 2 links" and an untick kept, "From links on every page", the email link, "Use it" for "A line on every page says …", "Save and apply" to every page's head, a store's address and hours, a place's "Same as ‹Site›"; its seed puts a footer of two components in a page region and a video link on the home page (`CANVAS_METATAG_E2E_PUBLISHER`) | |
 | Playwright `headless`, `ai` | content API heads and preview tokens; suggestions with a test provider, an edited prompt, and a site guardrail that blocks | |
 | Playwright `complex` | template scope on the complex fixture: type fields and their values, levels and hidden references, link menus in windows 350 and 420 px tall, by keyboard and to assistive technology, previews that follow the editor (at the view's top, without a message or a status change), Checks against a long title, an unpublished preview node and its information button (click, hover then click, click elsewhere), a square small card for a square logo, a header whose Checks text gives way to a long type name, a type without content, text direction | |
 

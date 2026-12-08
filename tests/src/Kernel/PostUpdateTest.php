@@ -34,6 +34,7 @@ use Psr\Log\LoggerInterface;
 #[CoversFunction('canvas_metatag_post_update_country_codes')]
 #[CoversFunction('canvas_metatag_post_update_own_jsonld_as_written')]
 #[CoversFunction('canvas_metatag_post_update_reserve_breadcrumb')]
+#[CoversFunction('canvas_metatag_post_update_profile_links')]
 #[Group('canvas_metatag')]
 #[Group('canvas_metatag_canvas_contract')]
 final class PostUpdateTest extends CanvasKernelTestBase implements LoggerInterface {
@@ -52,8 +53,10 @@ final class PostUpdateTest extends CanvasKernelTestBase implements LoggerInterfa
   protected static $modules = [
     ...CanvasKernelTestBase::CANVAS_KERNEL_TEST_MINIMAL_MODULES,
     'canvas_test_sdc',
+    'canvas_metatag_footer_test',
     'node',
     'field',
+    'link',
     'text',
     'language',
     'content_translation',
@@ -345,6 +348,66 @@ final class PostUpdateTest extends CanvasKernelTestBase implements LoggerInterfa
     \Drupal::moduleHandler()->loadInclude('canvas_metatag', 'php', 'canvas_metatag.post_update');
     canvas_metatag_post_update_front_page();
     self::assertFalse($cache->get('http://localhost/:html'));
+  }
+
+  /**
+   * Profiles stored as one component's props are stored link by link.
+   *
+   * Site-seo "A stored link from before": every other identity value stays,
+   * and every page names the same profiles before and after.
+   */
+  public function testProfileLinks(): void {
+    \Drupal::moduleHandler()->loadInclude('canvas_metatag', 'php', 'canvas_metatag.post_update');
+    $storage = $this->container->get('config.storage');
+    // A site that follows no link: nothing changes.
+    $installed = $storage->read('canvas_metatag.site');
+    canvas_metatag_post_update_profile_links();
+    self::assertSame($installed, $storage->read('canvas_metatag.site'));
+
+    $footer = 'f0f0f0f0-0000-4000-8000-000000000001';
+    $hosts = json_decode((string) file_get_contents(dirname(__DIR__, 3) . '/data/profile-hosts.json'), TRUE)['hosts'];
+    $profiles = ["https://{$hosts[0]}/humanify", "https://{$hosts[1]}/humanify", 'https://partner-agency.example.net/'];
+    $link = static fn (string $uri): array => ['uri' => $uri, 'options' => []];
+    $home = $this->createPage([
+      'title' => 'Home',
+      'components' => [
+        self::placed($footer, 'sdc.canvas_metatag_footer_test.footer', [
+          'first' => $link($profiles[0]),
+          'second' => $link($profiles[1]),
+          'third' => $link($profiles[2]),
+        ]),
+      ],
+    ]);
+    $this->config('system.site')->set('page.front', '/page/' . $home->id())->save();
+    // Stored before the update: two profiles and a partner ticked by hand.
+    $earlier = $installed;
+    $earlier['identity']['name'] = 'Humanify Studio';
+    $earlier['identity']['links']['same_as'] = [
+      'source' => 'front_page',
+      'uuid' => $footer,
+      'props' => ['first', 'second', 'third'],
+      'hosts' => ['partner-agency.example.net'],
+    ];
+    $storage->write('canvas_metatag.site', $earlier);
+    $this->container->get('config.factory')->reset('canvas_metatag.site');
+    $page = $this->createPage();
+    $same_as = fn (): array => self::graph($this->resolver()->resolve(Page::load($page->id()))['head'])['identity']['sameAs'] ?? [];
+    self::assertSame($profiles, $same_as());
+
+    canvas_metatag_post_update_profile_links();
+    $stored = $storage->read('canvas_metatag.site');
+    $entry = static fn (string $prop): array => ['source' => 'front_page', 'uuid' => $footer, 'prop' => $prop];
+    self::assertSame([
+      'links' => [$entry('first'), $entry('second'), $entry('third')],
+      'hosts' => ['partner-agency.example.net'],
+    ], $stored['identity']['links']['same_as']);
+    // Nothing else changes, and nothing ships differently.
+    $earlier['identity']['links']['same_as'] = $stored['identity']['links']['same_as'];
+    self::assertSame($earlier, $stored);
+    self::assertSame($profiles, $same_as());
+    // Run again: nothing to change.
+    canvas_metatag_post_update_profile_links();
+    self::assertSame($stored, $storage->read('canvas_metatag.site'));
   }
 
   /**

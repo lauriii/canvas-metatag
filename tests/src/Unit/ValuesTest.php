@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\canvas_metatag\Unit;
 
+use Drupal\canvas_metatag\Publisher;
 use Drupal\canvas_metatag\SchemaGraph;
 use Drupal\canvas_metatag\Values;
 use Drupal\Tests\UnitTestCase;
@@ -11,6 +12,7 @@ use Drupal\Tests\canvas_metatag\Traits\PolicyNamesTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use Symfony\Component\Yaml\Yaml;
 
 // cspell:ignore cing Ünïcode ééééé hinnasto päivä ddev lndo scription
 /**
@@ -22,6 +24,11 @@ final class ValuesTest extends UnitTestCase {
 
   use PolicyNamesTrait;
   private const UUID = '6f1c2a0e-5b7d-4c1e-9a53-0d6f7c1b2e44';
+
+  /**
+   * Another component instance.
+   */
+  private const OTHER = 'cdf131bb-a73c-4084-84e1-9a72334c9ce6';
 
   /**
    * A source the template's link menu offers, and one it does not.
@@ -1014,7 +1021,13 @@ final class ValuesTest extends UnitTestCase {
       'opening_hours' => 'Mo-Fr 09:00-17:00; Sa 10:00-14:00',
       'subtype' => 'Store',
       'links' => [
-        'same_as' => ['source' => 'front_page', 'uuid' => self::UUID, 'props' => ['one', 'two', 'two']],
+        'same_as' => [
+          'links' => [
+            ['source' => 'front_page', 'uuid' => self::UUID, 'prop' => 'one'],
+            ['source' => 'region', 'uuid' => self::OTHER, 'prop' => 'href'],
+            ['uuid' => self::UUID, 'prop' => 'one', 'source' => 'front_page'],
+          ],
+        ],
         'email' => ['source' => 'region', 'uuid' => self::UUID, 'prop' => 'emailUrl'],
       ],
     ]);
@@ -1024,7 +1037,13 @@ final class ValuesTest extends UnitTestCase {
     self::assertSame(['Mill Road 4', '33100'], [$clean['address']['street'], $clean['address']['postal_code']]);
     self::assertSame(['Tampere', ''], [$clean['address']['locality'], $clean['address']['region']]);
     self::assertSame('Store', $clean['subtype']);
-    self::assertSame(['one', 'two'], $clean['links']['same_as']['props']);
+    // Links in two components, each once.
+    self::assertSame([
+      'links' => [
+        ['source' => 'front_page', 'uuid' => self::UUID, 'prop' => 'one'],
+        ['source' => 'region', 'uuid' => self::OTHER, 'prop' => 'href'],
+      ],
+    ], $clean['links']['same_as']);
     self::assertSame('emailUrl', $clean['links']['email']['prop']);
 
     // An address without a country is refused, naming the country.
@@ -1048,19 +1067,64 @@ final class ValuesTest extends UnitTestCase {
     $contact = ['email' => 'hello at example', 'telephone' => 'call us'];
     self::assertSame(['identity.email', 'identity.telephone'], array_keys(Values::cleanIdentity($contact)[1]));
     self::assertSame(['identity.description'], array_keys(Values::cleanIdentity(['description' => str_repeat('a', 501)])[1]));
-    // A linked value names where, which instance and which props.
+    // Each followed link names where, which instance and which prop; one
+    // bad link refuses them all.
+    $good = ['source' => 'region', 'uuid' => self::UUID, 'prop' => 'x'];
     foreach ([
-      ['source' => 'footer', 'uuid' => self::UUID, 'props' => ['x']],
-      ['source' => 'region', 'uuid' => 'nope', 'props' => ['x']],
-      ['source' => 'region', 'uuid' => self::UUID, 'props' => ['x y']],
+      ['links' => [$good, ['source' => 'footer', 'uuid' => self::UUID, 'prop' => 'x']]],
+      ['links' => [$good, ['source' => 'region', 'uuid' => 'nope', 'prop' => 'x']]],
+      ['links' => [$good, ['source' => 'region', 'uuid' => self::UUID, 'prop' => 'x y']]],
+      ['links' => [$good, ['source' => 'region', 'uuid' => self::UUID]]],
+      ['links' => ['first' => $good]],
+      ['links' => [$good], 'hosts' => ['https://social.example.org/']],
       ['source' => 'region', 'uuid' => self::UUID],
-      ['source' => 'region', 'uuid' => self::UUID, 'props' => ['x'], 'hosts' => ['https://social.example.org/']],
+      // Following nothing, in either shape.
+      ['links' => []],
+      ['source' => 'region', 'uuid' => self::UUID, 'props' => []],
+      // Thirty links at most.
+      ['links' => array_map(static fn (int $at): array => ['prop' => "p$at"] + $good, range(0, 30))],
     ] as $link) {
       self::assertSame(['identity.links.same_as'], array_keys(Values::cleanIdentity(['links' => ['same_as' => $link]])[1]));
     }
+    self::assertSame([], Values::cleanIdentity(['links' => ['same_as' => ['links' => array_map(static fn (int $at): array => ['prop' => "p$at"] + $good, range(1, 30))]]])[1]);
     // The hosts of links ticked by hand, off the profile list.
-    $hosts = ['source' => 'region', 'uuid' => self::UUID, 'props' => ['x'], 'hosts' => ['social.example.org']];
+    $hosts = ['links' => [$good], 'hosts' => ['social.example.org']];
     self::assertSame($hosts, Values::cleanIdentity(['links' => ['same_as' => $hosts]])[0]['links']['same_as']);
+    // The earlier shape, one component's props, is read as one link per
+    // prop, with its hosts.
+    $earlier = ['source' => 'region', 'uuid' => self::UUID, 'props' => ['x', 'y'], 'hosts' => ['social.example.org']];
+    [$clean, $errors] = Values::cleanIdentity(['links' => ['same_as' => $earlier]]);
+    self::assertSame([], $errors);
+    self::assertSame(['links' => [$good, array_replace($good, ['prop' => 'y'])], 'hosts' => ['social.example.org']], $clean['links']['same_as']);
+    self::assertSame(['identity.links.same_as'], array_keys(Values::cleanIdentity(['links' => ['same_as' => ['props' => ['x y']] + $earlier]])[1]));
+    // Email follows one link, checked the same way.
+    self::assertSame(['identity.links.email'], array_keys(Values::cleanIdentity(['links' => ['email' => ['prop' => 'x y'] + $good]])[1]));
+  }
+
+  /**
+   * The demo recipe's followed profiles are stored as they are cleaned.
+   *
+   * Each names a profile button of the demo's page variant: a typo in a
+   * UUID or a prop would drop a sameAs without a word.
+   */
+  public function testDemoRecipeLinks(): void {
+    $recipe = Yaml::parseFile(dirname(__DIR__, 3) . '/recipes/canvas_metatag_demo/recipe.yml');
+    $links = $recipe['config']['actions']['canvas_metatag.site']['simpleConfigUpdate']['identity.links'];
+    [$clean, $errors] = Values::cleanIdentity(['links' => $links]);
+    self::assertSame([], $errors);
+    self::assertSame($links, $clean['links']);
+    // Every profile link of the page variant, and only those.
+    $tree = Yaml::parseFile(dirname(__DIR__, 3) . '/recipes/canvas_metatag_demo/config/canvas.page_variant.halla_site.yml')['component_tree'];
+    $profiles = [];
+    foreach ($tree as $uuid => $component) {
+      foreach ($component['inputs'] ?? [] as $prop => $value) {
+        if (is_string($value) && Publisher::isProfile($value)) {
+          $profiles[] = ['source' => 'region', 'uuid' => $uuid, 'prop' => $prop];
+        }
+      }
+    }
+    self::assertCount(2, $profiles);
+    self::assertEqualsCanonicalizing($profiles, $links['same_as']['links']);
   }
 
   /**

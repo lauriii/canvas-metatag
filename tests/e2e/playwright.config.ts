@@ -61,8 +61,9 @@ export default defineConfig({
     { name: 'compose-firefox', testMatch: 'compose.spec.ts', dependencies: ['host-contract'], use: { browserName: 'firefox', viewport: use.viewport } },
     { name: 'compose-webkit', testMatch: 'compose.spec.ts', dependencies: ['host-contract'], use: { browserName: 'webkit', viewport: use.viewport } },
     { name: 'schema-kinds', testMatch: 'schema-kinds.spec.ts', dependencies: ['host-contract'], use },
-    // The publisher (describe-the-publisher): a seed with a footer of links
-    // on the home page, which would change every other spec's checks.
+    // The publisher (describe-the-publisher): a seed with a footer of two
+    // components in a page region and a video link on the home page, which
+    // would change every other spec's checks.
     { name: 'publisher', testMatch: 'publisher.spec.ts', dependencies: ['host-contract'], use },
     {
       name: 'schema-templates',

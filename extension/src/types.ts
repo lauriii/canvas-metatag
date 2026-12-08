@@ -152,10 +152,17 @@ export interface Address {
   country: string;
 }
 
+/** A link prop of a component that renders with the front page. */
+export interface FollowedLink {
+  source: 'region' | 'front_page';
+  uuid: string;
+  prop: string;
+}
+
 export interface IdentityLinks {
-  /** `hosts`: of the links ticked by hand, off the profile list. */
-  same_as?: { source: 'region' | 'front_page'; uuid: string; props: string[]; hosts?: string[] };
-  email?: { source: 'region' | 'front_page'; uuid: string; prop: string };
+  /** At most 30 links. `hosts`: of the links ticked by hand, off the profile list. */
+  same_as?: { links: FollowedLink[]; hosts?: string[] };
+  email?: FollowedLink;
 }
 
 /** A component that renders with the front page, and its links (administrators). */

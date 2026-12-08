@@ -375,15 +375,27 @@ page at once.
 **Profiles** are the publisher's own pages elsewhere: on networks, code hosts
 and knowledge bases. They tell search engines that those pages are the same
 publisher, so they never include a partner, a client, a credit or a policy
-page. Profiles and the email can follow the links of a component that renders
-with the front page, such as the footer, so that they never drift from it:
-the link button by Profiles lists each component's links with a tick. Links
-to pages on hosts of a short list (`data/profile-hosts.json`) come ticked;
-others wait for a tick; links on this site, a network's own home page (a
-theme's placeholder icon) and email links are never offered as profiles. A ticked link later
-pointed at another site drops out until it is ticked again.
-When typed profiles differ from the footer's profile links, Checks says so and
-offers "Use the footer's profiles". A copyright line on the front page or in a
+page. Profiles can follow the links of any components that render with the
+front page, so that they never drift from them, and the email can follow one
+email link. The link button by Profiles opens one list of ticks, grouped by
+where the links are ("On every page", "On your home page"), one tick per
+profile address even when the header and the footer both link it, and one
+"Follow" for them all. The site's profile links are the pages on hosts of a
+short list (`data/profile-hosts.json`) in the page regions (the header and
+footer, in practice), or on the front page while no region has one: while
+nothing is followed they come ticked, and once Profiles follow links only the
+followed ones do, so a link unticked on purpose stays unticked. Others, such
+as a partner's site or a video on the home page, wait for a tick; links on
+this site, a network's own home page (a theme's placeholder icon) and email
+links are never offered as profiles. A ticked link later pointed at another
+site drops out until it is ticked again.
+When typed profiles miss one of the site's profile links, Checks names it, by
+where it is, and offers "Use these profiles" (follow them), or "Add these
+profiles" when following would drop a typed profile the site does not link.
+A typed profile the site does not link is never reported. While no profile
+ships, nothing is counted: the good-to-know identity row, and Profiles, name
+the site's profile links with "Use these profiles", and nothing is claimed
+until you use it and save. A copyright line on the front page or in a
 page region (a line that starts "© 2025–2026 Example Ventures Inc.")
 proposes the legal name, stored only once you choose "Use it". A front page save that changes a
 followed link updates every page; one that does not leaves them cached.

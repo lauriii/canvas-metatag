@@ -25,8 +25,8 @@ use Symfony\Component\HttpFoundation\RequestStack;
 /**
  * Identity values that follow the site's own components.
  *
- * Profiles and email may follow the link props of a component that renders
- * with the front page: in a page region, or on the front page itself
+ * Profiles may follow link props of any components that render with the
+ * front page, and email one: in a page region, or on the front page itself
  * (site-seo "Profiles and email can follow the site's components"). What
  * they give is kept per language under one cache tag, which is invalidated
  * only when a save changes it: heads depend on that tag, never on the front
@@ -185,14 +185,14 @@ final class Publisher implements EventSubscriberInterface {
    */
   public static function followed(array $components, array $links): array {
     $out = [];
+    $followed = [...$links['same_as']['links'] ?? [], ...isset($links['email']) ? [$links['email']] : []];
     foreach ($components as $component) {
       $props = [];
       $follows = FALSE;
-      foreach (['same_as' => 'props', 'email' => 'prop'] as $kind => $key) {
-        $link = $links[$kind] ?? NULL;
-        if (is_array($link) && ($link['source'] ?? NULL) === $component['source'] && ($link['uuid'] ?? NULL) === $component['uuid']) {
+      foreach ($followed as $link) {
+        if ($link['source'] === $component['source'] && $link['uuid'] === $component['uuid']) {
           $follows = TRUE;
-          $props = [...$props, ...(array) ($link[$key] ?? [])];
+          $props[] = $link['prop'];
         }
       }
       if ($follows) {
@@ -208,7 +208,7 @@ final class Publisher implements EventSubscriberInterface {
   /**
    * What linked identity values give in a language.
    *
-   * @param array{same_as?: array{source: string, uuid: string, props: list<string>}, email?: array{source: string, uuid: string, prop: string}} $links
+   * @param array{same_as?: array{links: list<array{source: string, uuid: string, prop: string}>, hosts?: list<string>}, email?: array{source: string, uuid: string, prop: string}} $links
    *   The identity's links (Values::cleanIdentity()).
    * @param string $langcode
    *   The page's language.
@@ -297,11 +297,15 @@ final class Publisher implements EventSubscriberInterface {
   }
 
   /**
-   * The identity's stored links; none while nothing follows a component.
+   * The identity's links; none while nothing follows a component.
+   *
+   * Cleaned as a page reads them: a link in the earlier shape, from an
+   * import or a recipe, is read as the links it names, and a malformed one
+   * is dropped.
    */
   public function links(): array {
     $links = $this->configFactory->get('canvas_metatag.site')->get('identity.links');
-    return is_array($links) ? $links : [];
+    return is_array($links) && $links !== [] ? Values::cleanIdentity(['links' => $links])[0]['links'] : [];
   }
 
   /**
@@ -533,14 +537,20 @@ final class Publisher implements EventSubscriberInterface {
     }
     $out = [];
     if (isset($links['same_as'])) {
-      $found = $by[$links['same_as']['source'] . ':' . $links['same_as']['uuid']] ?? [];
+      // One URL per profile address, as the dialog compares them (its
+      // comparable()): without the scheme, a leading "www." or a trailing
+      // slash, the host in lower case and the path as written.
       $out['same_as'] = [];
-      foreach ($links['same_as']['props'] as $prop) {
-        if (!empty($found[$prop]['offered']) && self::ships($found[$prop], $links['same_as']['hosts'] ?? [])) {
-          $out['same_as'][] = $found[$prop]['url'];
+      foreach ($links['same_as']['links'] as $link) {
+        $found = $by[$link['source'] . ':' . $link['uuid']][$link['prop']] ?? [];
+        if (!empty($found['offered']) && self::ships($found, $links['same_as']['hosts'] ?? [])) {
+          $bare = (string) preg_replace('#^[a-z][a-z0-9+.-]*://#i', '', trim($found['url']));
+          $cut = strcspn($bare, '/?#');
+          $key = rtrim((string) preg_replace('/^www\./', '', mb_strtolower(substr($bare, 0, $cut))) . substr($bare, $cut), '/');
+          $out['same_as'][$key] ??= $found['url'];
         }
       }
-      $out['same_as'] = array_values(array_unique($out['same_as']));
+      $out['same_as'] = array_values($out['same_as']);
     }
     if (isset($links['email'])) {
       $found = $by[$links['email']['source'] . ':' . $links['email']['uuid']][$links['email']['prop']] ?? [];

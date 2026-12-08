@@ -1275,9 +1275,9 @@ final class ApiTest extends CanvasKernelTestBase {
       'subtype' => 'Store',
       'links' => [
         'same_as' => [
-          'source' => 'front_page',
-          'uuid' => '22222222-2222-4222-8222-222222222222',
-          'props' => ['footerProfile'],
+          'links' => [
+            ['source' => 'front_page', 'uuid' => '22222222-2222-4222-8222-222222222222', 'prop' => 'footerProfile'],
+          ],
         ],
       ],
     ];

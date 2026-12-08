@@ -936,9 +936,9 @@ describe('reducer', () => {
     expect(run(reset, { type: 'scope', scope: 'site' }).undo).toBeNull();
   });
 
-  it("linking Profiles keeps an unsaved Email link (the footer's profiles fix)", () => {
+  it('linking Profiles keeps an unsaved Email link ("Use these profiles")', () => {
     const email = { source: 'front_page', uuid: 'f1', prop: 'mail' };
-    const sameAs = { source: 'front_page', uuid: 'f1', props: ['first'] };
+    const sameAs = { links: [{ source: 'region', uuid: 'f2', prop: 'href' }] };
     const state = run(
       ready(),
       { type: 'scope', scope: 'site' },
@@ -1820,6 +1820,12 @@ describe('footer and strips', () => {
       actions: ['goto', 'discard', 'save'],
       labels: { save: 'Save and apply' },
     });
+    // Two bad lines of one field are one field to fix.
+    expect(at(run(dirty, { type: 'errors', scope: 'site', fields: { 'identity.same_as.0': 'Line 1 is not a full address.', 'identity.same_as.1': 'Line 2 is not a full address.' } })).text).toBe('1 field needs attention');
+    // A jump that came with an edit (a Checks fix) keeps Discard and Save;
+    // a jump alone is answered by the field it focuses.
+    expect(at(run(dirty, { type: 'flash', flash: 'Moved to Profiles' }))).toEqual(at(dirty));
+    expect(at(run(site, { type: 'flash', flash: 'Moved to Profiles' }))).toEqual({ dot: 'info', text: 'Moved to Profiles', actions: [] });
     expect(at(run(dirty, edit('values.robots.noindex', true, 'site')))).toEqual(
       {
         dot: 'warn',

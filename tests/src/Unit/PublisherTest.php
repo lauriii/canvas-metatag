@@ -100,8 +100,8 @@ final class PublisherTest extends UnitTestCase {
   /**
    * An editor who may not change Site reads only what the identity follows.
    *
-   * The followed links, with the component's label for "From the footer";
-   * no other component, link or legal name.
+   * The followed links, with the component's label kept in the payload; no
+   * other component, link or legal name.
    */
   public function testFollowed(): void {
     $link = fn (string $prop, string $url, ?string $email = NULL): array => [
@@ -123,8 +123,9 @@ final class PublisherTest extends UnitTestCase {
       'legal' => 'Humanify Oy',
     ];
     $header = ['uuid' => 'h1', 'label' => 'Header'] + $footer;
+    $other = ['uuid' => 'o1', 'label' => 'Other'] + $footer;
     $links = [
-      'same_as' => ['source' => 'region', 'uuid' => 'f1', 'props' => ['first']],
+      'same_as' => ['links' => [['source' => 'region', 'uuid' => 'f1', 'prop' => 'first']]],
       'email' => ['source' => 'region', 'uuid' => 'f1', 'prop' => 'mail'],
     ];
     self::assertSame([
@@ -139,6 +140,20 @@ final class PublisherTest extends UnitTestCase {
     // A followed component whose links are gone keeps its label.
     self::assertSame([['links' => [], 'legal' => NULL] + $footer], Publisher::followed([['links' => []] + $footer], $links));
     self::assertSame([], Publisher::followed([$header, $footer], []));
+    // Profiles that follow links in two components: each gives only its
+    // followed link.
+    $two = [
+      'same_as' => [
+        'links' => [
+          ['source' => 'region', 'uuid' => 'h1', 'prop' => 'second'],
+          ['source' => 'region', 'uuid' => 'f1', 'prop' => 'first'],
+        ],
+      ],
+    ];
+    self::assertSame([
+      ['links' => [$footer['links'][1]], 'legal' => NULL] + $header,
+      ['links' => [$footer['links'][0]], 'legal' => NULL] + $footer,
+    ], Publisher::followed([$header, $other, $footer], $two));
   }
 
 }
