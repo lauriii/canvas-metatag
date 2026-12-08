@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import textCases from '../../tests/fixtures/text-cases.json';
 import vagueFile from '../../data/vague-words.json';
 import { ApiError } from './api';
-import { EMPTY_SCHEMA, REGISTRY, RULES } from './data.test-helper';
+import { EMPTY_SCHEMA, REGISTRY, RULES, britishDates } from './data.test-helper';
 import type { EditorToken } from './host';
 import {
   type HomeTitle,
@@ -1708,6 +1708,8 @@ describe('pending changes', () => {
 // What the shell says.
 
 describe('footer and strips', () => {
+  britishDates();
+
   const at = (state: State) => footer(state);
 
   it('target: published, unpublished, draft, translation draft', () => {
@@ -2139,6 +2141,8 @@ describe('footer and strips', () => {
 // What the components lean on.
 
 describe('what previews and rows say', () => {
+  britishDates();
+
   it('an address reads as a breadcrumb', () => {
     expect(breadcrumb('https://www.example.com/blog/hello%20world')).toEqual(['www.example.com', 'blog', 'hello world']);
     expect(breadcrumb('https://www.example.com/')).toEqual(['www.example.com']);

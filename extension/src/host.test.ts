@@ -669,7 +669,7 @@ describe('the editor document', () => {
       selectors.push(selector);
       return {
         contentDocument: {
-          body: { innerText: 'x'.repeat(30000) },
+          body: { innerText: 'x'.repeat(30000), querySelectorAll: () => [] },
           // No <main>: the whole body is the page text.
           querySelector: () => null,
           querySelectorAll: (inner: string) =>
@@ -690,6 +690,7 @@ describe('the editor document', () => {
     expect(facts.images).toHaveLength(25);
     expect(facts.images?.[0]).toBe('/sites/default/files/photo-0.jpg?itok=abc');
     expect(facts.text).toHaveLength(20000);
+    expect(facts.times).toEqual([]);
   });
 
   it('readFacts() takes the page text from <main> when the theme has one', () => {
@@ -699,11 +700,36 @@ describe('the editor document', () => {
       contentDocument: {
         body: { innerText: 'Skip to main content\nStatus message\nPricing' },
         querySelector: (inner: string) =>
-          inner === 'main' ? { innerText: 'Pricing' } : null,
+          inner === 'main' ? { innerText: 'Pricing', querySelectorAll: () => [] } : null,
         querySelectorAll: () => [],
       },
     });
     expect(host.readFacts()!.text).toBe('Pricing');
+  });
+
+  it('readFacts() reads the datetime of the time elements in the same text', () => {
+    const fake = fakeWindow();
+    const host = createHost(fake.win);
+    const time = (datetime: string | null) => ({ getAttribute: (name: string) => (name === 'datetime' ? datetime : null) });
+    const inMain = [time('2027-02-12T16:00:00Z'), time(null), ...Array.from({ length: 60 }, () => time('2027-02-13'))];
+    const page = (main: boolean) => ({
+      contentDocument: {
+        // Outside <main>: never read while there is one.
+        body: { innerText: 'Header 2027', querySelectorAll: (inner: string) => (inner === 'time' ? [time('2027-01-01')] : []) },
+        querySelector: (inner: string) => (main && inner === 'main' ? { innerText: 'Doors open', querySelectorAll: (inner: string) => (inner === 'time' ? inMain : []) } : null),
+        querySelectorAll: () => [],
+      },
+    });
+    fake.editorDocument.querySelector = () => page(true);
+    const times = host.readFacts()!.times!;
+    // No datetime attribute: skipped; at most 50.
+    expect(times).toHaveLength(50);
+    expect(times[0]).toBe('2027-02-12T16:00:00Z');
+    expect(times[1]).toBe('2027-02-13');
+    expect(times).not.toContain('2027-01-01');
+    // No <main>: the body's.
+    fake.editorDocument.querySelector = () => page(false);
+    expect(host.readFacts()!.times).toEqual(['2027-01-01']);
   });
 });
 

@@ -191,6 +191,14 @@ verdicts, live while typing, and its checks: text that is not on the page can
 be left out until it is. On a plain web page one item can be what the page is
 mainly about.
 
+A date counts as on the page however the page writes it: the month in words
+or in digits, day or month first, with a weekday, an ordinal ("the 12th of
+February") or the year, either end of a range, or a `time` element. The time
+of day is not compared. A date that is not found is named in the site's date
+words. Not read: a page in a script without spaces between words, Korean, and
+digits other than 0–9, unless the page marks the date with a `time` element;
+and a date shown outside the page's main region.
+
 For experts, **Output › Add details** adds JSON to the module's own items: the
 page's main thing, the page itself, or (at Site scope) the site's identity.
 Details merge at any depth; the page's own values always win, per value, and

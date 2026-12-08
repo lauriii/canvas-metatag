@@ -27,7 +27,7 @@ export const PAGES = {
   about: { id: 3, title: 'About us', path: './about', translatedTitle: 'Tietoa meistä' },
   // No main heading, a small image, and a stored title that is too long and
   // names the site twice.
-  checks: { id: 4, title: 'Checks', path: './checks' },
+  checks: { id: 4, title: 'Checks', path: './checks', heading: 'A section heading', headingUuid: '9d2e4c71-5a3b-4f60-8e17-2c6b0a9d4f02' },
   // Its published SEO title's main part is "Published title". No description.
   stored: { id: 5, title: 'Stored', path: './stored', seoTitle: 'Published title' },
   /** Described as a Movie, which the registry does not have. */

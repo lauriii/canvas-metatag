@@ -5,7 +5,7 @@ import { useApp } from '../App';
 import { counted, descriptionSource, foreignForm, homeNameSentence, leavingNameSentence, meter, setPath, wellFormed, writtenRows } from '../model';
 import { AI_USE, AI_USE_FROM, aiUseNotYet, dayWords, isStopDate, today } from '../tags';
 import type { Robots, Scope, SuggestField } from '../types';
-import { Field, useHeld } from './Field';
+import { Field, useDayInput, useHeld } from './Field';
 import { SearchPreview } from './Previews';
 import { Disclosure, List, NavRow, Row } from './SettingsList';
 import { SuggestIcon, TextSuggest } from './Suggest';
@@ -77,34 +77,17 @@ function StopInput(props: { id: string; describedBy?: string; invalid: boolean; 
   const [date, time] = props.value.split('T');
   const commit = (nextDate: string, nextTime: string) =>
     props.set(nextDate ? (nextTime ? `${nextDate}T${nextTime}` : nextDate) : undefined);
-  // Not a controlled input: a date being retyped (one part cleared) reads
-  // as empty, and writing that back would clear every part. The stop date
-  // and its time stay until the date is whole again, or all of it is
-  // cleared; a change from elsewhere (Reset) is shown once focus is away.
-  const dateInput = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    const input = dateInput.current;
-    if (input && input.value !== (date ?? '') && document.activeElement !== input) input.value = date ?? '';
-  }, [date]);
+  // The stop date and its time stay while the date is retyped.
+  const day = useDayInput(date ?? '', (nextDate) => commit(nextDate, time ?? ''));
   return (
     <span className="seo-stop">
       <input
-        ref={dateInput}
+        {...day}
         id={props.id}
-        type="date"
         className="seo-input"
-        defaultValue={date ?? ''}
         disabled={props.disabled}
         aria-invalid={props.invalid || undefined}
         aria-describedby={props.describedBy}
-        onChange={(event) => {
-          if (event.target.value === '' && event.target.validity.badInput) return;
-          commit(event.target.value, time ?? '');
-        }}
-        onBlur={(event) => {
-          // Left half typed: back to the stored date.
-          if (event.target.validity.badInput) event.target.value = date ?? '';
-        }}
       />
       {/* A time of day once there is a day: no empty box at rest. */}
       {date && (
