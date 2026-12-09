@@ -174,18 +174,22 @@ final class MetatagCoexistenceTest extends CanvasKernelTestBase {
 
     // The Page data form: no input of the Metatag module, whose title would
     // edit a value that no longer renders, and no built-in search preview.
-    // Canvas's own description and image inputs stay.
+    // Which of Canvas's own inputs stay is PageDataFormTest's.
     $this->setUpCurrentUser(permissions: ['access content', 'view media', Page::EDIT_PERMISSION, 'edit canvas metatag']);
     $form = $this->container->get('entity.form_builder')->getForm(Page::load($page->id()));
     self::assertFalse($form['metatags']['#access']);
     self::assertFalse($form['metatags']['widget'][0]['basic']['title']['#access']);
     self::assertFalse($form['seo_settings']['serp_preview']['#access']);
-    self::assertNotFalse($form['seo_settings']['description']['#access'] ?? TRUE);
-    self::assertNotFalse($form['seo_settings']['image']['#access'] ?? TRUE);
     $layout = self::decodeResponse($this->request(Request::create('/canvas/api/v0/layout/canvas_page/' . $page->id())));
     $names = array_keys($layout['entity_form_fields']);
     self::assertSame([], array_values(array_filter($names, static fn (string $name): bool => str_starts_with($name, 'metatags'))));
     self::assertContains('description[0][value]', $names);
+
+    // The same for an editor who may not edit SEO settings.
+    $this->setUpCurrentUser(permissions: ['access content', 'view media', Page::EDIT_PERMISSION]);
+    $form = $this->container->get('entity.form_builder')->getForm(Page::load($page->id()));
+    self::assertFalse($form['metatags']['#access']);
+    self::assertFalse($form['seo_settings']['serp_preview']['#access']);
   }
 
   /**

@@ -62,6 +62,22 @@ module emits no head either: those show the title only. Canvas's own search
 preview in Page data is hidden too, because it cannot know the title's ending;
 the dialog has its own.
 
+A page's SEO is edited in one place, the SEO dialog. For an editor with "Edit
+SEO settings in Canvas", Canvas's Page data shows one line in place of its
+"SEO settings" section, "Search and sharing settings for this page are in
+SEO.", and an "Open SEO" button that opens the dialog. Canvas's description
+input is hidden there: the dialog's Description is that same field, saved
+with Page data. Canvas's image input is hidden too while the page has no
+image of its own. A page that already has one (set before the module, or by
+an editor without the permission) keeps the input, described as "Shared when
+no image is chosen in SEO.", until the image is removed; nothing stored is
+changed. If Canvas stops opening the dialog from the button, the section says
+SEO is under Extensions and the description input shows again. Editors
+without the permission keep Canvas's section and its inputs, the only ones
+they can reach. A site that shows pages' Canvas images elsewhere (a View of
+pages, for example) gets an image for a page without one only from those
+editors: SEO editors set the share image in the dialog.
+
 If building the head fails (an invalid site timezone, an incompatible Canvas
 version), the page is served with core's head and the error is logged under
 `canvas_metatag`.
@@ -573,7 +589,9 @@ structural check.
   including unpublished drafts, to the AI provider.
 
 Canvas shows the SEO button to every editor; without the first permission the
-dialog says so.
+dialog says so. No role gets "Edit SEO settings in Canvas" on install: until a
+site builder grants it, only administrators edit SEO, and other editors keep
+Canvas's own "SEO settings" section in Page data.
 
 The API accepts browser sessions only (no bearer tokens). The permissions gate
 the dialog and its API. Reading the stored field (for example through JSON:API)

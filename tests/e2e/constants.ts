@@ -240,6 +240,15 @@ export const UI = {
     heading: 'SEO is not available',
     text: "You don't have permission to edit SEO settings.",
   },
+  /** What an SEO editor's Page data says in place of Canvas's SEO section. */
+  pageData: {
+    line: 'Search and sharing settings for this page are in SEO.',
+    open: 'Open SEO',
+    where: "Find SEO under Extensions, in the editor's left sidebar.",
+    image: 'Shared when no image is chosen in SEO.',
+    // The description field's screen reader description, at page scope.
+    description: 'Saved and translated with the page.',
+  },
   /** What an empty description means on a headless site, in every place. */
   noDescriptionSent: 'No description sent. The frontend decides what to show.',
   output: {

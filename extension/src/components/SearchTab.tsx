@@ -603,9 +603,10 @@ export function SearchTab() {
           scope="target"
           path="description"
           label="Description"
-          source={derived ? descriptionSource(view.facts.description) : 'Also in Page data'}
+          // One input, the page's own field: nothing to name when typed.
+          source={derived ? descriptionSource(view.facts.description) : null}
           // Said before any issue: nothing here fixes it now.
-          explain={foreign ? "Page data shows another language's version now, so this description can't be changed here." : undefined}
+          explain={foreign ? "Canvas is editing another language's version of this page. Switch the editor to this language to change it." : undefined}
           meter={descriptionLength}
           onSuggest={foreign ? undefined : () => setSuggesting('description')}
           after={tray('description')}
@@ -621,7 +622,7 @@ export function SearchTab() {
                 disabled={field.disabled}
                 readOnly={foreign}
                 aria-describedby={field.describedBy}
-                aria-description="The same field as Page data. Translated with the page."
+                aria-description="Saved and translated with the page."
                 value={typing ?? live}
                 placeholder={derived ? view.facts.description?.value : undefined}
                 onFocus={() => setTyping(live)}
