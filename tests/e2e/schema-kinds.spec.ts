@@ -100,10 +100,11 @@ test('a venue without a country: the verdict adds it, the picker finds it by its
     'Country',
   ]);
   // What the venue misses is said once, under what it reads as, and so is
-  // what the page does not show: one line each, none under the parts.
+  // what the page does not show: one line each, none under the parts. The
+  // address is looked for once, as the venue's.
   await expect(opened.locator('.seo-group-gap > *')).toHaveText([
     'Add the country, so the address can be used.',
-    "Couldn't find “Riverside Hall”, “Mill Road 4” and “Tampere” on this page.",
+    "Couldn't find “Riverside Hall” and the venue's address on this page.",
   ]);
   await expect(opened.locator('.seo-group-parts .seo-guide-slot[data-open]')).toHaveCount(0);
   await page.keyboard.press('Escape');
@@ -128,7 +129,8 @@ test('a venue without a country: the verdict adds it, the picker finds it by its
   await page.keyboard.press('Enter');
   await expect(country).toBeFocused();
   await expect(country).toHaveText(/Finland/);
-  await expect(venueSheet.locator('.seo-reads-as')).toHaveText('Reads as: Riverside Hall, Tampere');
+  // With its country the address can be used: the name and the whole address.
+  await expect(venueSheet.locator('.seo-reads-as')).toHaveText('Reads as: Riverside Hall, Mill Road 4, Tampere, Finland');
 
   // At 200 % zoom the sheet reflows; nothing scrolls sideways or is cut off.
   await zoom(page, '50%');
@@ -275,11 +277,22 @@ test('opening hours: a week by keyboard, focus never lost, reflowing at 200 % zo
   expect((await wednesday.boundingBox())!.height).toBeLessThan(30);
   await zoom(page, '');
 
-  // A special day: added, it takes focus, named by its visible date.
+  // A special day: added, it takes focus, named by its date as the dialog
+  // writes every date (the test site has no country).
   await week.getByLabel('A special day').fill('2026-12-24');
   await button(frame, 'Add a special day').click();
-  await expect(week.getByRole('combobox', { name: '24 Dec 2026 status' })).toBeFocused();
-  await expect(week.locator('.seo-special')).toContainText('24 Dec 2026');
+  await expect(week.getByRole('combobox', { name: 'Dec 24, 2026 status' })).toBeFocused();
+  await expect(week.locator('.seo-special')).toContainText('Dec 24, 2026');
+  // The same day again: not added, and said why.
+  await week.getByLabel('A special day').fill('2026-12-24');
+  await expect(button(frame, 'Add a special day')).toBeDisabled();
+  await expect(week.getByLabel('A special day')).toHaveAccessibleDescription('Dec 24, 2026 is already listed.');
+  // Under its input as any field's guidance: 6 px, not the sheet's row gap.
+  const listed = week.getByText('Dec 24, 2026 is already listed.');
+  const input = (await week.getByLabel('A special day').boundingBox())!;
+  const gap = (await listed.boundingBox())!.y - input.y - input.height;
+  expect(Math.round(gap)).toBe(6);
+  await week.getByLabel('A special day').fill('');
 
   // The focused control may show a tooltip: the first Escape closes it.
   await page.keyboard.press('Escape');

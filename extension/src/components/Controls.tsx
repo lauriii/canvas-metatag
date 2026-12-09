@@ -23,6 +23,7 @@ import {
   rangesError,
   toggleSaid,
 } from '../controls';
+import { dateLocale } from '../readback';
 import { Guide } from './Field';
 import { Btn, IconBtn } from './ui';
 import type { InputProps } from './Value';
@@ -295,8 +296,12 @@ export function DurationInput(props: InputProps & { label: string }) {
 
 type Status = 'open' | 'closed' | 'all';
 
-/** A special day by its visible date: "24 Dec 2026". */
-const dayName = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+/**
+ * A special day by its date, as the dialog writes every date ("Dec 24, 2026",
+ * "24 Dec 2026"). The sheet opens once the state has said the server's locale.
+ */
+export const dayName = (date: string) =>
+  new Date(`${date}T12:00:00Z`).toLocaleDateString(dateLocale('en'), { day: 'numeric', month: 'short', year: 'numeric', calendar: 'gregory', numberingSystem: 'latn', timeZone: 'UTC' });
 
 const statusOf = (ranges: Range[] | undefined): Status =>
   !ranges?.length ? 'closed' : ranges.length === 1 && ranges[0][0] === ALL_DAY[0] && ranges[0][1] === ALL_DAY[1] ? 'all' : 'open';
@@ -489,6 +494,9 @@ export function WeekEditor(props: { label: string; value: string; disabled: bool
     );
   };
   const [newDate, setNewDate] = useState('');
+  // A day already listed is not added again: said under the date.
+  const listed = !!week.dated[newDate];
+  const listedId = useId();
   const line = props.value ? hoursLine(week) : '';
   // A day being set is not what the week reads as yet: it says what it
   // waits for instead of what is stored ("Monday: add the times.").
@@ -535,8 +543,8 @@ export function WeekEditor(props: { label: string; value: string; disabled: bool
         );
       })}
       <div className="seo-special-add">
-        <input className="seo-input" type="date" aria-label="A special day" value={newDate} disabled={props.disabled} onChange={(event) => setNewDate(event.target.value)} />
-        <Btn variant="outline" disabled={props.disabled || !newDate || !!week.dated[newDate]} onClick={() => {
+        <input className="seo-input" type="date" aria-label="A special day" aria-describedby={listed ? listedId : undefined} value={newDate} disabled={props.disabled} onChange={(event) => setNewDate(event.target.value)} />
+        <Btn variant="outline" disabled={props.disabled || !newDate || listed} onClick={() => {
           store({ ...week, dated: { ...week.dated, [newDate]: [] } });
           setNewDate('');
           // The button is disabled once the day is added: the new day takes focus.
@@ -545,6 +553,7 @@ export function WeekEditor(props: { label: string; value: string; disabled: bool
           Add a special day
         </Btn>
       </div>
+      {listed && <Guide id={listedId}>{dayName(newDate)} is already listed.</Guide>}
     </div>
   );
 }

@@ -30,6 +30,8 @@ export interface PageFacts {
   text: string;
   /** The file names of the images it shows, at most 50. */
   images?: string[];
+  /** The `datetime` of the `time` elements in the same text, at most 50. */
+  times?: string[];
 }
 
 export interface HostChange {
@@ -458,6 +460,10 @@ export function createHost(win: Window = window): Host {
             .slice(0, 50)
             .map((image) => image.currentSrc || image.getAttribute('src') || '')
             .filter(Boolean),
+          // The machine-readable form of the dates it shows.
+          times: Array.from(content.querySelectorAll('time'), (time) => time.getAttribute('datetime'))
+            .filter((value): value is string => !!value)
+            .slice(0, 50),
         };
       } catch {
         return null;

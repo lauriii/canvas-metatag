@@ -575,20 +575,9 @@ async function openPage(id) {
   await go(`/canvas/editor/canvas_page/${id}`);
   await page.getByTestId('canvas-publish-review').waitFor({ timeout: 90_000 });
   await page.waitForFunction((want) => window.drupalSettings?.canvas?.store?.getState().pageDataOwner?.entityId === want, String(id), { timeout: 90_000 });
-  await page.locator('button').filter({ hasText: /^SEO settings$/ }).first().waitFor({ timeout: 30_000 });
-  await foldPageSeo();
+  // Page data is built: its one line points to the SEO dialog.
+  await page.getByText('Search and sharing settings for this page are in SEO.', { exact: true }).waitFor({ timeout: 30_000 });
   await previewImages();
-}
-
-/**
- * Folds Canvas's own "SEO settings" of a page's Page data panel: one SEO
- * screen on camera, the module's. Canvas opens it again after a publish.
- */
-async function foldPageSeo() {
-  const own = page.locator('button[aria-expanded="true"]').filter({ hasText: /^SEO settings$/ }).first();
-  if (!(await own.count())) return;
-  await own.click();
-  await page.locator('button[aria-expanded="false"]').filter({ hasText: /^SEO settings$/ }).first().waitFor({ timeout: 10_000 });
 }
 
 async function openTemplate(bundle, id) {
@@ -676,8 +665,6 @@ async function closeReview() {
     await click(panel.getByLabel('Close'), { after: 300 }).catch(() => undefined);
   }
   await panel.waitFor({ state: 'hidden', timeout: 15_000 }).catch(() => undefined);
-  // On a page, in the same moment as the review panel closes.
-  await foldPageSeo().catch(() => undefined);
 }
 
 // ---------------------------------------------------------------------------

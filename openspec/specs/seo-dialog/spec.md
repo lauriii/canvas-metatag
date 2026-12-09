@@ -206,16 +206,21 @@ where its preview is, when the tab or the scope changes.
 
 The Search view MUST open with a search result at true size: the site's logo, or
 its first letter, and name, the page's address as a breadcrumb, then the title
-and the description, cut where a result on a phone cuts them. It MUST follow
-typing. Its address MUST use Canvas's live URL alias while that differs from
-the saved one. With no description, it MUST say who chooses the text instead.
-Its accessible name MUST end with the description, or with the sentence shown
-in its place.
+and the description, cut where a result may cut them. It MUST follow typing.
+Its address MUST use Canvas's live URL alias while that differs from the saved
+one. With no description, it MUST say who chooses the text instead. Its
+accessible name MUST end with the description, or with the sentence shown in
+its place.
 
 #### Scenario: Typing a title
 
 - **WHEN** an editor types "Pricing plans" into the title of a page whose ending is the site's name "Example"
 - **THEN** the preview MUST show "Pricing plans | Example"
+
+#### Scenario: The preview and the field agree
+
+- **WHEN** an editor types a description wider than one desktop line but within three phone lines
+- **THEN** the field MUST say "May be cut off after" its last words that fit, and the preview MUST end with those words and "…"
 
 #### Scenario: A page under another
 
@@ -427,15 +432,22 @@ settings, the field MUST offer "Edit", which leads to that setting in Site.
 ### Requirement: A page's description is Canvas's own field
 
 At page scope the Description field MUST be Canvas's Page data description,
-labelled "Also in Page data". While it has focus, the previews MUST follow it
-and nothing MUST be sent. On blur, or Ctrl/Cmd+Enter, the text MUST be handed
-to Canvas once, which saves it with its Page data. When Canvas cannot take it,
-the field MUST return to Canvas's value.
+the only input an SEO editor has while Page data points to the dialog, and
+it MUST NOT name Page data as another place to edit it. While it has focus,
+the previews MUST follow it and nothing MUST be sent. On blur, or
+Ctrl/Cmd+Enter, the text MUST be handed to Canvas once, which saves it with
+Page data. When Canvas cannot take it, the field MUST return to Canvas's
+value.
 
 #### Scenario: Typing a description
 
 - **WHEN** an editor types a new description and leaves the field
 - **THEN** Canvas's Page data description MUST hold the text, and Canvas MUST save it at most twice, never once per key
+
+#### Scenario: One place for the description
+
+- **WHEN** an editor with `edit canvas metatag` focuses a page's typed description
+- **THEN** the field MUST NOT say "Also in Page data", and its screen reader description MUST be "Saved and translated with the page."
 
 #### Scenario: A template's description
 
@@ -483,7 +495,8 @@ Undo in the action bar. The next edit, or a scope switch, MUST withdraw an Undo.
 While the title or the description has focus, its field MUST show the resolved
 length and "Fits in results", or "May be cut off after" the last words that fit.
 Length MUST be estimated with the font sizes and widths of search results, for
-desktop and for phones. Unmeasurable text MUST show its character count only.
+desktop and for phones, where a phone result wraps the title and the description
+over several lines. Unmeasurable text MUST show its character count only.
 Length MUST NOT be a warning at rest. An empty description MUST say who chooses
 the text instead.
 
@@ -491,6 +504,11 @@ the text instead.
 
 - **WHEN** an editor focuses a title wider than a desktop result
 - **THEN** the field MUST say where it may be cut off
+
+#### Scenario: A description that wraps on phones
+
+- **WHEN** an editor focuses a typed description of 110 characters of plain English, wider than one phone line but within one desktop line
+- **THEN** the field MUST say "Fits in results", and the search preview MUST show the description whole
 
 #### Scenario: An empty description
 
@@ -2912,3 +2930,57 @@ Once the identity has opening hours, the opening hours sheet of a place MUST off
 
 - **WHEN** the identity is open Mon–Fri 09:00–17:00 and an editor presses "Same as Humanify Studio" in a place's hours sheet
 - **THEN** the week MUST read Mon–Fri 09:00–17:00
+
+### Requirement: A special day is named as the dialog writes every date
+
+A special day in opening hours MUST be named by its date in the locale the
+dialog writes every date in (the server's words for the item: its language
+with its region, else the site's country), with a short month: in its row,
+in the name of its status select and in its messages.
+
+#### Scenario: A site with no country
+
+- **WHEN** an editor on an English site with no default country adds 24 December 2026 as a special day
+- **THEN** its row MUST read "Dec 24, 2026" and its status select MUST be named "Dec 24, 2026 status"
+
+#### Scenario: A British site
+
+- **WHEN** the site's default country is the United Kingdom and the editor adds the same day
+- **THEN** its row MUST read "24 Dec 2026" and its status select MUST be named "24 Dec 2026 status"
+
+#### Scenario: A day already listed
+
+- **WHEN** an editor on an English site with no default country types 24 December 2026 again as a special day
+- **THEN** "Add a special day" MUST stay disabled, and the date MUST be described by "Dec 24, 2026 is already listed."
+
+### Requirement: A date retyped keeps its time
+
+While an editor types a date with the keys, a date input with a time of day
+MUST keep the stored date and its time as long as the date is half typed, and
+store the new date with the same time once it is whole. The time MUST be
+cleared only with the date, when the editor empties the whole date.
+
+#### Scenario: Retyping a start
+
+- **WHEN** an Event starts on 9 June 2027 at 19:00 and the editor types 6 June 2027 into Starts with the keys
+- **THEN** Starts MUST be 6 June 2027 at 19:00, and its time box MUST show 19:00
+
+### Requirement: A description the module writes shows its length only
+
+While the description is the one the module writes from the page's own text,
+its focused field MUST show its character count only: never "May be cut off
+after" and never "Fits in results". The editor did not write it, and Checks
+does not ask to shorten it. The search preview MUST still cut it where a
+result may cut it. Once the editor types a description, it MUST be measured as
+any other.
+
+#### Scenario: A long description written from the page
+
+- **WHEN** an editor focuses the empty description of a page whose description the module writes from the body, 158 characters long
+- **THEN** the field MUST show "158 characters" and MUST NOT say "May be cut off after"
+- **AND** the search preview MUST end the description with "…" where a result may cut it
+
+#### Scenario: A typed description
+
+- **WHEN** the editor then types a description wider than one desktop line
+- **THEN** the field MUST say "May be cut off after" its last words that fit

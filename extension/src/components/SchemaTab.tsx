@@ -50,7 +50,7 @@ import { addressComplete, addressLine } from '../publisher';
 import type { SchemaProp, SchemaType, Value, Verdict } from '../types';
 import { type AddressField, addressFields, addressGroupOf, addressPartsSaid, addressSteps, addressValues, detailFrom, detailLookup, factsFor, isolate, isolatedPieces, linkedAddress, partReading, partText, propKind, resolve, sameValue, tagOf, unmarked } from '../values';
 import { CheckRows, DurationInput, Picker, WeekEditor } from './Controls';
-import { Field, Guide, useField, useHeld } from './Field';
+import { Field, Guide, useDayInput, useField, useHeld } from './Field';
 import { Sheet } from './Header';
 import { ImageRow } from './MediaPicker';
 import { Disclosure, List } from './SettingsList';
@@ -108,20 +108,18 @@ function HeldInput(props: InputProps & { kind: 'text' | 'url' | 'number'; label:
 /** A date and a time: the time is the site's own. */
 function DateInput(props: InputProps & { label: string }) {
   const [, date = '', time = ''] = props.value.match(/^(\d{4}-\d\d-\d\d)(?:T(\d\d:\d\d))?/) ?? [];
+  // The date and its time stay while the date is retyped.
+  const day = useDayInput(date, (nextDate) => props.set(nextDate ? nextDate + (time ? `T${time}` : '') : undefined));
   return (
     <div className="seo-pair" data-even="">
       <input
+        {...day}
         id={props.id}
         className="seo-input"
-        type="date"
         aria-invalid={props.invalid || undefined}
         aria-describedby={props.describedBy}
         disabled={props.disabled}
-        value={date}
         onKeyDown={props.onKeyDown}
-        onChange={(event) =>
-          props.set(event.target.value ? event.target.value + (time ? `T${time}` : '') : undefined)
-        }
       />
       <input
         className="seo-input"
