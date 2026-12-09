@@ -632,15 +632,38 @@ async function previewNode(bundle, id) {
   await page.evaluate(() => document.activeElement?.blur());
 }
 
-/** Publishes everything in Review changes (fixture.ts publishAll). */
-async function publishAll() {
+/**
+ * The changes waiting for review, by pointer (with a conflict, Canvas wraps
+ * them in `data`), or null when they could not be read.
+ */
+async function pendingChanges() {
+  const pending = await getJson(page, '/canvas/api/v0/auto-saves/pending').catch(() => null);
+  return pending && (pending.data ?? pending);
+}
+
+/**
+ * Publishes only the change of the page or template on screen, by its row in
+ * Review changes: a draft the scene did not make keeps waiting for review
+ * (fixture.ts publishShown).
+ */
+async function publishShown() {
+  const path = new URL(page.url()).pathname;
+  const pageId = path.match(/\/canvas\/editor\/canvas_page\/(\d+)(?:\/|$)/)?.[1];
+  const bundle = path.match(/\/canvas\/template\/node\/([^/]+)\/full(?:\/|$)/)?.[1];
+  if (!pageId && !bundle) throw new Error(`publish: no page or template on screen at ${path}`);
+  const [type, id, group] = pageId ? ['canvas_page', pageId, 'Pages'] : ['content_template', `node.${bundle}.full`, 'Content templates'];
+  const own = (pending) => Object.entries(pending).filter(([, change]) => change.entity_type === type && String(change.entity_id) === id);
   const trigger = page.getByTestId('canvas-publish-review');
-  for (let i = 0; i < 60; i++) {
-    const pending = await getJson(page, '/canvas/api/v0/auto-saves/pending').catch(() => ({}));
-    const count = Object.keys(pending?.data ?? pending ?? {}).length;
-    if (count && (await trigger.textContent()) === (count === 1 ? 'Review 1 change' : `Review ${count} changes`)) break;
+  // Once Canvas counts every change the server holds, this one among them.
+  let before = {};
+  for (let i = 0; ; i++) {
+    before = (await pendingChanges()) ?? {};
+    const count = Object.keys(before).length;
+    if (own(before).length === 1 && (await trigger.textContent()) === (count === 1 ? 'Review 1 change' : `Review ${count} changes`)) break;
+    if (i >= 60) throw new Error(`publish: no change of ${type} ${id} to publish`);
     await sleep(500);
   }
+  const [[pointer, { label }]] = own(before);
   const panel = page.getByTestId('canvas-publish-reviews-content');
   // A click while the button re-renders (a draft still saving) can be lost: try again.
   for (let attempt = 0; ; attempt++) {
@@ -653,9 +676,35 @@ async function publishAll() {
       log('publish: the review panel did not open, clicking again');
     }
   }
-  await click(page.getByLabel('Select all changes', { exact: true }), { after: 500 });
-  await click(page.getByRole('button', { name: /^Publish \d+ selected/ }), { after: 200 });
-  await page.getByText('All changes published!').waitFor({ timeout: 60_000 });
+  // The selection lasts while the page does: start from none.
+  const publish = panel.getByRole('button', { name: /^(No items selected|Publish \d+ selected)/ });
+  const caption = (await publish.textContent())?.trim();
+  if (caption !== 'No items selected') throw new Error(`publish: changes are already selected (${caption})`);
+  const row = page
+    .getByTestId('pending-change-group')
+    .filter({ has: page.getByLabel(`Select all changes in ${group}`, { exact: true }) })
+    .getByLabel(`Select change ${label}`, { exact: true });
+  // One row with that label, or nothing is guessed.
+  await row.first().waitFor({ timeout: 10_000 }).catch(() => undefined);
+  if ((await row.count()) !== 1) throw new Error(`publish: ${await row.count()} rows for “${label}” in ${group}`);
+  await click(row, { after: 500 });
+  await panel.getByRole('button', { name: 'Publish 1 selected', exact: true }).waitFor({ timeout: 10_000 });
+  await click(publish, { after: 200 });
+  // Gone, and every other change still waiting. A failed read is "not yet":
+  // it says nothing of what was published.
+  for (let i = 0; ; i++) {
+    const now = await pendingChanges();
+    if (now) {
+      const missing = Object.keys(before).filter((key) => key !== pointer && !(key in now));
+      if (missing.length) throw new Error(`publish: also published ${missing.map((key) => before[key].label ?? key).join(', ')}`);
+      if (!own(now).length) {
+        log(`publish: ${label} (${type} ${id}), ${Object.keys(now).length} other changes left waiting`);
+        break;
+      }
+    }
+    if (i >= 120) throw new Error(`publish: ${label} (${type} ${id}) is still waiting`);
+    await sleep(500);
+  }
   return panel;
 }
 
@@ -882,7 +931,7 @@ const SCENES = [
       await stage.scrollIntoViewIfNeeded().catch(() => undefined);
       await spot(seo().getByRole('region', { name: 'Understood as' }), 3200);
       await say('Publish the template, and every product page carries it.', { kicker: k, pos: 'top' });
-      await publishAll();
+      await publishShown();
       await pause(1600);
       await closeReview();
     },
@@ -923,7 +972,7 @@ const SCENES = [
       await click(btn('Back'), { after: 900 });
       await spot(preview, 2000);
       await say('Publish, and the fixed title is live.', { kicker: k, pos: 'top' });
-      await publishAll();
+      await publishShown();
       await pause(1400);
       await closeReview();
       await pause(600);
@@ -988,7 +1037,7 @@ const SCENES = [
       await pause(800);
       await spot(seo().getByTestId('seo-search-preview'), 2800);
       await say('Publish the template, and every event title follows it.', { kicker: k, pos: 'top' });
-      await publishAll();
+      await publishShown();
       await pause(1400);
       await closeReview();
       await pause(400);

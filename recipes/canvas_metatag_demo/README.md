@@ -121,6 +121,11 @@ a fresh site, read the new versions
 (`drush php:eval` over `Component::loadMultiple()`), and replace the old
 `component_version` values in `config/*.yml`.
 
+To take a template or the page template from a site, export it with
+`drush config:export` and copy the file, leaving out `uuid` and `_core`. A
+file saved from `drush config:get` ends in a blank line, which phpcs rejects,
+and CI allows no phpcs errors.
+
 ### Recording under a demo hostname
 
 Share previews and absolute URLs show the host the site is served under. To

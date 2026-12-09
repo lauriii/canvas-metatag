@@ -1,5 +1,5 @@
 import { COMPLEX, UI, USERS } from './constants';
-import { button, expect, graphNode, openSeo, openTemplate, previewNode, publishAll, readHead, seoState, sheet, status, tab, test, writeDraft } from './fixture';
+import { button, expect, graphNode, openSeo, openTemplate, previewNode, publishShown, readHead, seoState, sheet, status, tab, test, writeDraft } from './fixture';
 
 // cspell:ignore Mannerheimintie
 /**
@@ -207,7 +207,7 @@ test('every venue as a place: its address follows the Address field, and follows
     }, { timeout: 30_000 })
     .toBe(true);
   await expect(status(frame)).toContainText(UI.footer.draftTemplate, { timeout: 30_000 });
-  await publishAll(page);
+  await publishShown(page);
   const head = await readHead(visitor, venue.path);
   const place = graphNode(head.jsonLd[0], '#primary');
   expect(place.address).toEqual({

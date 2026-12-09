@@ -12,7 +12,7 @@ import {
   openSeo,
   openTemplate,
   outputRows,
-  publishAll,
+  publishShown,
   readHead,
   scope,
   seoState,
@@ -128,7 +128,7 @@ test('Advanced lists the new rows in order and the published head carries them',
   await expect(frame.getByText(/^· Stops showing after (12 March 2027|March 12, 2027), 14:30$/).filter({ visible: true })).toBeVisible();
   await expect(status(frame)).toContainText(UI.footer.draftPage, { timeout: 30_000 });
 
-  await publishAll(page);
+  await publishShown(page);
   const head = await readHead(visitor, pricing.path);
   expect(head.meta.robots?.[0]).toMatch(/max-video-preview:30, noimageindex, unavailable_after:2027-03-12T14:30:00[+-]\d\d:\d\d$/);
   expect(head.meta[CRAWLER]).toEqual(['ai-grounding:disallowextended', 'ai-training:disallow']);
@@ -155,7 +155,7 @@ test('the site sets AI training, and a page turns it back to Allowed', async ({ 
   await advanced(frame);
   await choose(frame, /AI training$/, 'Allowed');
   await expect(status(frame)).toContainText(UI.footer.draftPage, { timeout: 30_000 });
-  await publishAll(page);
+  await publishShown(page);
   head = await readHead(visitor, pricing.path);
   expect(head.meta[CRAWLER]).toEqual(['ai-grounding:disallowextended']);
 });
@@ -276,7 +276,7 @@ test('a site row reaches a page, which turns it off and publishes', async ({ pag
   await expect(sheet(frame, 'Other tags')).toContainText('Off on this page');
   await button(frame, UI.action.back).click();
   await expect(status(frame)).toContainText(UI.footer.draftPage, { timeout: 30_000 });
-  await publishAll(page);
+  await publishShown(page);
   expect((await readHead(visitor, pricing.path)).meta['dcterms.rights']).toBeUndefined();
   expect((await readHead(visitor, PAGES.about.path)).meta['dcterms.rights']).toEqual(['© Example Co']);
 
@@ -513,7 +513,7 @@ test('a type links its stop date to a date and its rows to fields', async ({ pag
   expect(creator.value?.source).toBeTruthy();
   expect(section).toMatchObject({ attr: 'property', value: { text: 'Insights' } });
 
-  await publishAll(page);
+  await publishShown(page);
   const head = await readHead(visitor, NODES.article.path);
   expect(head.meta['fediverse:creator']).toEqual([NODES.article.byline]);
   expect(head.meta['article:section']).toEqual(['Insights']);
