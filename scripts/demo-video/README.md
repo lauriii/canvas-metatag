@@ -88,7 +88,10 @@ Flags:
    renders its preview twice can show as broken once).
 4. **Record.** The video saves Site settings and publishes the Product
    template, the Visit us page and the Event template, so each scene starts
-   with no changes waiting for review.
+   with no changes waiting for review. Each publish selects only the scene's
+   page or template in Review changes, and the log names it: a draft the
+   recording did not make (of a content item, a region or the brand kit)
+   keeps waiting for review.
 5. **Restore.** At the end, or when a step fails, it writes back every config
    that differs from the snapshot through the entity API, makes a published
    page's earlier revision the default again and deletes the revisions after

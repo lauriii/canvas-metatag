@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-import { type ChecksInput, QUIET, checks, countIssues, dateOnPage, identityGaps, isOwnNode, normal, notYetText, proofWords, rankImages, timeOnPage, verdictText } from './checks';
+import { type ChecksInput, QUIET, checks, countIssues, dateOnPage, identityGaps, isOwnNode, normal, normalDates, notYetText, proofWords, rankImages, timeOnPage, verdictText } from './checks';
 import { setDateLocale } from './readback';
 import policyFile from '../../data/head-tag-policy.json';
 import vagueFile from '../../data/vague-words.json';
@@ -1046,6 +1046,22 @@ describe('rules that need the page preview', () => {
       ['February 12, 18:00'],
       ['12–14 February 2027'],
       ['12-14 Feb 2027'],
+      // A range with weekdays, or in digits: either end.
+      ['Friday 12 – Saturday 13 February 2027'],
+      ['Fri 12 – Sat 13 Feb 2027'],
+      ['Friday 12th – Saturday 13th February 2027'],
+      ['perjantai 12. – lauantai 13. helmikuuta 2027', ['fi']],
+      ['Freitag, 12. – Samstag, 13. Februar 2027', ['de']],
+      ['vendredi 12 – samedi 13 février 2027', ['fr']],
+      ['viernes 12 – sábado 13 de febrero de 2027', ['es']],
+      ['sexta-feira, 12 – sábado, 13 de fevereiro de 2027', ['pt']],
+      ['quinta-feira, 11 – sexta-feira, 12 de fevereiro de 2027', ['pt'], '2027-02-11'],
+      ['lun. 12 – mar. 13 de feb. de 2027', ['es']],
+      ['lun 12 – mar 13 feb 2027', ['it']],
+      ['12.–13.2.2027', ['fi']],
+      ['pe 12.–la 13.2.2027', ['fi']],
+      ['Friday 12 – Saturday 13 February 2027', ['en'], '2027-02-13'],
+      ['12.–13.2.2027', ['fi'], '2027-02-13'],
       ['February 12–14, 2027'],
       ['Friday, February 12'],
       ['12th February'],
@@ -1058,8 +1074,9 @@ describe('rules that need the page preview', () => {
       ['Tickets $15 · February 12, 2027'],
       ['Volume 3 February 12, 2027'],
       ['Doors 19:00 · February 12, 2027'],
-      // A time before a card's line: "00" is not a day.
+      // A time before a card's line: "00" and "30" are not a day.
       ['Doors 19:00 · February 12'],
+      ['Doors 18:30 · February 12'],
       ['Jan 30 – Feb 12, 2027'],
       ['Jan 30 – Feb 12'],
       ['February 5, February 12 and February 19, 2027'],
@@ -1090,11 +1107,17 @@ describe('rules that need the page preview', () => {
       ['Tickets $15 · February 12–14, 2027', ['en'], '2027-02-14'],
       ['Jan 30 – Feb 14, 2027', ['en'], '2027-02-14'],
       ['Join us on the 20th of May 2027.', ['en-GB'], '2027-05-20'],
+      // A time beside a date: the date still counts.
+      ['Doors 18:30, 30 March', ['en'], '2027-03-30'],
+      ['18.30 30.3.2027', ['en'], '2027-03-30'],
+      ['Doors 18:30 · 31 March 2027', ['en'], '2027-03-31'],
+      ['12.11. 2027', ['de'], '2027-11-12'],
+      ['12.11. 27', ['de'], '2027-11-12'],
       // Another script among the locales: English still.
       ['12 February 2027', ['fa', 'th', 'en']],
     ];
     for (const [text, locales = ['en'], value = start] of found) {
-      expect(dateOnPage(value, normal(text), locales), `${value} on “${text}”`).toBe(true);
+      expect(dateOnPage(value, normalDates(text), locales), `${value} on “${text}”`).toBe(true);
     }
     const missed: [string, string[]?, string?][] = [
       // The 2nd, where the page shows the 12th.
@@ -1113,6 +1136,43 @@ describe('rules that need the page preview', () => {
       ['February 12, 18:00', ['en'], '2027-02-18'],
       ['Friday 12 February · 1 pm', ['en'], '2027-02-01'],
       ['13/02/2027', ['en'], '2027-03-02'],
+      // A range with weekdays or in digits: not the day after it, nor another year.
+      ['Friday 12 – Saturday 13 February 2027', ['en'], '2027-02-14'],
+      ['sexta-feira, 12 – sábado, 13 de fevereiro de 2027', ['pt'], '2027-02-14'],
+      ['12.–13.2.2027', ['fi'], '2027-02-14'],
+      ['perjantai 12. – lauantai 13. helmikuuta 2027', ['fi'], '2027-02-14'],
+      ['pe 12.–la 13.2.2027', ['fi'], '2027-02-14'],
+      ['Fri 12 – Sat 13 Feb 2027', ['en'], '2027-02-14'],
+      ['Friday 12th – Saturday 13th February 2027', ['en'], '2027-02-14'],
+      ['Freitag, 12. – Samstag, 13. Februar 2027', ['de'], '2027-02-14'],
+      ['vendredi 12 – samedi 13 février 2027', ['fr'], '2027-02-14'],
+      ['viernes 12 – sábado 13 de febrero de 2027', ['es'], '2027-02-14'],
+      ['lun. 12 – mar. 13 de feb. de 2027', ['es'], '2027-02-14'],
+      ['lun 12 – mar 13 feb 2027', ['it'], '2027-02-14'],
+      ['quinta-feira, 11 – sexta-feira, 12 de fevereiro de 2027', ['pt'], '2027-02-14'],
+      ['Friday 12 – Saturday 13 February 2026'],
+      ['sexta-feira, 12 – sábado, 13 de fevereiro de 2026', ['pt']],
+      ['12.–13.2.2026', ['fi']],
+      ['perjantai 12. – lauantai 13. helmikuuta 2026', ['fi']],
+      ['pe 12.–la 13.2.2026', ['fi']],
+      ['Fri 12 – Sat 13 Feb 2026'],
+      ['Friday 12th – Saturday 13th February 2026'],
+      ['Freitag, 12. – Samstag, 13. Februar 2026', ['de']],
+      ['vendredi 12 – samedi 13 février 2026', ['fr']],
+      ['viernes 12 – sábado 13 de febrero de 2026', ['es']],
+      ['lun. 12 – mar. 13 de feb. de 2026', ['es']],
+      ['lun 12 – mar 13 feb 2026', ['it']],
+      // Only a weekday may stand before a range's second day.
+      ['Room 12, floor 13 February 2027'],
+      // A time's hours and minutes are never a day.
+      ['Doors 18:30 · March 12, 2027', ['en'], '2027-03-30'],
+      ['18:30 March 2027', ['en'], '2027-03-30'],
+      ['Doors 18:30 March 13', ['en'], '2027-03-30'],
+      ['March 18:30, 2027', ['en'], '2027-03-30'],
+      ['Sat 18:30 · March', ['en'], '2027-03-30'],
+      ['13 March 18:30 2027', ['en'], '2027-03-30'],
+      ['klo 18.30, 12. maaliskuuta 2027', ['fi'], '2027-03-30'],
+      ['Thu 18:30 March 2027', ['en'], '2027-03-18'],
       // Another year after a range end, a list, a month or a time.
       ['February 12–14, 2026'],
       ['Feb 12 - 14, 2026'],
@@ -1127,17 +1187,33 @@ describe('rules that need the page preview', () => {
       ['2027年2月12日', ['ja']],
     ];
     for (const [text, locales = ['en'], value = start] of missed) {
-      expect(dateOnPage(value, normal(text), locales), `${value} on “${text}”`).toBe(false);
+      expect(dateOnPage(value, normalDates(text), locales), `${value} on “${text}”`).toBe(false);
     }
     // The accepted looseness: a day and a month with no year, beside other
-    // words; digits in the other order; a number before a day-first date.
-    expect(dateOnPage(start, normal('Page 12, February issue'), ['en'])).toBe(true);
-    expect(dateOnPage('2027-12-02', normal('12/02/2027'), ['en'])).toBe(true);
-    expect(dateOnPage('2027-02-03', normal('Room 3, 12 February 2027'), ['en'])).toBe(true);
+    // words; digits in the other order; a number before a day-first date,
+    // also with a weekday before the range's second day.
+    expect(dateOnPage(start, normalDates('Page 12, February issue'), ['en'])).toBe(true);
+    expect(dateOnPage('2027-12-02', normalDates('12/02/2027'), ['en'])).toBe(true);
+    expect(dateOnPage('2027-02-03', normalDates('Room 3, 12 February 2027'), ['en'])).toBe(true);
+    expect(dateOnPage('2027-02-03', normalDates('Room 3, 12.2.2027'), ['en'])).toBe(true);
+    expect(dateOnPage(start, normalDates('Room 12, Saturday 13 February 2027'), ['en'])).toBe(true);
     // A two-digit year after a month in words is no year: "18:00" reads the same.
-    expect(dateOnPage(start, normal('Fri 12 Feb 26'), ['en'])).toBe(true);
-    // A known gap: a time with minutes that could be a day, before a card's line.
-    expect(dateOnPage(start, normal('Doors 18:30 · February 12'), ['en'])).toBe(false);
+    expect(dateOnPage(start, normalDates('Fri 12 Feb 26'), ['en'])).toBe(true);
+  });
+
+  it('reads a time of day as one word, and a date as normal() does (normalDates)', () => {
+    for (const text of ['12.02.2027', '12.11. 2027', '12.11. 27', '2027-02-12T18:00']) {
+      expect(normalDates(text), text).toBe(normal(text));
+    }
+    expect(normalDates('18:30')).toBe('18h30');
+    expect(normalDates('18.30')).toBe('18h30');
+  });
+
+  it('reads the page\'s times and weekday ranges through the checks', () => {
+    const event = (start: string, text: string) =>
+      find({ target: { schema: { type: 'Event', props: { startDate: t(start) } } }, input: { facts: { h1: [], imagesWithoutAlt: [], text } } }, 'schema-not-on-page:startDate');
+    expect(event('2027-03-30T18:30', 'Doors 18:30 · March 12, 2027')?.message).toMatch(/^Couldn't find the date/);
+    expect(event('2027-02-12T18:00', 'Friday 12 – Saturday 13 February 2027')).toBeUndefined();
   });
 
   it('finds a date in a time element, in the value\'s own offset', () => {

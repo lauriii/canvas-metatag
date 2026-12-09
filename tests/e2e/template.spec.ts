@@ -10,7 +10,7 @@ import {
   link,
   openSeo,
   openTemplate,
-  publishAll,
+  publishShown,
   readHead,
   reviewRows,
   seoState,
@@ -230,7 +230,7 @@ test('type-level values are linked to fields, follow the previewed article and p
   // Canvas lists the template among its changes, and publishes it.
   await expect(await reviewRows(page, /Article/)).toHaveCount(1);
   await closeReview(page);
-  await publishAll(page);
+  await publishShown(page);
 });
 
 test("each article's head comes from its own fields; a type without a template is untouched", async ({ visitor }) => {
