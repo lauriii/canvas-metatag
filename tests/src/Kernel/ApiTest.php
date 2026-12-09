@@ -260,6 +260,10 @@ final class ApiTest extends CanvasKernelTestBase {
     self::assertSame('en', $found['home']['prefix']);
     $this->config('language.negotiation')->set('url.source', 'domain')->save();
     self::assertNull($state()['home']['prefix']);
+    // One language: Drupal reads no prefix, so / is the only address.
+    $this->config('language.negotiation')->set('url.source', 'path_prefix')->save();
+    ConfigurableLanguage::load('fr')->delete();
+    self::assertNull($state()['home']['prefix']);
 
     // An administrator of site configuration.
     $this->setUpCurrentUser(permissions: [
