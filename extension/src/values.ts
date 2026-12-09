@@ -39,8 +39,8 @@ export const TEXT_FACTS: Fact[] = ['title', 'description', 'site', 'author', 'pu
 /** The fields and facts one composition may hold. As Values::MAX_PARTS. */
 export const MAX_PARTS = 8;
 
-/** The room a description-like composition gives a long text part. As Values. */
-export const LONG_ROOM = 155;
+/** The room a description-like composition gives a long text part: one desktop result line. As Values. */
+export const LONG_ROOM = 145;
 const LONG_FLOOR = 70;
 
 /**

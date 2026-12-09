@@ -509,13 +509,14 @@ summary MUST show only while the disclosure is closed.
 ### Requirement: A default that gives nothing names what is used
 
 A field whose default reads a field that is empty for the previewed item
-MUST keep that field in its source control, and its read-out MUST start with
-the state in words and say what is used instead.
+MUST keep that field in its source control, except a Canvas page's Image
+field, which Page data offers only while it holds an image. Its read-out
+MUST start with the state in words and say what is used instead.
 
 #### Scenario: A page without an image
 
 - **WHEN** a page's social image follows its default, the page's Image field is empty, and the site has a default image
-- **THEN** the source control MUST read "Page data › Image", and the image row MUST show the site's image with "Empty for this page, so the site image is used."
+- **THEN** the source control MUST read `Site image`, and the image row MUST show the site's image with "Empty for this page, so the site image is used."
 
 ### Requirement: Sources hold in forced colors
 
@@ -619,22 +620,22 @@ the default today. Text MUST be kept as typed, trailing spaces included.
 ### Requirement: A page's description is Canvas's own field
 
 At page scope, in every language, the Description field MUST be Canvas's
-Page data description. It has one source, so it MUST show no source control;
-while it has focus, its guidance MUST say "Also changes Page data's
-description.". While it has focus, the previews MUST follow it and nothing
-MUST be sent. On blur, or Ctrl/Cmd+Enter, the text MUST be handed to Canvas
-once, which saves it with its Page data. When Canvas cannot take it, the
-field MUST return to Canvas's value.
+Page data description, the only input an SEO editor has while Page data
+points to the dialog. It MUST show no source control and MUST NOT name Page
+data as another place to edit it. While it has focus, the previews MUST
+follow it and nothing MUST be sent. On blur, or Ctrl/Cmd+Enter, the text
+MUST be handed to Canvas once, which saves it with Page data. When Canvas
+cannot take it, the field MUST return to Canvas's value.
 
 #### Scenario: Typing a description
 
 - **WHEN** an editor types a new description and leaves the field
 - **THEN** Canvas's Page data description MUST hold the text, and Canvas MUST save it at most twice, never once per key
 
-#### Scenario: Shared with Page data
+#### Scenario: One place for the description
 
-- **WHEN** an editor focuses a page's description
-- **THEN** the field MUST say "Also changes Page data's description." and show no source control
+- **WHEN** an editor with `edit canvas metatag` focuses a page's description
+- **THEN** the field MUST show no source control and no words naming Page data, and its screen reader description MUST be "Saved and translated with the page."
 
 #### Scenario: A template's description
 

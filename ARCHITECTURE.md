@@ -123,7 +123,7 @@ Allowed keys per scope (`Values::KEYS`):
 |---|---|---|---|
 | `title` (main part) | yes | yes | no: each page's own title |
 | `title_end` (ending) | yes | yes | yes |
-| `description` | no: Canvas's own Page data field | yes | no |
+| `description` | no: Canvas's own Page data field, its input hidden there for SEO editors | yes | no |
 | `canonical` | yes | no | no |
 | `social{title,description,image}` | yes | yes | no |
 | `robots{...}` (AI use included) | yes | yes | yes |
@@ -134,7 +134,10 @@ Allowed keys per scope (`Values::KEYS`):
 
 A page's description is Canvas's own `description` field. The dialog edits it
 by dispatching into the editor's Page data form (section 9), so it is saved,
-reviewed and published by Canvas like any other Page data change.
+reviewed and published by Canvas like any other Page data change. For an
+editor with `edit canvas metatag`, Page data keeps that input in its form but
+hidden (`hidden="hidden"` on its wrapper), so the dialog is the one place to
+edit it and Canvas still saves what the dialog hands over (section 10).
 
 Page and template values live in Canvas drafts, so they show in "Review
 changes", are discarded there, and publish with the rest of the draft. The
@@ -428,8 +431,9 @@ and description-like.
   after it only once one before was kept (and the closing mark of an opening
   mark left out with it), and never a trailing run of separators. It returns segments: `Values::texts()` keeps them for the
   title's main part, so a cut drops whole fields before words. A long text in
-  a description-like composition gets the room the rest leaves
-  (`Values::sentences()`).
+  a description-like composition gets the room the rest leaves of 145
+  characters, one desktop result line (`Values::LONG_ROOM`,
+  `Values::sentences()`).
 - **One reader.** `Resolver::read()` reads every value shape for an entity,
   memoised by entity, field and form; `resolve()` uses it with the host's
   facts and `target()` with the referenced page's own. `Sources::reading()`
@@ -681,9 +685,15 @@ expands them at load; the client receives the expanded registry.
   above To is left out (`pay_order`).
 - **The job description** is the only text kept as markup:
   `SchemaGraph::filterHtml()` keeps `p ul ol li br strong em` and `a` with an
-  absolute http(s) `href`, removes the content of script, style and template
-  elements, and cuts at 20,000 characters; then every `<` that does not
-  start one of the tags it rebuilt is escaped. It is linked only
+  absolute http(s), `mailto:` or `tel:` `href`; any other `a`, a site path
+  included, is unwrapped to its words with its close tag. A link ends the
+  one open before it, as a browser reads it, and a kept link left open is
+  closed at the end. It removes the content of script, style
+  and template elements, and escapes every other `<` in the same pass as the
+  tags, so removing a tag never forges one. It cuts at 20,000 characters;
+  then every `<` that does not start one of the tags it rebuilt is escaped,
+  so a tag the cut splits stays text. Markup with no words is left out. It
+  is linked only
   (`link_only`), never typed or proposed by AI; job postings are offered on
   templates only. Where the work is (`work`: on site, fully remote, on site
   or remote) is a gate: remote gives `jobLocationType` `TELECOMMUTE`, and it
@@ -845,8 +855,9 @@ request never computes them (`DeliveryPathTest`). The dialog reads the
 graph back (`extension/src/readback.ts`: the first `say` variant whose slots
 all resolve, values formatted with `Intl` in the dialog's language, a fact
 list when a sentence has no translation) and compares it with the page
-(`checks.ts`: text, prices next to a currency with their period, dates four
-ways, images by file, ratings; never codes).
+(`checks.ts`: text, prices next to a currency with their period, dates as
+the same day in any common writing, or a `time` element (`dateOnPage()`,
+`timeOnPage()`), images by file, ratings; never codes).
 
 Registry and rules strings are translated on the server:
 `scripts/registry-strings.php` writes `src/RegistryStrings.php`, one literal
@@ -1197,6 +1208,18 @@ an upstream API could close it (section 11).
 - The Metatag widget is hidden in Canvas's Page data form and in the node form
   of an owned node; Canvas's own search preview (`seo_settings.serp_preview`)
   is hidden, because it cannot know the title's ending.
+- Page data points to the dialog (`formCanvasPageFormAlter()`), for an editor
+  with `edit canvas metatag` only: Canvas's "SEO settings" section becomes a
+  container that cannot fold, with one line and "Open SEO" (`js/open-seo.js`,
+  `css/open-seo.css`). The description input stays in the form, hidden; so
+  does the image input while the page has no image of its own
+  (`->entity === NULL`, as in the share image chain; a reference to deleted
+  media is then dropped by the next save). Otherwise the image input shows,
+  with the description "Shared when no image is chosen in SEO.", and keeps
+  showing through the media library's rebuilds (form state
+  `canvas_metatag_image`), so that its removal is saved. Everyone else, and
+  everyone while Canvas lists no `canvas_metatag` extension, keeps Canvas's
+  section and inputs.
 - Metatag's other tags pass through as the outermost layer of other tags
   (section 6), read by `Resolver::metatagTags()` for an owned entity:
   `tagsFromEntityWithDefaults()` (the entity's own Metatag values over its
@@ -1261,6 +1284,9 @@ loudly.
 | A reference field's items are read directly (`$items->referencedEntities` through each item's `entity`), with `view` access for an anonymous visitor per target | `Sources::targets()` | references read nothing | `SourcesTest::testEvaluate` (ref kind), `RefTargetsTest` |
 | JSON schema ref `json-schema-definitions://canvas.module/image` and the standard image object expression | image rows and their file rewrite | image rows vanish | `SourcesTest::testVocabulary` (the rewrite byte for byte), `SourcesTest::testEvaluate` (a media image) |
 | Page form `canvas_page_form`: `seo_settings.serp_preview`, `metatags` | `formCanvasPageFormAlter()` | the alter does nothing (guarded) | `MetatagCoexistenceTest` |
+| Page form `canvas_page_form`: the `seo_settings` details (its `#group`, weight and `#tree` kept when it becomes a container), its `description` and `image` wrappers (`#attributes`) and `image.widget` (`#description`, the media widget's fieldset); Canvas leaves inaccessible fields out of `entity_form_fields` and its programmed submit, so both inputs stay accessible; the media library's Remove rebuilds the form, with the form state, from an entity without the image | `formCanvasPageFormAlter()` | the part Canvas renamed stays as Canvas builds it (guarded) | `PageDataFormTest` |
+| Canvas renders Page data's HTML as React elements and passes a `div`'s attributes on with the value `getAttribute()` reads; `hidden="hidden"` keeps the description's and the empty image's wrappers hidden (React drops an empty `hidden`) | `formCanvasPageFormAlter()` | the inputs show in Page data again | `page.spec.ts` (`toBeHidden()`, no "Meta description" textbox or Image group) |
+| `CanvasExtensionPluginManager` (service of that class) and the `canvas_metatag` definition's `id()`, `label()`, `getDescription()`, `getIcon()`, `getUrl()`, `getType()`, `getApiVersion()`, written as the keys of the extension list (`ApiExtensionControllers::normalize()`) | `formCanvasPageFormAlter()` ("Open SEO") | without the definition Page data stays as Canvas builds it; another entry shape is refused by the click's check | `PageDataFormTest::testSeoEditor`, `testWithoutExtension`, `host-contract.spec.ts` "Open SEO" |
 | Route option `_canvas_use_template_draft`, set by `CanvasContentController::get()` | `HeadlessContentController` | drafts not shown in headless previews (fails closed to published) | `HeadlessHeadTest::testDrafts` |
 | `canvas_headless\Controller\CanvasContentController` (final) reached through `CanvasContentRouteEnhancer`'s `_controller` string and the class resolver | `canvas_metatag.services.yml` decorator | headless heads silently lose our tags (and Metatag's); the status report shows an error | `HeadlessHeadTest` (incl. the runtime requirement), `InstallTest::testContainerBuildsWithoutHeadless` |
 | `CanvasContentRoute::resolve()` (`entity`, `isPreview`, `viewMode`), `PreviewTokenInspector::hasPreviewScope()`, `CanvasContentApiRequest` query constants | decorator | caught; Canvas's head is kept | `HeadlessHeadTest` |
@@ -1296,11 +1322,14 @@ that fails if Metatag changes it.
 | `MetatagManagerInterface::sortedTags()` (tag definitions by id, each with its output `name`) | `Resolver::metatagTags()` | the same; a tag without a definition is generated and judged by its rows | `MetatagCoexistenceTest::testOwnedTagsNotRead`, `testPassThrough` |
 | `MetatagManagerInterface::tagsFromEntity()` and the `metatag_defaults` config entities `global`, `front`, `{type}`, `{type}__{bundle}` (`tags`, `status()`), merged on the owned front page as Metatag merges them there: the entity's own tags, then enabled `front`, then `global`, without the type's or bundle's; elsewhere as `tagsFromEntityWithDefaults()` | `Resolver::metatagDefaults()` | the front page's Metatag tags follow another order, or none | `MetatagCoexistenceTest::testFrontDefaults` |
 
-### JavaScript (all in `extension/src/host.ts`)
+### JavaScript (`extension/src/host.ts` and `js/open-seo.js`)
 
+`extension/src/host.ts` holds every editor dependency of the dialog:
 `check-patterns.mjs` (part of `npm run verify`) refuses `.parent` in any other
 source file. Every read is in try/catch and degrades to read-only, never to a
-guessed write.
+guessed write. `js/open-seo.js` runs in the editor's own document, behind
+"Open SEO" in Page data; it only opens the dialog, and the rows after the
+first table below are its.
 
 | Dependency | If Canvas changes it | Caught by |
 |---|---|---|
@@ -1310,13 +1339,27 @@ guessed write.
 | Layout URL keys of `autoSavesHash` (mirror `replaceEntityParamsInUrl`) | no token: read-only | same |
 | Action types `formState/setFieldValue` (form `page_data_form`), `layoutModel/setUpdatePreview`, `pageData/updatePageDataExternally`, `pendingChangesApi/invalidateTags` | description not handed over; review list refreshes on Canvas's own poll | `host-contract.spec.ts` "store actions", `page.spec.ts` description test |
 | `drupalSettings.canvas.canvasLayoutRequestInProgress`, `canvasLayoutRequestComplete` event | the write may race an editor save (read-back still retries) | `host-contract.spec.ts` "signal idle", `page.spec.ts` rapid edits |
-| Preview iframe `iframe[data-canvas-preview="true"][data-canvas-swap-active="true"]`, same-origin document, `<main>` | Checks and AI lose page facts | `host-contract.spec.ts` "exposes every path" |
+| Preview iframe `iframe[data-canvas-preview="true"][data-canvas-swap-active="true"]`, same-origin document, `<main>` and the `datetime` of the `time` elements in it | Checks and AI lose page facts | `host-contract.spec.ts` "exposes every path" |
 | `canvas:data:subscribe:previewHtml` bridge message (supported API) | facts not refreshed | `host-contract.spec.ts` |
 | Editor routes `/editor/canvas_page/{id}`, `/template/{type}/{bundle}/{mode}/{id}`, and `/template/node/{bundle}/full` for a type without content (mirror `extractEntityParams`) | wrong or no context | `host.test.ts`, `host-contract.spec.ts` |
 | Dialog frame behavior (named, sized, survives editor navigation until a side-menu click) | layout or lifecycle | `host-contract.spec.ts` "dialog frame" |
 | The frame's nearest scrolling ancestor inside `[role="dialog"]` is the dialog's scroll container; Canvas sizes it and the frame to `calc(100vh - 300px)`; the panel has a `max-height` and a bottom padding (`host.fitFrame()`) | the frame keeps Canvas's height (no worse than before) | `host-contract.spec.ts` "dialog frame", `host.test.ts` |
 | The dialog panel opens a fifth of the window from the top by a `translate()`, leaving `top` free (`host.fitFrame()` moves a dialog opened in a taller window up with `top`) | the dialog stays where it opened; the frame keeps the room below it | `host-contract.spec.ts` "dialog frame" (panel top at 420 px) |
 | Closing the dialog removes the iframe without unmounting the extension's React tree (`host.fitFrame()` undoes itself on the frame's `pagehide`) | none: React's cleanup also undoes it | `host.test.ts` "is undone when the frame goes away" |
+
+`js/open-seo.js` (a Drupal behavior, `once()` per button):
+
+| Dependency | If Canvas changes it | Caught by |
+|---|---|---|
+| `drupalSettings.canvas.store` in the editor's document, set before Page data renders | the click's check fails: the section says SEO is under Extensions and the description input shows again | `host-contract.spec.ts` "Open SEO", `page.spec.ts` "When Canvas does not open the dialog" |
+| Action types `extensions/setActiveExtension` (payload: the extension list entry) and `dialog/setDialogOpen` (payload `extension`), as `ExtensionButton` dispatches them; the script dispatches the extension first and checks after each, so a renamed first action never sets the dialog flag | the same (Redux ignores an unknown action) | `host-contract.spec.ts` "Open SEO" |
+| State paths `extensions.activeExtension.id` and `dialog.extension` | the same | `host-contract.spec.ts` "Open SEO" |
+| The editor cancels Space on keydown (its pan key, `EditorFrame.tsx`), so a button in Page data gets no click from Space; the script opens on Space's keyup | none: the native click then opens too, and a second open changes nothing | `page.spec.ts` "Page data has one line" (Space) |
+| Page data is built again after a publish, and `Drupal.attachBehaviors` runs on the new form | "Open SEO" does nothing after a publish | `page.spec.ts` "a publish keeps the one line" |
+| Canvas loads the `#attached` libraries of Page data into the editor's document (`processResponseAssets()`) | "Open SEO" is unstyled and does nothing, and the description input stays hidden: the fallback lives in that same script | `page.spec.ts` "Page data has one line" (the dialog opens; the button's computed background and cursor) |
+| The editor's Radix tokens (`--gray-a3`, `--gray-a4`, `--gray-11`, `--gray-12`, `--blue-10`, `--space-2`, `--space-3`, `--space-6`, `--radius-3`, `--font-size-1`, `--line-height-1`) and its button reset (`base.css`: `button { all: unset }`), which `css/open-seo.css` outdoes by specificity | the line and the button look wrong (risk R7 of one-place-for-page-seo) | `page.spec.ts` "Page data has one line" (computed background, cursor, width and outline style; its screenshot checked by eye) |
+| `extensions/setActiveExtension` empties `extensions.subscriptions`, and the dialog's frame, not reloaded, subscribes only once; so the script dispatches nothing while `dialog.extension` is true on `canvas_metatag` | a second press would stop the dialog's checks from following the page | `page.spec.ts` "Page data has one line" (`previewHtml` still subscribed) |
+| Closing the dialog sets `dialog.extension` to false and leaves focus on the document body; the script then moves it back to the button, unless something else has it | focus stays where Canvas leaves it | `page.spec.ts` "Page data has one line" (closed with ×) |
 
 ### UPSTREAM(canvas) asks
 
@@ -1378,6 +1421,18 @@ guessed write.
     template preview for a builder that throws). The first replaces the
     parents' tags `Resolver::breadcrumb()` reads from their aliases; the second
     needs no change here.
+13. A supported way to open an extension from editor code, a way for an
+    extension to declare that it provides a page's SEO (Canvas then leaves
+    the description and image inputs out of Page data and links to the
+    extension), and Page data keeping a section's fold across refetches.
+    Drafted in
+    `openspec/changes/one-place-for-page-seo/upstream/canvas-extension-page-seo.md`;
+    the first replaces `js/open-seo.js`'s two actions and its check, the
+    second the hide-and-line code of `formCanvasPageFormAlter()` and
+    `css/open-seo.css`. The same draft asks Canvas to return focus to
+    whatever opened the extension dialog, and to close it on Escape (which
+    `DraggableDialogWrapper` cancels for now); the first replaces the
+    script's focus return.
 
 ## 12. Headless delivery
 
@@ -1691,6 +1746,7 @@ each row names the test that fails when it changes.
 | `CoupledHeadTest` | the HTML head an anonymous visitor gets, with both page caches; non-owned routes untouched; a failing build serves core's head | PHPUnit (kernel) |
 | `HeadlessHeadTest` | the content API head and its `breadcrumb`, preview drafts, routes left alone, the runtime requirement | PHPUnit (kernel) |
 | `MetatagCoexistenceTest` | Metatag silent where the head is ours, widgets hidden; its other tags passed through once, its sharing and header-like tags left out, the site's code winning, a per-user default or a failure dropping the layer, its defaults invalidating cached pages | PHPUnit (kernel) |
+| `PageDataFormTest` | Canvas's Page data for an SEO editor: one line and "Open SEO" with the extension list entry, the description hidden and still saved, the image input in sight only while the page has an image and through its removal, a reference to deleted media dropped; unchanged without the permission or the extension | PHPUnit (kernel) |
 | `TagPolicyTest`, `HeadAlterTest` | the tag policy file and the floor it cannot lift; `hook_canvas_metatag_head_alter()` (rows in every consumer, attribution, the structural check and its log, scripts restored, cacheability) | PHPUnit (unit, kernel; `tests/modules/canvas_metatag_head_test`) |
 | `extension/src/tags.test.ts`, `paste.test.ts` (vitest) | the dialog's side of the tag policy, AI use, the stop date, the Advanced summary, Output's source words; a paste's verdicts and the Services input | `npm run verify` |
 | Playwright `tags.spec.ts` (`coupled`) | Advanced's new rows to the published head, site AI use and a page's override, Services, Other tags (a site row turned off on a page, paste, refusals with Show), keyboard and axe on the sheet, 200 % zoom, a type's stop date menu and rows | |
@@ -1787,6 +1843,20 @@ limitations of the implementation:
   the Image fact covers it; a multi-value formatted text field is not offered.
 - Not exercised in a browser: a multilingual site, screen readers, Firefox and
   Safari.
+- The date check (`dateOnPage()`) reads words split by spaces: a page in a
+  script with no spaces ("2027年2月12日") is one word, Korean "2월 12일" carries
+  its suffix, and digits other than 0–9 are not read as digits. A `time`
+  element covers all three. Text and `time` elements are read from `<main>`
+  only, so a date shown only outside it is missed. The preview renders in the
+  editor's own timezone, so a template that prints a date through a filter,
+  with no `time` element, can show another day than the value has in the
+  site's timezone. A time with minutes that could be a day ("18:30") before a
+  month-first date with no year ("Doors 18:30 · February 12") reads as that
+  day, so the date is not found.
+- Length guidance is an estimate (`LIMITS` in `model.ts`): a description is
+  measured against one desktop line of 920 px and three phone lines of 340 px,
+  the preview cuts at the shorter of the two, and `14px sans-serif` resolves
+  per operating system.
 
 ## 19. Where to change what
 
@@ -1825,7 +1895,9 @@ src/Controller/
   HeadlessContentController.php   the canvas_headless adapter
 src/Hook/CanvasMetatagHooks.php   coupled head, field, Metatag, forms,
                                   field access, status report, extension
-extension/src/host.ts             EVERY Canvas editor dependency (JS)
+extension/src/host.ts             EVERY editor dependency of the dialog (JS)
+js/open-seo.js, css/open-seo.css  "Open SEO" in Page data: opens the dialog
+                                  (canvas_metatag.libraries.yml)
 extension/src/api.ts              HTTP client, CSRF, error codes
 extension/src/model.ts            state, reducer, write loop, pending
                                   storage, PHP mirror, previews, footer

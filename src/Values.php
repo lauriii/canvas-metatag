@@ -52,9 +52,9 @@ final class Values {
   /**
    * The room a description-like composition gives a long text part.
    *
-   * About a search snippet, and never less than the floor for that part.
+   * One desktop search result line, and never under the floor for that part.
    */
-  public const LONG_ROOM = 155;
+  public const LONG_ROOM = 145;
   public const LONG_FLOOR = 70;
 
   /**

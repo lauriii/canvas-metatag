@@ -73,10 +73,11 @@ describe('readback()', () => {
     const service = { '@type': 'Service', name: 'Studio membership', provider: { '@id': ID.identity }, offers: { '@type': 'Offer', price: '2500', priceCurrency: 'EUR', priceSpecification: { billingDuration: 'P1Y' } } };
     expect(text(read('Service', graph(service)).sentence)).toBe('Studio membership, a service from Humanify Studio for €2,500 a year.');
     const article = { '@type': 'BlogPosting', headline: 'Hello', author: { '@type': 'Person', name: 'Ada' }, datePublished: '2026-03-02T09:00:00+02:00' };
-    expect(text(read('BlogPosting', graph(article)).sentence)).toBe('Hello, a blog post by Ada, published 2 March 2026, 09:00.');
+    // An English site with no country.
+    expect(text(read('BlogPosting', graph(article)).sentence)).toBe('Hello, a blog post by Ada, published March 2, 2026, 09:00.');
     expect(text(read('Article', graph({ '@type': 'Article', headline: 'Hello' })).sentence)).toBe('Hello, an article.');
     const event = { '@type': 'Event', name: 'Spring fair', startDate: '2027-04-05', location: { '@type': 'Place', name: 'The New Mill', address: { '@type': 'PostalAddress', addressLocality: 'Leeds' } } };
-    expect(text(read('Event', graph(event)).sentence)).toBe('Spring fair, an event at The New Mill, Leeds, starting 5 April 2027.');
+    expect(text(read('Event', graph(event)).sentence)).toBe('Spring fair, an event at The New Mill, Leeds, starting April 5, 2027.');
     expect(text(read('ProfilePage', graph({ '@type': 'Person', name: 'Ada', jobTitle: 'Engineer' }, { '@type': 'ProfilePage' })).sentence)).toBe('Ada, Engineer, on a profile page.');
     expect(text(read('AboutPage', graph(null, { '@type': 'AboutPage', name: 'About us' })).sentence)).toBe('About us, the page about Humanify Studio.');
     expect(text(read('WebPage', graph(null)).sentence)).toBe('Oak desk lamp | Shop, a web page of Humanify Studio.');
@@ -188,9 +189,17 @@ describe('readback()', () => {
   });
 
   it('writes dates one way, as the fields do', () => {
-    expect(dateWords('2027-06-19T19:00:00+02:00', 'en')).toBe('19 June 2027, 19:00');
-    expect(dateWords('2026-05-07', 'en')).toBe('7 May 2026');
-    expect(dateWords('2026-05-07', 'fi')).toBe('7. toukokuuta 2026');
+    setDateLocale('en-GB');
+    try {
+      expect(dateWords('2027-06-19T19:00:00+02:00', 'en')).toBe('19 June 2027, 19:00');
+      expect(dateWords('2026-05-07', 'en')).toBe('7 May 2026');
+      // Before the state has said the server's locale: the dialog's language.
+      setDateLocale(undefined);
+      expect(dateWords('2026-05-07', 'fi')).toBe('7. toukokuuta 2026');
+      expect(dateWords('2027-05-12T18:00', 'en')).toBe('May 12, 2027, 18:00');
+    } finally {
+      setDateLocale(undefined);
+    }
   });
 
   it('writes dates in the locale of the server\'s words, so a box and a composed result agree', () => {
@@ -201,13 +210,16 @@ describe('readback()', () => {
       expect(dateWords('2027-06-19', 'en')).toBe('June 19, 2027');
       setDateLocale('en-GB');
       expect(dateWords('2027-06-19', 'en')).toBe('19 June 2027');
+      // A year under 100 is that year, never the 1900s.
+      expect(dateWords('0001-02-02T18:00', 'en')).toBe('2 February 1, 18:00');
       // Thai defaults to the Buddhist calendar (2570); the server writes
       // the Gregorian year, and so does the box.
       setDateLocale('th-TH');
       expect(dateWords('2027-06-19', 'en')).toContain('2027');
-      // Nothing usable: by the dialog's language.
+      // Nothing usable: by the dialog's language, as the server writes it
+      // on a site with no country.
       setDateLocale('not a locale');
-      expect(dateWords('2027-06-19', 'en')).toBe('19 June 2027');
+      expect(dateWords('2027-06-19', 'en')).toBe('June 19, 2027');
     } finally {
       setDateLocale(undefined);
     }
