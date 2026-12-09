@@ -1342,11 +1342,13 @@ final class ApiController implements ContainerInjectionInterface {
         $differ = $differ || (is_string($translated) && $translated !== '' && $translated !== $name);
       }
     }
-    // Only where the content language is negotiated by URL prefix.
+    // Only where the content language is negotiated by URL prefix. With one
+    // language Drupal neither adds nor reads a prefix: / is the only address.
     $negotiation = $this->configFactory->get('language.negotiation');
     $types = $this->configFactory->get('language.types');
     $content = in_array(LanguageInterface::TYPE_CONTENT, (array) $types->get('configurable'), TRUE) ? LanguageInterface::TYPE_CONTENT : LanguageInterface::TYPE_INTERFACE;
     $prefixed = $this->moduleHandler->moduleExists('language')
+      && $this->languageManager->isMultilingual()
       && $negotiation->get('url.source') === 'path_prefix'
       && isset(((array) $types->get("negotiation.$content.enabled"))['language-url']);
     $prefix = (string) ($negotiation->get("url.prefixes.$default") ?? '');

@@ -1,7 +1,9 @@
+import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
 
 import { IMAGES, PAGES, SITE_NAME, TEST_ID, UI, USERS } from './constants';
 import {
+  SEO_IFRAME,
   button,
   caretAfter,
   closeReview,
@@ -245,6 +247,13 @@ test("the description is Canvas's own field, handed over once when the field is 
   const frame = await open(page);
   const description = textbox(frame, UI.field.description);
   await expect(description).toHaveValue(pricing.description);
+  // Canvas's input stays in its form, out of sight: one place to edit it
+  // (React keeps `hidden` only with a value, ARCHITECTURE.md §11).
+  await expect(page.locator(canvasDescription)).toBeHidden();
+  // The field names no other place, and says what happens to the text.
+  await description.focus();
+  await expect(frame.locator('.seo-field[data-path="description"]')).not.toContainText('Page data');
+  await expect(description).toHaveAttribute('aria-description', UI.pageData.description);
   const saves: number[] = [];
   page.on('response', (response) => {
     if (isLayoutSave(pricing.id)(response)) {
@@ -678,4 +687,158 @@ test("an Article page's dates follow its own, and a key on a date box finds a fi
   await button(frame, 'Change to a web page').click();
   await expect.poll(draft, { timeout: 30_000 }).toEqual(before);
 
+});
+
+// ---------------------------------------------------------------------------
+// Page data points to the SEO dialog (page-seo). After every test above; of
+// the pages, only the trail page is changed here.
+// ---------------------------------------------------------------------------
+
+const pageData = (page: Page) => page.getByTestId('canvas-page-data-form');
+const pageSeo = (page: Page) => pageData(page).locator('.canvas-metatag-page-seo');
+const openSeoButton = (page: Page) => pageData(page).getByRole('button', { name: UI.pageData.open, exact: true });
+
+test('Page data has one line that opens SEO, by mouse and by keyboard', async ({ page }) => {
+  await openPage(page, PAGES.about.id);
+  const section = pageSeo(page);
+  await expect(section.getByText(UI.pageData.line, { exact: true })).toBeVisible();
+  await expect(section.getByText(UI.pageData.where, { exact: true })).toBeHidden();
+  // No input for a value the dialog edits, and no section to fold.
+  await expect(page.locator(canvasDescription)).toBeHidden();
+  await expect(pageData(page).getByRole('textbox', { name: 'Meta description' })).toHaveCount(0);
+  await expect(pageData(page).getByRole('group', { name: 'Image' })).toHaveCount(0);
+  await expect(pageData(page).getByText('SEO settings')).toHaveCount(0);
+  // Title, URL alias and page template stay as Canvas shows them.
+  await expect(page.locator(canvasTitle)).toBeVisible();
+  await expect(pageData(page).getByRole('textbox', { name: 'URL alias' })).toBeVisible();
+  await expect(pageData(page).getByText('Page template', { exact: true }).first()).toBeVisible();
+
+  // By mouse: the dialog opens on this page.
+  await openSeoButton(page).click();
+  await expect(page.locator(SEO_IFRAME)).toBeAttached();
+  await expect(page.frameLocator(SEO_IFRAME).getByTestId(TEST_ID.search)).toContainText(PAGES.about.title);
+  await closeSeo(page);
+
+  // By keyboard, with a ring around the focused button.
+  await pageData(page).getByRole('textbox', { name: 'URL alias' }).focus();
+  for (let i = 0; i < 6 && !(await openSeoButton(page).evaluate((element) => element === document.activeElement)); i++) {
+    await page.keyboard.press('Tab');
+  }
+  await expect(openSeoButton(page)).toBeFocused();
+  await expect(openSeoButton(page)).toHaveCSS('outline-style', 'solid');
+  await pageData(page).screenshot({ path: test.info().outputPath('page-data-open-seo-focused.png') });
+  await page.keyboard.press('Enter');
+  const search = page.frameLocator(SEO_IFRAME).getByTestId(TEST_ID.search);
+  await expect(search).toContainText(PAGES.about.title);
+  // Pressed again while the dialog is open: Canvas keeps the dialog's
+  // subscriptions, so its checks still follow the page.
+  const subscriptions = () => page.evaluate(() => window.drupalSettings.canvas.store.getState().extensions.subscriptions);
+  await expect.poll(subscriptions).toContain('previewHtml');
+  await openSeoButton(page).click();
+  expect(await subscriptions()).toContain('previewHtml');
+  // Closed with its ×: focus is back on the button.
+  await page.getByRole('dialog').filter({ has: page.locator(SEO_IFRAME) }).getByRole('button', { name: 'Close' }).click();
+  await expect(page.locator(SEO_IFRAME)).toHaveCount(0);
+  await expect(openSeoButton(page)).toBeFocused();
+  // Space too, although the editor cancels it.
+  await page.keyboard.press('Space');
+  await expect(search).toContainText(PAGES.about.title);
+  await closeSeo(page);
+
+  // Nothing for assistive technology to trip on in Page data, the inputs
+  // hidden there included.
+  const { violations } = await new AxeBuilder({ page }).include('[data-testid="canvas-page-data-form"]').analyze();
+  expect(violations.map(({ id, help }) => `${id}: ${help}`)).toEqual([]);
+  await page.mouse.move(0, 0);
+  await pageData(page).screenshot({ path: test.info().outputPath('page-data.png') });
+  // Styled by the module, past Canvas's button reset: a filled, full-width
+  // button like Canvas's "Edit template" (checked by eye in the screenshot).
+  expect(
+    await openSeoButton(page).evaluate((element) => {
+      const style = getComputedStyle(element);
+      return [style.backgroundColor !== 'rgba(0, 0, 0, 0)', style.cursor, (element as HTMLElement).offsetWidth === element.parentElement?.clientWidth];
+    }),
+  ).toEqual([true, 'pointer', true]);
+});
+
+test('when Canvas does not open the dialog, the section says where SEO is and the description comes back', async ({ page }) => {
+  await openPage(page, PAGES.about.id);
+  await page.evaluate(() => {
+    window.drupalSettings.canvas.store.dispatch = (action: unknown) => action;
+  });
+  await openSeoButton(page).click();
+  await expect(openSeoButton(page)).toBeHidden();
+  await expect(pageSeo(page).getByText(UI.pageData.line, { exact: true })).toBeHidden();
+  await expect(pageSeo(page).getByText(UI.pageData.where, { exact: true })).toBeVisible();
+  await expect(page.locator(canvasDescription)).toBeVisible();
+  await expect(page.locator(canvasDescription)).toBeFocused();
+  // Said to a screen reader too: why the input appeared.
+  await expect(page.locator(canvasDescription)).toHaveAccessibleDescription(new RegExp(UI.pageData.where.replace('.', '\\.')));
+  await expect(page.locator(SEO_IFRAME)).toHaveCount(0);
+});
+
+test('a description handed over and a title typed in Page data are both kept, and a publish keeps the one line', async ({ page }) => {
+  const trail = PAGES.trail;
+  const frame = await open(page, trail.id);
+  /** The editor's save that carries `text`. */
+  const savedWith = (text: string) =>
+    page.waitForResponse((response) => isLayoutSave(trail.id)(response) && JSON.stringify(response.request().postDataJSON()).includes(text));
+  const description = textbox(frame, UI.field.description);
+  let saved = savedWith('The people who roast and pour.');
+  await description.fill('The people who roast and pour.');
+  await description.blur();
+  await expect(page.locator(canvasDescription)).toHaveValue('The people who roast and pour.');
+  await expect(page.locator(canvasDescription)).toBeHidden();
+  expect((await saved).status()).toBe(200);
+  await closeSeo(page);
+  saved = savedWith('Our whole team');
+  await page.locator(canvasTitle).fill('Our whole team');
+  expect((await saved).status()).toBe(200);
+
+  // Reloaded: the draft holds both, and the description still has no input.
+  await openPage(page, trail.id);
+  await expect(page.locator(canvasTitle)).toHaveValue('Our whole team');
+  await expect(page.locator(canvasDescription)).toHaveValue('The people who roast and pour.');
+  await expect(page.locator(canvasDescription)).toBeHidden();
+
+  // Canvas builds Page data again after a publish: still the line, nothing
+  // to fold, and the new button opens the dialog.
+  await openSeoButton(page).evaluate((element) => element.setAttribute('data-e2e-before', ''));
+  await publishAll(page);
+  await expect(pageData(page).locator('.canvas-metatag-page-seo__open:not([data-e2e-before])')).toBeVisible({ timeout: 30_000 });
+  await expect(pageSeo(page).getByText(UI.pageData.line, { exact: true })).toBeVisible();
+  await expect(pageData(page).getByText('SEO settings')).toHaveCount(0);
+  await expect(page.locator(canvasDescription)).toBeHidden();
+  await openSeoButton(page).click();
+  await expect(page.frameLocator(SEO_IFRAME).getByTestId(TEST_ID.search)).toContainText('Our whole team');
+});
+
+// Last: it publishes Pricing without its image.
+test('a page with an image of its own keeps that input until the image is removed and published', async ({ page }) => {
+  await openPage(page, pricing.id);
+  const image = pageData(page).getByRole('group', { name: 'Image' });
+  await expect(pageSeo(page).getByText(UI.pageData.line, { exact: true })).toBeVisible();
+  await expect(image.getByText(UI.pageData.image, { exact: true })).toBeVisible();
+  await expect(page.locator(canvasDescription)).toBeHidden();
+  // A field under the button, spaced as Canvas spaces its fields.
+  const gap = await openSeoButton(page).evaluate((button) => {
+    const field = button.parentElement!.querySelector(':scope > :not(p, button):not([hidden])')!;
+    return field.getBoundingClientRect().top - button.getBoundingClientRect().bottom;
+  });
+  expect(gap).toBeGreaterThanOrEqual(12);
+
+  // The media library rebuilds the input without the image: it stays, and
+  // Canvas saves the removal.
+  const saved = page.waitForResponse(isLayoutSave(pricing.id));
+  await image.getByRole('button', { name: /^Remove / }).click();
+  expect((await saved).status()).toBe(200);
+  await expect(image).toBeVisible();
+  await expect(image.getByText(UI.pageData.image, { exact: true })).toBeVisible();
+  await expect(image.getByRole('button', { name: /^Remove / })).toHaveCount(0);
+  await publishAll(page);
+
+  // Published without it: Page data no longer shows the input.
+  await openPage(page, pricing.id);
+  await expect(pageSeo(page).getByText(UI.pageData.line, { exact: true })).toBeVisible();
+  await expect(pageData(page).getByRole('group', { name: 'Image' })).toHaveCount(0);
 });

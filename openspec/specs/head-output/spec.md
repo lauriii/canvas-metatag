@@ -506,7 +506,7 @@ because it cannot know the title's ending.
 #### Scenario: The Page data form
 
 - **WHEN** an editor opens a Canvas page's Page data form
-- **THEN** the Metatag input and the built-in search preview MUST be hidden, and Canvas's description and image inputs MUST stay
+- **THEN** the Metatag input and the built-in search preview MUST be hidden, whether or not the editor may edit SEO settings (page-seo says which of Canvas's own inputs stay)
 
 ### Requirement: A cut never breaks a character
 

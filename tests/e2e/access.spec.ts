@@ -35,6 +35,13 @@ const pricing = PAGES.pricing;
 test('without the permission the dialog says so and offers nothing', async ({ drupal, page }) => {
   await drupal.login(USERS.noSeo);
   await openPage(page, pricing.id);
+  // Page data keeps Canvas's own SEO section and its inputs: the only ones
+  // this editor can reach.
+  const pageData = page.getByTestId('canvas-page-data-form');
+  await expect(pageData.getByText('SEO settings').first()).toBeVisible();
+  await expect(pageData.locator('textarea[name="description[0][value]"]')).toBeVisible();
+  await expect(pageData.getByRole('group', { name: 'Image' })).toBeVisible();
+  await expect(pageData.getByText(UI.pageData.line)).toHaveCount(0);
   const frame = await openSeo(page);
   await expect(frame.getByRole('heading', { name: UI.noAccess.heading })).toBeVisible();
   await expect(frame.getByText(UI.noAccess.text)).toBeVisible();
