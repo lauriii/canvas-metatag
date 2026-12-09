@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: 13ee952e-543f-45a3-8a94-5a2944f2a378
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    962e2e0c-89c7-44af-895a-d58df72456b2: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: 'Visit hero'
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'A guest seen from behind, sitting at a café window with a coffee'
+      title: ''
+      width: 1200
+      height: 799
+      entity: 962e2e0c-89c7-44af-895a-d58df72456b2

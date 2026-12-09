@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: bb03ee41-1a29-48ac-8006-38d1626de883
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: person-mikko.jpg
+  uri:
+    -
+      value: 'public://halla/person-mikko.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 153508
+  status:
+    -
+      value: true

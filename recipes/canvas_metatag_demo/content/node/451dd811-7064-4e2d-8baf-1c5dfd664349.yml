@@ -1,0 +1,78 @@
+_meta:
+  version: '1.0'
+  entity_type: node
+  uuid: 451dd811-7064-4e2d-8baf-1c5dfd664349
+  bundle: product
+  default_langcode: en-gb
+  depends:
+    b6809dce-cbb5-4d6a-83df-38ee6d29f220: taxonomy_term
+    57e7aa98-f426-41ef-88fe-7748924ed403: canvas_page
+    30ee80df-fe47-4626-89c5-891f6bf41165: media
+    93f23d66-b0ec-41be-8166-abf255ea0fc7: media
+default:
+  created:
+    -
+      value: 1793174400
+  changed:
+    -
+      value: 1793174400
+  revision_uid:
+    -
+      target_id: 1
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'House Espresso, 1 kg'
+  promote:
+    -
+      value: false
+  sticky:
+    -
+      value: false
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      alias: /shop/house-espresso
+      langcode: en-gb
+  body:
+    -
+      value: |-
+        <p>The coffee we pour in both cafés: a pulped-natural Brazilian from Mogiana for body and a natural Ethiopian for fruit, roasted a little longer than our filter coffees.</p>
+        <p>We dial it in at 18 grams in and 40 grams out in about 28 seconds. With milk it tastes of chocolate and hazelnut; on its own, of dried cherry.</p>
+      format: canvas_html_block
+      summary: 'The espresso we pour in both cafés, in a one-kilo bag: milk chocolate, hazelnut and dried cherry, built for milk.'
+  field_category:
+    -
+      entity: b6809dce-cbb5-4d6a-83df-38ee6d29f220
+  field_cta:
+    -
+      title: 'Buy in our cafés'
+      options: {  }
+      target_uuid: 57e7aa98-f426-41ef-88fe-7748924ed403
+  field_gallery:
+    -
+      entity: 30ee80df-fe47-4626-89c5-891f6bf41165
+    -
+      entity: 93f23d66-b0ec-41be-8166-abf255ea0fc7
+  field_price:
+    -
+      value: '42.00'
+  field_price_label:
+    -
+      value: '€42 · 1 kg'
+  field_sku:
+    -
+      value: HAL-ESP-HOU-1000
+  field_stock:
+    -
+      value: InStock
+  field_tasting_notes:
+    -
+      value: 'Milk chocolate, hazelnut and dried cherry. Built for milk, good on its own.'

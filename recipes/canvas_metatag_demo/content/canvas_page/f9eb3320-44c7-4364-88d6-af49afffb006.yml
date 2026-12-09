@@ -1,0 +1,114 @@
+_meta:
+  version: '1.0'
+  entity_type: canvas_page
+  uuid: f9eb3320-44c7-4364-88d6-af49afffb006
+  default_langcode: en-gb
+  depends:
+    3313bbdf-f6b5-4b75-8150-53c148fcac33: file
+    daff1720-1be7-4d91-86a0-c737f53ecacd: media
+    cca3c6e1-f8c5-42f6-8aa0-4bab649737db: file
+    16a52c96-338f-456b-8e6a-35352bcefdce: media
+default:
+  status:
+    -
+      value: true
+  owner:
+    -
+      target_id: 1
+  title:
+    -
+      value: Events
+  description:
+    -
+      value: "Cuppings, latte art evenings and harvest talks at Halla Coffee Roasters' cafés in Helsinki."
+  components:
+    -
+      uuid: af735eec-d76f-4843-8b0a-ad5d1d890a52
+      component_id: sdc.mercury.hero-billboard
+      inputs:
+        media:
+          CANVAS_ENTITY_REFERENCE:
+            target_uuid: daff1720-1be7-4d91-86a0-c737f53ecacd
+            target_type: media
+        height: ribbon
+        flex_position: center-left
+        overlay_opacity: 60%
+        object_position: center
+        overlap_navbar: false
+    -
+      parent_uuid: af735eec-d76f-4843-8b0a-ad5d1d890a52
+      slot: hero_slot
+      uuid: 25209754-dc77-4c94-8037-1358a623b4bd
+      component_id: sdc.mercury.heading
+      inputs:
+        heading_text: Events
+        level: 1
+        text_size: heading-responsive-7xl
+        text_color: inverted
+        align: left
+    -
+      parent_uuid: af735eec-d76f-4843-8b0a-ad5d1d890a52
+      slot: hero_slot
+      uuid: 19083c82-6a3d-4383-8a7c-53a79aab4f90
+      component_id: sdc.mercury.text
+      inputs:
+        text:
+          value: '<p>Cuppings, classes and talks in our cafés. Small groups, real equipment, no experience needed.</p>'
+          format: canvas_html_block
+        text_size: text-xl
+        text_color: inverted
+    -
+      uuid: 145c9eeb-c538-4e5e-84f9-4b5a38074f85
+      component_id: sdc.mercury.section
+      inputs:
+        views_columns: 33-33-33
+        width: 90%
+        columns: '100'
+        mobile_columns: '1'
+        margin_block_start: '64'
+        margin_block_end: '64'
+        padding_block_start: '0'
+        padding_block_end: '0'
+        section_header: false
+        section_footer: false
+    -
+      parent_uuid: 145c9eeb-c538-4e5e-84f9-4b5a38074f85
+      slot: main_slot
+      uuid: 126023ce-a0e1-4f8d-839d-e7054f417b5d
+      component_id: block.views_block.halla_events-upcoming
+      inputs:
+        label_display: '0'
+        label: 'Events: Upcoming'
+        views_label: ''
+        items_per_page: null
+    -
+      uuid: 87c3e989-2545-4a8c-80d1-b62677e8ea26
+      component_id: sdc.mercury.cta
+      inputs:
+        heading_text: 'Private cuppings for teams'
+        level: 2
+        text: 'Bring up to twelve colleagues for a tasting in our Punavuori back room, before or after hours. We tailor the coffees to your group.'
+        text_align: center
+        background_color: inverted
+        overlay_opacity: 60%
+        media:
+          CANVAS_ENTITY_REFERENCE:
+            target_uuid: 16a52c96-338f-456b-8e6a-35352bcefdce
+            target_type: media
+    -
+      parent_uuid: 87c3e989-2545-4a8c-80d1-b62677e8ea26
+      slot: actions
+      uuid: 85d1a82f-d0e4-4697-82b3-ea80406729a4
+      component_id: sdc.mercury.button
+      inputs:
+        label: 'Ask about a date'
+        href: 'mailto:hello@halla-coffee.example'
+        variant: primary
+        size: large
+  path:
+    -
+      alias: /events
+      langcode: en-gb
+  revision_translation_affected:
+    -
+      value: true

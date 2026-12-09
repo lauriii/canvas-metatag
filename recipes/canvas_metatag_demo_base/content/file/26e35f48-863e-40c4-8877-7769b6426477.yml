@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: 26e35f48-863e-40c4-8877-7769b6426477
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: inter-latin.woff2
+  uri:
+    -
+      value: 'public://halla/fonts/inter-latin.woff2'
+  filemime:
+    -
+      value: font/woff2
+  filesize:
+    -
+      value: 48432
+  status:
+    -
+      value: true

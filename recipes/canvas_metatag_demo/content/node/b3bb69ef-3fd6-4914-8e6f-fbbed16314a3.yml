@@ -1,0 +1,92 @@
+_meta:
+  version: '1.0'
+  entity_type: node
+  uuid: b3bb69ef-3fd6-4914-8e6f-fbbed16314a3
+  bundle: recipe
+  default_langcode: en-gb
+  depends:
+    db12e35f-280f-4b30-8380-a238c59c419f: media
+default:
+  created:
+    -
+      value: 1790755200
+  changed:
+    -
+      value: 1790755200
+  revision_uid:
+    -
+      target_id: 1
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'Cone pour-over'
+  promote:
+    -
+      value: false
+  sticky:
+    -
+      value: false
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      alias: /brew-guides/cone-pour-over
+      langcode: en-gb
+  body:
+    -
+      value: '<p><strong>What you need</strong></p><ul><li>18 g coffee, medium-fine</li><li>300 g water, just off the boil</li><li>1 paper filter</li><li>A cone dripper</li><li>A kettle with a narrow spout</li><li>A scale and a timer</li></ul><p><strong>Method</strong></p><ol><li>Rinse the paper filter in the dripper with hot water and pour the water away. This warms the cone and removes any papery taste.</li><li>Add 18 g of coffee, shake it level and start the timer. Pour 50 g of water to wet all the grounds and let it bloom for 30 seconds.</li><li>Pour slowly in small circles until the scale reads 180 g, keeping the water level steady.</li><li>At 1:15, pour the rest up to 300 g. Give the dripper a gentle swirl to flatten the bed.</li><li>Let it drain. It should finish between 3:00 and 3:30. Faster than that, grind finer next time; slower, grind coarser.</li></ol>'
+      format: canvas_html_block
+      summary: 'Our everyday cup from a cone dripper: 18 g of coffee, 300 g of water and four minutes. Clear, sweet and quick.'
+  field_cook_minutes:
+    -
+      value: 4
+  field_ingredients:
+    -
+      value: '18 g coffee, medium-fine'
+    -
+      value: '300 g water, just off the boil'
+    -
+      value: '1 paper filter'
+    -
+      value: 'A cone dripper'
+    -
+      value: 'A kettle with a narrow spout'
+    -
+      value: 'A scale and a timer'
+  field_photo:
+    -
+      entity: db12e35f-280f-4b30-8380-a238c59c419f
+  field_prep_minutes:
+    -
+      value: 5
+  field_ratio:
+    -
+      value: '18 g coffee to 300 g water'
+  field_steps:
+    -
+      value: 'Rinse the paper filter in the dripper with hot water and pour the water away. This warms the cone and removes any papery taste.'
+      format: plain_text
+    -
+      value: 'Add 18 g of coffee, shake it level and start the timer. Pour 50 g of water to wet all the grounds and let it bloom for 30 seconds.'
+      format: plain_text
+    -
+      value: 'Pour slowly in small circles until the scale reads 180 g, keeping the water level steady.'
+      format: plain_text
+    -
+      value: 'At 1:15, pour the rest up to 300 g. Give the dripper a gentle swirl to flatten the bed.'
+      format: plain_text
+    -
+      value: 'Let it drain. It should finish between 3:00 and 3:30. Faster than that, grind finer next time; slower, grind coarser.'
+      format: plain_text
+  field_summary:
+    -
+      value: 'Our everyday cup from a cone dripper: 18 g of coffee, 300 g of water and four minutes. Clear, sweet and quick.'
+  field_yield:
+    -
+      value: '1 cup, about 280 ml'

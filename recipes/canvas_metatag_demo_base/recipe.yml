@@ -1,0 +1,84 @@
+name: 'Canvas Metatag demo: base'
+description: 'Modules, the Mercury theme and the content model of the Halla Coffee Roasters demo. Applied by canvas_metatag_demo; not meant to be applied on its own.'
+type: Site
+recipes:
+  - core/recipes/core_recommended_admin_theme
+  - core/recipes/image_media_type
+  - core/recipes/article_tags
+install:
+  - node
+  - field
+  - field_ui
+  - text
+  - options
+  - link
+  - telephone
+  - datetime
+  - image
+  - file
+  - media
+  - media_library
+  - taxonomy
+  - path
+  - menu_ui
+  - menu_link_content
+  - views
+  - address
+  # British English: the copy's spelling, dates and og:locale.
+  - language
+  - canvas
+  # The content API, for the headless part of the demo.
+  - canvas_headless
+  - canvas_metatag
+  - cva
+  - mercury
+config:
+  import:
+    canvas: '*'
+    canvas_metatag: '*'
+    node:
+      - views.view.content
+    taxonomy:
+      - views.view.taxonomy_term
+  actions:
+    system.theme:
+      simpleConfigUpdate:
+        default: mercury
+    system.date:
+      simpleConfigUpdate:
+        country.default: FI
+        first_day: 1
+        timezone.default: Europe/Helsinki
+    node.type.article:
+      setDisplaySubmitted: false
+    core.entity_form_display.node.article.default:
+      setComponents:
+        - name: field_author
+          options:
+            type: entity_reference_autocomplete
+            weight: 1
+            region: content
+            settings:
+              match_operator: CONTAINS
+              match_limit: 10
+              size: 60
+              placeholder: ''
+            third_party_settings: {  }
+        - name: field_date_shown
+          options:
+            type: string_textfield
+            weight: 3
+            region: content
+            settings:
+              size: 60
+              placeholder: ''
+            third_party_settings: {  }
+        - name: field_summary
+          options:
+            type: string_textarea
+            weight: 2
+            region: content
+            settings:
+              rows: 3
+              placeholder: ''
+            third_party_settings: {  }

@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: 0b5e3696-4b95-474f-87c2-ded87a5e7d04
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: cupping.jpg
+  uri:
+    -
+      value: 'public://halla/cupping.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 124778
+  status:
+    -
+      value: true

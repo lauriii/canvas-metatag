@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: f134a977-4158-467b-8697-b1b2dbd8a605
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: dripper.jpg
+  uri:
+    -
+      value: 'public://halla/dripper.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 87789
+  status:
+    -
+      value: true

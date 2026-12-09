@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: f18c9101-22e6-419e-8957-13a914b199fb
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    1c2f48ca-eee9-4bda-8411-43619d247a0b: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: Carafe
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'A glass pour-over carafe with a wooden collar on a dark counter'
+      title: ''
+      width: 1200
+      height: 800
+      entity: 1c2f48ca-eee9-4bda-8411-43619d247a0b

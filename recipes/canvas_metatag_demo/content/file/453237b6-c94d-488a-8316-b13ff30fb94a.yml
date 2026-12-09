@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: 453237b6-c94d-488a-8316-b13ff30fb94a
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: guides-hero.jpg
+  uri:
+    -
+      value: 'public://halla/guides-hero.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 131761
+  status:
+    -
+      value: true

@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: 9d40ca8b-7a9c-414b-8d71-7bf6167ea744
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    9625d049-d30d-4c2a-8461-63324d599cfe: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: 'Shop hero'
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'Gooseneck kettles, a dripper and a glass server on a café counter'
+      title: ''
+      width: 1200
+      height: 675
+      entity: 9625d049-d30d-4c2a-8461-63324d599cfe

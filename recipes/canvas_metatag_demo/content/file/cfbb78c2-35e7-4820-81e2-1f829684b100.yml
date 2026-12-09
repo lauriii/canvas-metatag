@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: cfbb78c2-35e7-4820-81e2-1f829684b100
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: home-hero.jpg
+  uri:
+    -
+      value: 'public://halla/home-hero.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 135718
+  status:
+    -
+      value: true

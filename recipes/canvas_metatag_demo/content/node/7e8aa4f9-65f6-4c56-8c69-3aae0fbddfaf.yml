@@ -1,0 +1,88 @@
+_meta:
+  version: '1.0'
+  entity_type: node
+  uuid: 7e8aa4f9-65f6-4c56-8c69-3aae0fbddfaf
+  bundle: recipe
+  default_langcode: en-gb
+  depends:
+    cd40b9c0-3476-4bb8-8fdb-b7e77341a663: media
+default:
+  created:
+    -
+      value: 1790496000
+  changed:
+    -
+      value: 1790496000
+  revision_uid:
+    -
+      target_id: 1
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'Cold brew'
+  promote:
+    -
+      value: false
+  sticky:
+    -
+      value: false
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      alias: /brew-guides/cold-brew
+      langcode: en-gb
+  body:
+    -
+      value: '<p><strong>What you need</strong></p><ul><li>100 g coffee, coarse</li><li>1 litre cold filtered water</li><li>A large jar</li><li>A paper filter or a fine cloth</li></ul><p><strong>Method</strong></p><ol><li>Add the coffee to the jar, pour in the cold water and stir until all the grounds are wet.</li><li>Cover and leave in the fridge for 12 to 16 hours.</li><li>Strain through a paper filter or a fine cloth into a clean bottle.</li><li>Serve one part concentrate to one part water or milk, over ice.</li><li>Keep the concentrate in the fridge and drink it within a week.</li></ol>'
+      format: canvas_html_block
+      summary: 'Smooth, chocolatey cold brew concentrate, made the night before from 100 g of coffee. Keeps for a week in the fridge.'
+  field_cook_minutes:
+    -
+      value: 720
+  field_ingredients:
+    -
+      value: '100 g coffee, coarse'
+    -
+      value: '1 litre cold filtered water'
+    -
+      value: 'A large jar'
+    -
+      value: 'A paper filter or a fine cloth'
+  field_photo:
+    -
+      entity: cd40b9c0-3476-4bb8-8fdb-b7e77341a663
+  field_prep_minutes:
+    -
+      value: 10
+  field_ratio:
+    -
+      value: '100 g coffee to 1 litre water'
+  field_steps:
+    -
+      value: 'Add the coffee to the jar, pour in the cold water and stir until all the grounds are wet.'
+      format: plain_text
+    -
+      value: 'Cover and leave in the fridge for 12 to 16 hours.'
+      format: plain_text
+    -
+      value: 'Strain through a paper filter or a fine cloth into a clean bottle.'
+      format: plain_text
+    -
+      value: 'Serve one part concentrate to one part water or milk, over ice.'
+      format: plain_text
+    -
+      value: 'Keep the concentrate in the fridge and drink it within a week.'
+      format: plain_text
+  field_summary:
+    -
+      value: 'Smooth, chocolatey cold brew concentrate, made the night before from 100 g of coffee. Keeps for a week in the fridge.'
+  field_yield:
+    -
+      value: 'About 800 ml concentrate, 6 to 8 glasses'

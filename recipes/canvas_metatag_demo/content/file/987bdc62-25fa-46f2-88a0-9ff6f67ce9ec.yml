@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: 987bdc62-25fa-46f2-88a0-9ff6f67ce9ec
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: guide-coldbrew.jpg
+  uri:
+    -
+      value: 'public://halla/guide-coldbrew.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 58708
+  status:
+    -
+      value: true

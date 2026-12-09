@@ -1,0 +1,69 @@
+_meta:
+  version: '1.0'
+  entity_type: node
+  uuid: 72e83995-b280-45f0-82b0-46bb15836209
+  bundle: article
+  default_langcode: en-gb
+  depends:
+    71758100-15ee-47bc-806c-3435475779bd: node
+    02c30ac4-2b79-419c-8c20-00ce27e5b734: file
+    d7a43550-e724-4951-85a1-e506d135d222: taxonomy_term
+default:
+  created:
+    -
+      value: 1796108400
+  changed:
+    -
+      value: 1796108400
+  revision_uid:
+    -
+      target_id: 1
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'Kallio, one year in'
+  promote:
+    -
+      value: true
+  sticky:
+    -
+      value: false
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      alias: /journal/kallio-one-year-in
+      langcode: en-gb
+  body:
+    -
+      value: |-
+        <p>We opened Halla Kallio in October 2025 with a small menu and a lot of opinions. A year later the menu is smaller and the opinions are mostly our customers'.</p>
+        <p>We have poured about 41,000 cups. Oat milk outsells dairy two to one. The cardamom bun from the bakery down the road sells out by ten, every day, however many we order.</p>
+        <p>The pipe under the sink froze in January and we served filter coffee from a camping stove for a morning. Several people said it was the best cup they had had from us. Thank you for the first year, Kallio.</p>
+      format: canvas_html_block
+      summary: '41,000 cups, one frozen pipe and a neighbourhood that taught us what it wanted.'
+  field_author:
+    -
+      entity: 71758100-15ee-47bc-806c-3435475779bd
+  field_date_shown:
+    -
+      value: '1 December 2026'
+  field_image:
+    -
+      alt: 'A cappuccino on a wooden counter beside a bell and a spike of order slips'
+      title: ''
+      width: 1200
+      height: 799
+      entity: 02c30ac4-2b79-419c-8c20-00ce27e5b734
+  field_summary:
+    -
+      value: '41,000 cups, one frozen pipe and a neighbourhood that taught us what it wanted.'
+  field_tags:
+    -
+      entity: d7a43550-e724-4951-85a1-e506d135d222

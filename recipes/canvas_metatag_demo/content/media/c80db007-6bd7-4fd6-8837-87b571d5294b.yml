@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: c80db007-6bd7-4fd6-8837-87b571d5294b
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    0b5e3696-4b95-474f-87c2-ded87a5e7d04: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: Cupping
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'Bowls of roasted beans, two cups of coffee and handwritten tasting notes on a white table'
+      title: ''
+      width: 1200
+      height: 799
+      entity: 0b5e3696-4b95-474f-87c2-ded87a5e7d04

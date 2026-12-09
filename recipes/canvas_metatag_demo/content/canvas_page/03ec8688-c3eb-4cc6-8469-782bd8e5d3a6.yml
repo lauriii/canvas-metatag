@@ -1,0 +1,263 @@
+_meta:
+  version: '1.0'
+  entity_type: canvas_page
+  uuid: 03ec8688-c3eb-4cc6-8469-782bd8e5d3a6
+  default_langcode: en-gb
+  depends:
+    a96c274d-d8e9-41f3-837d-02ac62e8c18c: file
+    58708d69-cb7c-493a-89cb-d6ce4d0eb116: media
+default:
+  status:
+    -
+      value: true
+  owner:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'Our story'
+  components:
+    -
+      uuid: 0d0c9fd5-65ef-494b-8d83-04fd192a6832
+      component_id: sdc.mercury.section
+      inputs:
+        width: 100%
+        margin_block_start: '20'
+        margin_block_end: '0'
+        columns: '100'
+        mobile_columns: '1'
+        padding_block_start: '0'
+        padding_block_end: '0'
+        section_header: false
+        section_footer: false
+    -
+      parent_uuid: 0d0c9fd5-65ef-494b-8d83-04fd192a6832
+      slot: main_slot
+      uuid: 267d0f76-dac5-4a75-8a6d-7e0602676771
+      component_id: sdc.mercury.hero-side-by-side
+      inputs:
+        hero_flex_direction_mobile: vertical
+        media:
+          CANVAS_ENTITY_REFERENCE:
+            target_uuid: 58708d69-cb7c-493a-89cb-d6ce4d0eb116
+            target_type: media
+        image_size: '4:3'
+        image_position: right
+        image_radius: large
+        padding_block_start: '64'
+        padding_block_end: '64'
+        justify_content: center
+        hero_flex_gap: large
+    -
+      parent_uuid: 267d0f76-dac5-4a75-8a6d-7e0602676771
+      slot: hero_slot
+      uuid: f295a51a-8907-41e2-8e8b-21aa907b3f3e
+      component_id: sdc.mercury.heading
+      inputs:
+        heading_text: 'Our story'
+        level: 1
+        text_size: heading-responsive-6xl
+        text_color: default
+        align: left
+    -
+      parent_uuid: 267d0f76-dac5-4a75-8a6d-7e0602676771
+      slot: hero_slot
+      uuid: 8bd35385-6cd9-4594-8e9a-6a963fa9b1eb
+      component_id: sdc.mercury.text
+      inputs:
+        text:
+          value: '<p>We started roasting in a borrowed garage in Sörnäinen in 2019, on a two-kilo drum and a lot of enthusiasm. The first customers were neighbours who followed the smell on Saturday mornings.</p><p>Two years later we opened our first café on Fredrikinkatu, with the roaster behind the bar. Kallio followed in 2025.</p>'
+          format: canvas_html_block
+        text_size: text-lg
+        text_color: default
+    -
+      uuid: 70d40c2b-52eb-4ba5-8c3a-b46200b00dce
+      component_id: sdc.mercury.section
+      inputs:
+        columns: 33-33-33
+        width: 90%
+        mobile_columns: '1'
+        margin_block_start: '64'
+        margin_block_end: '64'
+        padding_block_start: '0'
+        padding_block_end: '0'
+        section_header: false
+        section_footer: false
+    -
+      parent_uuid: 70d40c2b-52eb-4ba5-8c3a-b46200b00dce
+      slot: main_slot
+      uuid: c6e04253-f17f-4e6d-8bac-c505e16404eb
+      component_id: sdc.mercury.group
+      inputs:
+        flex_direction: column
+        flex_gap: md
+        items_align: start
+        flex_align: start
+    -
+      parent_uuid: c6e04253-f17f-4e6d-8bac-c505e16404eb
+      slot: group_slot
+      uuid: 9b697f4e-c93b-406a-874b-80008e32cc23
+      component_id: sdc.mercury.heading
+      inputs:
+        heading_text: 'Light, never thin'
+        level: 2
+        text_size: heading-responsive-2xl
+        text_color: default
+        align: left
+    -
+      parent_uuid: c6e04253-f17f-4e6d-8bac-c505e16404eb
+      slot: group_slot
+      uuid: 71701af3-1c0a-479d-836f-0c81f80b6051
+      component_id: sdc.mercury.text
+      inputs:
+        text:
+          value: '<p>We roast to taste the coffee, not the roast. That means lighter than most, adjusted for every lot and for the season.</p>'
+          format: canvas_html_block
+        text_size: normal
+        text_color: default
+    -
+      parent_uuid: 70d40c2b-52eb-4ba5-8c3a-b46200b00dce
+      slot: main_slot
+      uuid: bbbe4397-3702-4df3-845f-304723a71d4b
+      component_id: sdc.mercury.group
+      inputs:
+        flex_direction: column
+        flex_gap: md
+        items_align: start
+        flex_align: start
+    -
+      parent_uuid: bbbe4397-3702-4df3-845f-304723a71d4b
+      slot: group_slot
+      uuid: 69d721fb-9471-46fe-807a-2ffd6a81fdcd
+      component_id: sdc.mercury.heading
+      inputs:
+        heading_text: 'Paid fairly, in public'
+        level: 2
+        text_size: heading-responsive-2xl
+        text_color: default
+        align: left
+    -
+      parent_uuid: bbbe4397-3702-4df3-845f-304723a71d4b
+      slot: group_slot
+      uuid: 54554df3-e270-45e5-8b87-d84107a81798
+      component_id: sdc.mercury.text
+      inputs:
+        text:
+          value: '<p>We agree prices with growers before the harvest and print what we paid for every coffee on the café wall.</p>'
+          format: canvas_html_block
+        text_size: normal
+        text_color: default
+    -
+      parent_uuid: 70d40c2b-52eb-4ba5-8c3a-b46200b00dce
+      slot: main_slot
+      uuid: ae399add-04f7-45d7-8c74-73f91c4f15d0
+      component_id: sdc.mercury.group
+      inputs:
+        flex_direction: column
+        flex_gap: md
+        items_align: start
+        flex_align: start
+    -
+      parent_uuid: ae399add-04f7-45d7-8c74-73f91c4f15d0
+      slot: group_slot
+      uuid: 96b44a24-9732-4f8e-86e0-937f194b51c9
+      component_id: sdc.mercury.heading
+      inputs:
+        heading_text: 'Made to be shared'
+        level: 2
+        text_size: heading-responsive-2xl
+        text_color: default
+        align: left
+    -
+      parent_uuid: ae399add-04f7-45d7-8c74-73f91c4f15d0
+      slot: group_slot
+      uuid: 20a594ca-3971-4d53-84a0-33b2d2cf1884
+      component_id: sdc.mercury.text
+      inputs:
+        text:
+          value: '<p>Everything we know is in our classes and brew guides. The best cup is the one you make at home.</p>'
+          format: canvas_html_block
+        text_size: normal
+        text_color: default
+    -
+      uuid: 063db657-e86c-4bda-883c-684ffe87816b
+      component_id: sdc.mercury.section
+      inputs:
+        views_columns: 25-25-25-25
+        width: 90%
+        margin_block_start: '0'
+        columns: '100'
+        mobile_columns: '1'
+        margin_block_end: '64'
+        padding_block_start: '0'
+        padding_block_end: '0'
+        section_header: true
+        section_footer: true
+    -
+      parent_uuid: 063db657-e86c-4bda-883c-684ffe87816b
+      slot: main_slot
+      uuid: 79ab9768-00a5-4393-8739-8b1025ce90d3
+      component_id: block.views_block.halla_team-all
+      inputs:
+        label_display: '0'
+        label: 'Team: All people'
+        views_label: ''
+        items_per_page: null
+    -
+      parent_uuid: 063db657-e86c-4bda-883c-684ffe87816b
+      slot: header_slot
+      uuid: a80369ec-27b4-45cc-8f02-d40670400d99
+      component_id: sdc.mercury.heading
+      inputs:
+        heading_text: 'The people'
+        level: 2
+        text_size: heading-responsive-4xl
+        text_color: default
+        align: left
+    -
+      parent_uuid: 063db657-e86c-4bda-883c-684ffe87816b
+      slot: footer_slot
+      uuid: 0e0b523e-645c-4aa5-8bc7-923250608a5e
+      component_id: sdc.mercury.group
+      inputs:
+        flex_direction: row
+        flex_gap: md
+        items_align: start
+        flex_align: start
+    -
+      parent_uuid: 0e0b523e-645c-4aa5-8bc7-923250608a5e
+      slot: group_slot
+      uuid: f86804cc-0583-4236-8ecd-7510a3700953
+      component_id: sdc.mercury.button
+      inputs:
+        label: 'Meet the team'
+        href: /about/team
+        variant: secondary
+        size: medium
+    -
+      parent_uuid: 0e0b523e-645c-4aa5-8bc7-923250608a5e
+      slot: group_slot
+      uuid: 57a5dccb-82bc-471d-8285-3e132216bb40
+      component_id: sdc.mercury.button
+      inputs:
+        label: 'How we buy green coffee'
+        href: /about/sourcing
+        variant: secondary
+        size: medium
+    -
+      parent_uuid: 0e0b523e-645c-4aa5-8bc7-923250608a5e
+      slot: group_slot
+      uuid: 545555c8-fe6e-4b9f-8db9-1f5b954f843c
+      component_id: sdc.mercury.button
+      inputs:
+        label: Careers
+        href: /careers
+        variant: secondary
+        size: medium
+  path:
+    -
+      alias: /about
+      langcode: en-gb
+  revision_translation_affected:
+    -
+      value: true

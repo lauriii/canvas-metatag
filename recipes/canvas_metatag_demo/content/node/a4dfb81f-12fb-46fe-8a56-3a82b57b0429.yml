@@ -1,0 +1,78 @@
+_meta:
+  version: '1.0'
+  entity_type: node
+  uuid: a4dfb81f-12fb-46fe-8a56-3a82b57b0429
+  bundle: product
+  default_langcode: en-gb
+  depends:
+    bff851fa-afbe-460d-86e9-862abcabaa37: taxonomy_term
+    57e7aa98-f426-41ef-88fe-7748924ed403: canvas_page
+    f18c9101-22e6-419e-8957-13a914b199fb: media
+    4a86b620-b23c-4a1b-899a-49759f9d4ec3: media
+default:
+  created:
+    -
+      value: 1792742400
+  changed:
+    -
+      value: 1792742400
+  revision_uid:
+    -
+      target_id: 1
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'Glass pour-over carafe'
+  promote:
+    -
+      value: false
+  sticky:
+    -
+      value: false
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      alias: /shop/glass-pour-over-carafe
+      langcode: en-gb
+  body:
+    -
+      value: |-
+        <p>A brewer and a server in one: fold a thick paper filter into the top, brew, then lift the filter out and pour. The heavier paper gives a very clean, tea-like cup, which suits our lighter Ethiopian and Kenyan coffees.</p>
+        <p>Takes square-folded paper filters, on the shelf next to it in both cafés. The wooden collar comes off for washing.</p>
+      format: canvas_html_block
+      summary: 'A glass pour-over carafe with a wooden collar that brews and serves up to six cups, for a very clean, tea-like cup.'
+  field_category:
+    -
+      entity: bff851fa-afbe-460d-86e9-862abcabaa37
+  field_cta:
+    -
+      title: 'Buy in our cafés'
+      options: {  }
+      target_uuid: 57e7aa98-f426-41ef-88fe-7748924ed403
+  field_gallery:
+    -
+      entity: f18c9101-22e6-419e-8957-13a914b199fb
+    -
+      entity: 4a86b620-b23c-4a1b-899a-49759f9d4ec3
+  field_price:
+    -
+      value: '48.00'
+  field_price_label:
+    -
+      value: €48
+  field_sku:
+    -
+      value: HAL-GEA-CAR-06
+  field_stock:
+    -
+      value: InStock
+  field_tasting_notes:
+    -
+      value: 'Heat-resistant glass with a wooden collar. Brews one to six cups and serves them from the same vessel.'

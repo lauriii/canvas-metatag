@@ -1,0 +1,79 @@
+_meta:
+  version: '1.0'
+  entity_type: node
+  uuid: a0aab259-fa28-4725-80a3-841823849c5e
+  bundle: product
+  default_langcode: en-gb
+  depends:
+    b6809dce-cbb5-4d6a-83df-38ee6d29f220: taxonomy_term
+    57e7aa98-f426-41ef-88fe-7748924ed403: canvas_page
+    b497d4e1-7834-405c-8333-d3bb5634ecb7: media
+    b4ba118f-9885-4862-829f-3b1cca547b77: media
+default:
+  created:
+    -
+      value: 1793433600
+  changed:
+    -
+      value: 1793433600
+  revision_uid:
+    -
+      target_id: 1
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'Guji Natural, Ethiopia'
+  promote:
+    -
+      value: false
+  sticky:
+    -
+      value: true
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      alias: /shop/guji-natural-ethiopia
+      langcode: en-gb
+  body:
+    -
+      value: |-
+        <p>Grown by smallholders around Hambela Wamena in the Guji zone, at 2,000 to 2,200 metres. The cherries dry whole on raised beds for about three weeks, turned by hand several times a day, which gives the cup its ripe, berry sweetness.</p>
+        <p>We roast it light for filter. It is our favourite pour-over this winter and makes a wild, fruity espresso if you grind a touch finer than usual.</p>
+        <p>Roasted every Tuesday in Helsinki. Best from a week to six weeks after roasting.</p>
+      format: canvas_html_block
+      summary: 'Blueberry, bergamot and milk chocolate, from smallholders in the Guji zone of Ethiopia. A natural coffee, roasted light for filter.'
+  field_category:
+    -
+      entity: b6809dce-cbb5-4d6a-83df-38ee6d29f220
+  field_cta:
+    -
+      title: 'Buy in our cafés'
+      options: {  }
+      target_uuid: 57e7aa98-f426-41ef-88fe-7748924ed403
+  field_gallery:
+    -
+      entity: b497d4e1-7834-405c-8333-d3bb5634ecb7
+    -
+      entity: b4ba118f-9885-4862-829f-3b1cca547b77
+  field_price:
+    -
+      value: '16.00'
+  field_price_label:
+    -
+      value: '€16 · 250 g'
+  field_sku:
+    -
+      value: HAL-ETH-GUJ-250
+  field_stock:
+    -
+      value: InStock
+  field_tasting_notes:
+    -
+      value: 'Blueberry, bergamot and milk chocolate. Sweet and round, with a long, jammy finish.'

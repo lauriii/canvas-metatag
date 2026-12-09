@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: 72303948-161f-41af-851e-73a44318a54c
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: fraunces-latin.woff2
+  uri:
+    -
+      value: 'public://halla/fonts/fraunces-latin.woff2'
+  filemime:
+    -
+      value: font/woff2
+  filesize:
+    -
+      value: 67388
+  status:
+    -
+      value: true

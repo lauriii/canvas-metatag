@@ -1,0 +1,77 @@
+_meta:
+  version: '1.0'
+  entity_type: node
+  uuid: c3fcde5c-7c54-4eda-8508-91fd3df9898f
+  bundle: product
+  default_langcode: en-gb
+  depends:
+    bff851fa-afbe-460d-86e9-862abcabaa37: taxonomy_term
+    a99cd41e-ca8a-45f7-82e4-1b1c17c548d0: media
+    a89da3b9-c936-40e1-8d0b-d56911fb5357: media
+default:
+  created:
+    -
+      value: 1792915200
+  changed:
+    -
+      value: 1792915200
+  revision_uid:
+    -
+      target_id: 1
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'Hand grinder, steel burrs'
+  promote:
+    -
+      value: false
+  sticky:
+    -
+      value: false
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      alias: /shop/hand-grinder
+      langcode: en-gb
+  body:
+    -
+      value: |-
+        <p>The grinder we recommend to anyone starting out: consistent enough for a good pour-over and fine enough for espresso. The heavy base keeps it steady on the counter while you turn, and 18 grams for one cup take under a minute.</p>
+        <p>On back order: the next batch is on its way to our cafés. Reserve one by email or at the bar, and we will call you when it is in.</p>
+      format: canvas_html_block
+      summary: 'A countertop hand grinder with conical steel burrs, fine enough for espresso and steady enough for pour-over.'
+  field_category:
+    -
+      entity: bff851fa-afbe-460d-86e9-862abcabaa37
+  field_cta:
+    -
+      uri: 'mailto:hello@halla-coffee.example?subject=Hand%20grinder'
+      title: 'Reserve one'
+      options: {  }
+  field_gallery:
+    -
+      entity: a99cd41e-ca8a-45f7-82e4-1b1c17c548d0
+    -
+      entity: a89da3b9-c936-40e1-8d0b-d56911fb5357
+  field_price:
+    -
+      value: '89.00'
+  field_price_label:
+    -
+      value: '€89 · On back order'
+  field_sku:
+    -
+      value: HAL-GEA-GRI-01
+  field_stock:
+    -
+      value: BackOrder
+  field_tasting_notes:
+    -
+      value: 'Conical steel burrs, a steel bowl and crank on a wooden base. From espresso to French press in 40 clicks.'

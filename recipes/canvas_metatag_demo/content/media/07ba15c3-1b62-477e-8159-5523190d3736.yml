@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: 07ba15c3-1b62-477e-8159-5523190d3736
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    04a850cf-dd5b-4b93-8dfa-985cefe9e288: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: 'Cafe punavuori'
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'A long wooden table and a bench under the windows of a bright café'
+      title: ''
+      width: 1200
+      height: 799
+      entity: 04a850cf-dd5b-4b93-8dfa-985cefe9e288

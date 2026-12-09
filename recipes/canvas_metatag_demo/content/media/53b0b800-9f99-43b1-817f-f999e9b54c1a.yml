@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: 53b0b800-9f99-43b1-817f-f999e9b54c1a
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    e13f26cf-ce18-4a1c-8b75-cd89909c4a1d: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: Decaf
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'A wooden bowl of roasted decaf coffee beans on stone'
+      title: ''
+      width: 1200
+      height: 799
+      entity: e13f26cf-ce18-4a1c-8b75-cd89909c4a1d

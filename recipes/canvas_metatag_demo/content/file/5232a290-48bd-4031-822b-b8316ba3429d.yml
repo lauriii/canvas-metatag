@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: 5232a290-48bd-4031-822b-b8316ba3429d
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: halla-mark.png
+  uri:
+    -
+      value: 'public://halla/halla-mark.png'
+  filemime:
+    -
+      value: image/png
+  filesize:
+    -
+      value: 120121
+  status:
+    -
+      value: true

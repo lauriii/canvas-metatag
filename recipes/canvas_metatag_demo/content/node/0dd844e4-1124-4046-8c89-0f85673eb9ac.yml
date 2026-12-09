@@ -1,0 +1,72 @@
+_meta:
+  version: '1.0'
+  entity_type: node
+  uuid: 0dd844e4-1124-4046-8c89-0f85673eb9ac
+  bundle: article
+  default_langcode: en-gb
+  depends:
+    e902490c-52de-402f-8ccf-fadaa2f6fc48: node
+    574c689c-4487-45e6-852f-f4ebce8625b7: file
+    0518377e-0ae9-45ee-8a54-fa6f6bae769a: taxonomy_term
+    aef8137a-5f1d-4e61-8aeb-90986947e113: taxonomy_term
+default:
+  created:
+    -
+      value: 1796194800
+  changed:
+    -
+      value: 1796194800
+  revision_uid:
+    -
+      target_id: 1
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  title:
+    -
+      value: 'A week at origin in Guji'
+  promote:
+    -
+      value: true
+  sticky:
+    -
+      value: false
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      alias: /journal/a-week-at-origin-in-guji
+      langcode: en-gb
+  body:
+    -
+      value: |-
+        <p>Harvest in Guji starts in November. I arrived in the first week, when the washing stations were just filling their drying beds and every conversation was about the weather.</p>
+        <p>Natural coffee dries whole, in the cherry, for three weeks. The beds are turned every hour by hand, and covered at night and in the rain. A careless week shows in the cup as a muddy, fermented taste; a careful one gives the blueberry sweetness our Guji is known for.</p>
+        <p>We lost a day to a broken truck on the road to Hambela, and spent it cupping at a station we had never bought from. One of those samples is on its way to Helsinki now.</p>
+      format: canvas_html_block
+      summary: 'Drying beds, a broken truck and the best coffee I tasted all year.'
+  field_author:
+    -
+      entity: e902490c-52de-402f-8ccf-fadaa2f6fc48
+  field_date_shown:
+    -
+      value: '2 December 2026'
+  field_image:
+    -
+      alt: 'Coffee cherries drying on covered raised beds at a washing station'
+      title: ''
+      width: 1536
+      height: 1024
+      entity: 574c689c-4487-45e6-852f-f4ebce8625b7
+  field_summary:
+    -
+      value: 'Drying beds, a broken truck and the best coffee I tasted all year.'
+  field_tags:
+    -
+      entity: 0518377e-0ae9-45ee-8a54-fa6f6bae769a
+    -
+      entity: aef8137a-5f1d-4e61-8aeb-90986947e113

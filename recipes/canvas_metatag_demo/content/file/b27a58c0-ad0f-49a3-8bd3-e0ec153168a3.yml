@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: b27a58c0-ad0f-49a3-8bd3-e0ec153168a3
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: journal-winter.jpg
+  uri:
+    -
+      value: 'public://halla/journal-winter.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 92323
+  status:
+    -
+      value: true

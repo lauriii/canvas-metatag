@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: b497d4e1-7834-405c-8333-d3bb5634ecb7
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    e47369eb-3e02-4448-80b2-48a939e07fd0: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: Guji
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'Roasted coffee beans with an even, light-brown colour, close up'
+      title: ''
+      width: 1200
+      height: 799
+      entity: e47369eb-3e02-4448-80b2-48a939e07fd0

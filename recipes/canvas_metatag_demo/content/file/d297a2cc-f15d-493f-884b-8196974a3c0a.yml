@@ -1,0 +1,24 @@
+_meta:
+  version: '1.0'
+  entity_type: file
+  uuid: d297a2cc-f15d-493f-884b-8196974a3c0a
+  default_langcode: en-gb
+default:
+  uid:
+    -
+      target_id: 1
+  filename:
+    -
+      value: guide-frenchpress.jpg
+  uri:
+    -
+      value: 'public://halla/guide-frenchpress.jpg'
+  filemime:
+    -
+      value: image/jpeg
+  filesize:
+    -
+      value: 138531
+  status:
+    -
+      value: true

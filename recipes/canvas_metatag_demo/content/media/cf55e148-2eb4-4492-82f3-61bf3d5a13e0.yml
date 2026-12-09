@@ -1,0 +1,32 @@
+_meta:
+  version: '1.0'
+  entity_type: media
+  uuid: cf55e148-2eb4-4492-82f3-61bf3d5a13e0
+  bundle: image
+  default_langcode: en-gb
+  depends:
+    2e9913b2-68bb-4240-8218-d056e802242b: file
+default:
+  status:
+    -
+      value: true
+  uid:
+    -
+      target_id: 1
+  name:
+    -
+      value: 'Person joel'
+  revision_translation_affected:
+    -
+      value: true
+  path:
+    -
+      langcode: en-gb
+      alias: null
+  field_media_image:
+    -
+      alt: 'A barista tamping a portafilter at the bar'
+      title: ''
+      width: 1200
+      height: 1200
+      entity: 2e9913b2-68bb-4240-8218-d056e802242b
