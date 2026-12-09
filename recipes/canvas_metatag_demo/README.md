@@ -45,9 +45,10 @@ structured data from the first visit:
   copyright line. The footer's Bluesky and Mastodon links are placeholders
   that no account can ever hold: both handles are on `halla-coffee.example`,
   a reserved domain.
-- **Pages**: descriptions on most Canvas pages; Our story and Careers have none,
-  and Journal and Privacy have no photo of their own, so they show the defaults
-  (a description made from the page, a generated share card).
+- **Pages**: descriptions on most Canvas pages; Our story, How we buy green
+  coffee and Careers have none, and Journal and Privacy have no photo of their
+  own, so they show the defaults (a description made from the page, a
+  generated share card).
 
 To show setting a type up in the SEO dialog, pick a template and change what it
 is described as, or clear a value; discard the draft afterwards.

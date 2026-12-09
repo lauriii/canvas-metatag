@@ -6,6 +6,8 @@ namespace Drupal\canvas_metatag\Hook;
 
 use Drupal\canvas\AutoSave\AutoSaveManager;
 use Drupal\canvas\Entity\ContentTemplate;
+use Drupal\canvas\Extension\CanvasExtensionInterface;
+use Drupal\canvas\Extension\CanvasExtensionPluginManager;
 use Drupal\canvas_headless\Controller\CanvasContentController;
 use Drupal\canvas_metatag\Controller\HeadlessContentController;
 use Drupal\canvas_metatag\Resolver;
@@ -60,6 +62,8 @@ final class CanvasMetatagHooks {
     private readonly ClassResolverInterface $classResolver,
     private readonly AutoSaveManager $autoSaveManager,
     private readonly RequestStack $requestStack,
+    private readonly AccountInterface $currentUser,
+    private readonly CanvasExtensionPluginManager $extensions,
     // Only the status report reads it: built when it does, never for a page.
     #[AutowireServiceClosure(Vocabulary::class)]
     private readonly \Closure $vocabulary,
@@ -279,7 +283,7 @@ final class CanvasMetatagHooks {
    * Implements hook_form_FORM_ID_alter() for canvas_page_form.
    */
   #[Hook('form_canvas_page_form_alter')]
-  public function formCanvasPageFormAlter(array &$form): void {
+  public function formCanvasPageFormAlter(array &$form, FormStateInterface $form_state): void {
     // The Metatag widget's title input would edit a value that no longer
     // renders.
     if (isset($form['metatags'])) {
@@ -289,6 +293,86 @@ final class CanvasMetatagHooks {
     if (isset($form['seo_settings']['serp_preview'])) {
       $form['seo_settings']['serp_preview']['#access'] = FALSE;
     }
+    CacheableMetadata::createFromRenderArray($form)->addCacheContexts(['user.permissions'])->applyTo($form);
+    $form_object = $form_state->getFormObject();
+    // Who cannot edit SEO keeps Canvas's inputs: the dialog refuses them.
+    if (!isset($form['seo_settings']) || !$form_object instanceof EntityFormInterface || !$this->currentUser->hasPermission('edit canvas metatag')) {
+      return;
+    }
+    // One place for each value: the SEO dialog (page-seo "Page data points to
+    // the SEO dialog"). Without the dialog, nothing points to it.
+    $extension = $this->extensions->getDefinition('canvas_metatag', FALSE);
+    CacheableMetadata::createFromRenderArray($form)->addCacheableDependency($this->extensions)->applyTo($form);
+    if (!$extension instanceof CanvasExtensionInterface) {
+      return;
+    }
+    $section = &$form['seo_settings'];
+    // The dialog hands its description to this input, which Canvas saves with
+    // Page data: kept in the form, out of sight. A non-empty value: Canvas
+    // passes the attribute's text to React, which drops an empty `hidden`.
+    if (isset($section['description'])) {
+      $section['description']['#attributes']['hidden'] = 'hidden';
+    }
+    // The dialog's Social image overrides this one. Kept in the form, so that
+    // a removal is saved and a reference to deleted media is dropped by the
+    // next save. Shown while the page has an image, so that it can still be
+    // removed, and through the media library's rebuilds once it was: the
+    // rebuilt entity no longer has the image it removes.
+    if (isset($section['image'])) {
+      $entity = $form_object->getEntity();
+      $shown = $form_state->get('canvas_metatag_image') ?? ($entity instanceof ContentEntityInterface && $entity->hasField('image') && $entity->get('image')->entity !== NULL);
+      $form_state->set('canvas_metatag_image', $shown);
+      if (!$shown) {
+        $section['image']['#attributes']['hidden'] = 'hidden';
+      }
+      elseif (isset($section['image']['widget'])) {
+        $section['image']['widget']['#description'] = new TranslatableMarkup('Shared when no image is chosen in SEO.');
+      }
+    }
+    // One line, which cannot be folded, so nothing re-opens after a publish.
+    $section['#type'] = 'container';
+    unset($section['#title'], $section['#open']);
+    $section['#attributes']['class'][] = 'canvas-metatag-page-seo';
+    $section['#attached']['library'][] = 'canvas_metatag/open-seo';
+    $section['line'] = [
+      '#type' => 'html_tag',
+      '#tag' => 'p',
+      '#value' => new TranslatableMarkup('Search and sharing settings for this page are in SEO.'),
+      '#weight' => -30,
+    ];
+    // What Canvas's own Extensions button opens the dialog with: its entry in
+    // the extension list (ApiExtensionControllers::normalize()).
+    $section['open'] = [
+      '#type' => 'html_tag',
+      '#tag' => 'button',
+      '#value' => new TranslatableMarkup('Open SEO'),
+      '#attributes' => [
+        'type' => 'button',
+        'class' => ['canvas-metatag-page-seo__open'],
+        'data-canvas-metatag-extension' => (string) json_encode([
+          'id' => $extension->id(),
+          'name' => $extension->label(),
+          'description' => $extension->getDescription(),
+          'icon' => $extension->getIcon(),
+          'url' => $extension->getUrl(),
+          'type' => $extension->getType()->value,
+          'api_version' => $extension->getApiVersion(),
+        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+      ],
+      '#weight' => -29,
+    ];
+    // Said only when the button cannot open the dialog (js/open-seo.js).
+    $section['where'] = [
+      '#type' => 'html_tag',
+      '#tag' => 'p',
+      '#value' => new TranslatableMarkup("Find SEO under Extensions, in the editor's left sidebar."),
+      // The description input names it when it shows again.
+      '#attributes' => [
+        'id' => 'canvas-metatag-page-seo-where',
+        'class' => ['canvas-metatag-page-seo__where'],
+      ],
+      '#weight' => -28,
+    ];
   }
 
   /**

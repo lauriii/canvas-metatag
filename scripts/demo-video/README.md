@@ -29,10 +29,10 @@ The demo site starts with nothing for Checks to count on any page (its
 profiles follow the footer's Bluesky button), so the only finding on camera is
 the one the Checks scene makes.
 
-On camera, the editor shows one SEO screen: each Canvas page's own "SEO
-settings" section in the Page data panel is folded when the page opens. The
-SEO dialog is opened, and its tab chosen, under a chapter card, so it is never
-filmed loading, and the mouse then rests off the launcher. Highlights move the
+On camera, the editor shows one SEO screen: a Canvas page's Page data panel
+holds one line pointing to SEO, with an "Open SEO" button. The SEO dialog is
+opened, and its tab chosen, under a chapter card, so it is never filmed
+loading, and the mouse then rests off the launcher. Highlights move the
 visible cursor beside what they ring, without hovering it.
 
 ## Requirements

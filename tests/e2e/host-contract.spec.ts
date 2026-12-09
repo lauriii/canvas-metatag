@@ -137,6 +137,31 @@ test('the store actions write the description, refresh the changes and signal id
   await expect(page.getByTestId('canvas-publish-review')).toHaveText('Review 1 change');
 });
 
+test("Open SEO opens the dialog through Canvas's actions", async ({ page }) => {
+  // The button carries the module's entry of Canvas's extension list, as
+  // Canvas's own Extensions button holds it.
+  const open = page.getByTestId('canvas-page-data-form').getByRole('button', { name: UI.pageData.open, exact: true });
+  const entry = JSON.parse((await open.getAttribute('data-canvas-metatag-extension')) ?? '') as Record<string, string>;
+  const listed = (await (await page.request.get('./canvas/api/v0/extensions')).json()) as Record<string, unknown>;
+  expect(entry).toEqual(listed.canvas_metatag);
+  expect(Object.keys(entry)).toEqual(['id', 'name', 'description', 'icon', 'url', 'type', 'api_version']);
+  expect(entry.url).toMatch(/\/extension\/index\.html/);
+
+  // The two actions js/open-seo.js dispatches open the dialog on the
+  // module's frame, and the state says so where the script checks.
+  const state = await page.evaluate((extension) => {
+    const store = window.drupalSettings.canvas.store;
+    store.dispatch({ type: 'extensions/setActiveExtension', payload: extension });
+    const id = store.getState().extensions.activeExtension?.id;
+    store.dispatch({ type: 'dialog/setDialogOpen', payload: 'extension' });
+    return { open: store.getState().dialog.extension, id };
+  }, entry);
+  expect(state).toEqual({ open: true, id: 'canvas_metatag' });
+  await expect(page.locator(SEO_IFRAME)).toBeAttached();
+  await expect(page.frameLocator(SEO_IFRAME).getByTestId(TEST_ID.search)).toContainText(PAGES.pricing.title);
+  await closeSeo(page);
+});
+
 test('the dialog frame is named, sized, and follows the editor until a side-menu click', async ({ page }) => {
   const frame = await openSeo(page);
   const iframe = page.locator(SEO_IFRAME);

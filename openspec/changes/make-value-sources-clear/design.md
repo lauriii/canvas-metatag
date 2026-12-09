@@ -552,7 +552,7 @@ hover-only cue.
 | 30 | Bought on this page, Availability | not set | `Not set` row ("Not answered" goes) | 2 / 2 | 1 |
 | 31 | Page · Search title | typed; ending from the site | `This page` → box; the Ending row `Site ending` → "\| Humanify Studio" | 0 / 2 | 1 + 1 (ending) |
 | 33 | Page · description | the page's own field, one source | no control; box; focus guidance | 0 / 1 | 0 |
-| 34 | Page · Social image | the default reads Page data › Image | `(link) Page data › Image` → image row | 0 / 1 | 1 |
+| 34 | Page · Social image | the default reads Page data › Image (a page that has one) | `(link) Page data › Image` → image row | 0 / 1 | 1 |
 | 35 | Page · Social title | follows the page's title | `(link) Page's title` → read-out | 1 / 2 | 1 |
 | 36 | Page · Social description | follows the search description | `Search description` → read-out | 1 / 2 | 1 |
 | 37 | What this page is | built in | `Default ›` → read-out; the pill goes | 1 / 1 | 1 |
@@ -761,8 +761,10 @@ and active, so Enter, Enter picks one.
 
 It has one source, the page's own field. Drawing it as a blue link over a
 box (C) brought back the "static or linked?" doubt on the page's most
-important text. It is a plain box, with "Also changes Page data's
-description." as focus guidance.
+important text. It is a plain box, and names no other place to edit it:
+for an editor who may edit SEO settings it is the description's only input
+(one-place-for-page-seo). Its screen reader description is "Saved and
+translated with the page."
 
 ### 21. Blue means "filled from the item"
 
