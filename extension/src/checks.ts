@@ -1592,14 +1592,15 @@ export function pagePrices(text: string): { amount: number; currency: string; pe
   return found;
 }
 
-/** Each locale's month names, one month each, and the words its long dates join parts with ("de"). */
-const monthWords = new Map<string, { months: string[][]; connectors: string[] }>();
+/** Each locale's month names, one month each, the words its long dates join parts with ("de"), and its weekday names. */
+const monthWords = new Map<string, { months: string[][]; connectors: string[]; weekdays: string[] }>();
 
 function wordsOf(locale: string) {
   let words = monthWords.get(locale);
   if (!words) {
     const names: string[][] = Array.from({ length: 12 }, () => []);
     const connectors = new Set<string>();
+    const weekdays = new Set<string>();
     try {
       const base = { calendar: 'gregory', numberingSystem: 'latn', timeZone: 'UTC' } as const;
       for (const style of [{ month: 'long' }, { month: 'short' }, { month: 'long', day: 'numeric' }, { month: 'short', day: 'numeric' }] as const) {
@@ -1609,6 +1610,12 @@ function wordsOf(locale: string) {
       for (const part of new Intl.DateTimeFormat(locale, { ...base, dateStyle: 'long' }).formatToParts(Date.UTC(2027, 1, 12))) {
         if (part.type === 'literal' && /^[\p{L} ]+$/u.test(normal(part.value))) {
           connectors.add(normal(part.value));
+        }
+      }
+      for (const weekday of ['long', 'short'] as const) {
+        const format = new Intl.DateTimeFormat(locale, { ...base, weekday });
+        for (let at = 0; at < 7; at++) {
+          weekdays.add(normal(format.format(Date.UTC(2027, 1, 7 + at))));
         }
       }
     } catch {
@@ -1621,7 +1628,11 @@ function wordsOf(locale: string) {
     }
     // A name two months share names neither; "tháng 2" keeps its digit.
     const owners = (name: string) => names.filter((list) => list.includes(name)).length;
-    words = { months: names.map((list) => [...new Set(list)].filter((name) => /\p{L}/u.test(name) && owners(name) === 1)), connectors: [...connectors] };
+    const months = names.map((list) => [...new Set(list)].filter((name) => /\p{L}/u.test(name) && owners(name) === 1));
+    // A weekday of two words stays (Portuguese). One that is also a month's
+    // name stays too (Spanish "mar"): it is read only before a later day.
+    // One with a digit (Vietnamese "th 2") goes: a number is never a weekday.
+    words = { months, connectors: [...connectors], weekdays: [...weekdays].filter((name) => /^[\p{L} ]+$/u.test(name)) };
     monthWords.set(locale, words);
   }
   return words;
@@ -1630,13 +1641,16 @@ function wordsOf(locale: string) {
 /** The compiled rule for a day and locales. */
 const dateRules = new Map<string, RegExp>();
 
+/** normal(), with a time of day as one word ("18:30" → "18h30"): its digits are never a day. */
+export const normalDates = (text: string) => normal(text.replace(/(?<![\p{L}\p{N}.])(\d{1,2})[:.]([0-5]\d)(?!\.?\d|\.\s\d\d)/gu, '$1h$2'));
+
 /**
- * Whether the page's text, already `normal()`ised, shows the day `value`
+ * Whether the page's text, already `normalDates()`ed, shows the day `value`
  * names (its first ten characters), as whole words, however the page writes
  * it: the month in words before or after the day, with a weekday, an
  * ordinal, a connector or the year (never another year), either end of a
- * range, year first, or digits in either order. The time of day is never
- * compared.
+ * range, in words or digits, with weekdays in it or not, year first, or
+ * digits in either order. The time of day is never compared.
  */
 export function dateOnPage(value: string, text: string, locales: string[]): boolean {
   const m = value.match(/^(\d{4})-(\d\d)-(\d\d)/);
@@ -1653,8 +1667,11 @@ export function dateOnPage(value: string, text: string, locales: string[]): bool
     const connectors = words.flatMap((one) => one.connectors);
     const ord = '(?:st|nd|rd|th|er)?';
     const D = `0?${day}${ord}`;
-    // One later day may stand before the month: "12–14 February".
-    const later = day < 31 ? `(?: 0?${either(Array.from({ length: 31 - day }, (_, at) => String(day + 1 + at)))}${ord})?` : '';
+    // One later day may stand before the month, after its weekday or not:
+    // "12–14 February", "Friday 12 – Saturday 13 February", "12.–13.2.2027".
+    const weekdays = words.flatMap((one) => one.weekdays);
+    const W = weekdays.length ? `(?: ${either(weekdays)})?` : '';
+    const later = day < 31 ? `(?:${W} 0?${either(Array.from({ length: 31 - day }, (_, at) => String(day + 1 + at)))}${ord})?` : '';
     const C = connectors.length ? `(?: ${either(connectors)})?` : '';
     // No other year in the next few words, also after a range end, a list
     // or a time: "February 12–14, 2026", "12 February, 18:00, 2026".
@@ -1682,7 +1699,7 @@ export function dateOnPage(value: string, text: string, locales: string[]): bool
         : []),
       // ISO, also with its time: "2027-02-12T18:00".
       `${year} 0?${month} 0?${day}(?:t\\d\\d)?`,
-      `0?${day} 0?${month} (?:${year}|${year.slice(2)})`,
+      `0?${day}${later} 0?${month} (?:${year}|${year.slice(2)})`,
       `0?${month} 0?${day} (?:${year}|${year.slice(2)})`,
     ];
     rule = new RegExp(`(?:^| )(?:${forms.join('|')})(?= |$)`, 'u');
@@ -2247,7 +2264,8 @@ function structured(
   // A day, in the words of the dialog's dates, the item's and the site's
   // languages, and English; or in a time element.
   const locales = [...new Set([dateLocale(input.ui), input.langcode, ...Object.keys(input.languageNames ?? {}), 'en'])];
-  const dateShown = (value: string) => dateOnPage(value, text, locales) || timeOnPage(value, facts.times ?? [], input.site.timezone);
+  const dates = normalDates(facts.text);
+  const dateShown = (value: string) => dateOnPage(value, dates, locales) || timeOnPage(value, facts.times ?? [], input.site.timezone);
   // A value from a component is compared like a typed one: a component can
   // hold a value it does not show.
   for (const [key, { label: from, value }] of Object.entries(report?.from_components ?? {})) {

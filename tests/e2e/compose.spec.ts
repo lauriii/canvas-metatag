@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { FrameLocator, Locator, Page } from '@playwright/test';
 
 import { COMPLEX, TEST_ID, USERS } from './constants';
-import { SEO_IFRAME, button, expect, openSeo, openTemplate, previewNode, publishAll, readHead, seoState, test, writeDraft } from './fixture';
+import { SEO_IFRAME, button, expect, openSeo, openTemplate, previewNode, publishShown, readHead, seoState, test, writeDraft } from './fixture';
 
 /**
  * Composing a template's text from typed words and fields: the composer, on
@@ -218,7 +218,7 @@ test('a title composed by keyboard: chips, the result, the head', async ({ drupa
   // Published, a visitor's head holds it: the same words as the search
   // preview.
   const previewTitle = (await again.getByTestId(TEST_ID.search).locator('.seo-result-title').innerText()).replace(/\s+/g, ' ').trim();
-  await publishAll(page);
+  await publishShown(page);
   const head = await readHead(visitor, event.path);
   expect(head.titles[0]).toMatch(new RegExp(`^${event.title} in Helsinki · .+ \\| `));
   expect(head.titles[0]).toBe(previewTitle);

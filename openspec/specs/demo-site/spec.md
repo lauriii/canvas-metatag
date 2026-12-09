@@ -58,12 +58,18 @@ The module MUST ship the script that records its demo video,
 its settings and every change it makes to the site. It MUST drive the
 editor only through the steps and selectors the e2e suite proves, adding
 nothing to the site but a visible cursor, captions and title cards in the
-browser, and it MUST NOT be picked up by the e2e suite.
+browser, MUST publish only the change of the page or template on screen,
+and MUST NOT be picked up by the e2e suite.
 
 #### Scenario: A recording leaves the site as it was
 
 - **WHEN** the script records the demo on a site installed from the recipe, with a command to run Drush on it
-- **THEN** it MUST snapshot the site settings, every content template and every Canvas page before it changes anything, MUST restore them at the end or when a step fails, MUST leave no Canvas draft behind, and MUST say so in its log
+- **THEN** it MUST snapshot the site settings, every content template and every Canvas page before it changes anything, MUST restore them at the end or when a step fails, MUST leave no draft of a page, a template or the page template behind, MUST publish nothing else, and MUST say so in its log
+
+#### Scenario: A draft the scene did not make
+
+- **WHEN** a scene publishes its template or page while Canvas holds another draft, of a content item, a region or the brand kit, or of another page made during the scene
+- **THEN** only the change of the template or page on screen MUST be published, the other draft MUST still wait for review while the scene runs, and the log MUST name what was published; a draft of a content item, a region or the brand kit MUST still wait after the recording
 
 #### Scenario: Recorded under a demo hostname
 
