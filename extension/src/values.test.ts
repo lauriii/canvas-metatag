@@ -30,6 +30,7 @@ import {
   sentences,
   type Lookup,
   brokenWhy,
+  endingEntries,
   entriesFor,
   entriesIn,
   fitsPart,
@@ -583,6 +584,17 @@ describe('the menu of a place that composes', () => {
       expect(entries('description').find((one) => one.key === key)?.long).toBeUndefined();
       expect(entriesIn(entries('description'), 'add').find((one) => one.key === key)?.disabled).toBeUndefined();
     }
+  });
+
+  it('keeps long text out of the title ending, and dates still out', () => {
+    const ending = endingEntries(lookup, 'Event');
+    const body = ending.find((one) => one.key === rows[2].source.expression)!;
+    expect(body.disabled).toBe('Too long for a title');
+    expect(levelOf(body)).toBe(FOLD);
+    // A date and an address are no ending.
+    expect(ending.some((one) => one.full === 'Starts' || one.full === 'Tickets')).toBe(false);
+    expect(ending.find((one) => one.full === 'Performers › Title')).toMatchObject({ disabled: undefined });
+    expect(ending.every((one) => 'source' in one.value)).toBe(true);
   });
 
   it('takes a pasted part only when it fits the place', () => {

@@ -393,7 +393,11 @@ composition: at template scope the title's main part, the description, the
 social texts, and a structured data detail the registry marks `compose`
 (`RegistryConsistencyTest` allows it only on free text). `Values::titleLike()`
 splits those places: title-like (at most two items of a field, no long text)
-and description-like.
+and description-like. The title ending never composes, but it
+takes no long text either (no formatted text and no Description fact): its
+menu folds long text away and a write refuses it (`Values::value()`); one
+already stored, a field or the fact, is still read, and carried until it is
+changed.
 
 - **Storage.** `{"parts": [...]}`, folded to canonical form by
   `Values::fold()` (adjacent text merged, whitespace trimmed before the

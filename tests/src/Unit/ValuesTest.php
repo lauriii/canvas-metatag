@@ -40,11 +40,20 @@ final class ValuesTest extends UnitTestCase {
   ];
 
   /**
-   * Write mode's check of a source: the two offered ones, each of its kind.
+   * A long text the menu offers: text and words, never a part of a title.
+   */
+  private const BODY = [
+    'expression' => 'ℹ︎␜entity:node:article␝body␞␟value',
+    'sourceType' => 'entity-field',
+  ];
+
+  /**
+   * Write mode's check of a source: the offered ones, each of its kind.
    */
   private static function accepts(): \Closure {
     $text = ['text', 'words', 'line'];
     return static fn (array $source, string $kind): bool => ($source === self::SUMMARY && in_array($kind, $text, TRUE))
+      || ($source === self::BODY && in_array($kind, ['text', 'words'], TRUE))
       || ($source === self::HERO && $kind === 'image');
   }
 
@@ -66,7 +75,8 @@ final class ValuesTest extends UnitTestCase {
       self::assertSame($message, $errors[$path]);
     }
     // Read mode drops the offending key instead of failing. It keeps a text
-    // that was too long (cut) and a source it cannot check.
+    // that was too long (cut), a source it cannot check and a stored ending
+    // that a write would no longer take.
     $leaf = Values::clean($input, $scope, NULL)[0];
     foreach (explode('.', $path) as $segment) {
       $leaf = is_array($leaf) ? ($leaf[$segment] ?? NULL) : NULL;
@@ -182,6 +192,20 @@ final class ValuesTest extends UnitTestCase {
       $here,
     ];
     yield 'a field link in site settings' => ['site', ['title_end' => ['source' => self::SUMMARY]], 'title_end', $here];
+    yield 'a long text as the title ending' => [
+      'template',
+      ['title_end' => ['source' => self::BODY]],
+      'title_end',
+      $field,
+      TRUE,
+    ];
+    yield 'the Description fact as the title ending' => [
+      'template',
+      ['title_end' => ['fact' => 'description']],
+      'title_end',
+      $list,
+      TRUE,
+    ];
     yield 'a field the menu does not offer' => [
       'template',
       ['description' => ['source' => self::CRAFTED]],
@@ -456,6 +480,9 @@ final class ValuesTest extends UnitTestCase {
       ['description' => ['source' => array_reverse(self::SUMMARY, TRUE)]],
       ['description' => ['source' => ['expression' => self::SUMMARY['expression'], 'sourceType' => 'entity-field']]],
     ];
+    yield 'the title linked whole to long text' => ['template', ['title' => ['source' => self::BODY]]];
+    yield 'the description linked to long text' => ['template', ['description' => ['source' => self::BODY]]];
+    yield 'a template ending linked to a text fact' => ['template', ['title_end' => ['fact' => 'author']]];
     yield 'no ending is stored' => ['page', ['title_end' => $t('')]];
     yield 'no ending, whitespace only' => ['site', ['title_end' => $t('  ')], ['title_end' => $t('')]];
     yield 'a page ending linked to the site name' => ['page', ['title_end' => ['fact' => 'site']]];

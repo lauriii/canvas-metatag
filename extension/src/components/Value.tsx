@@ -45,6 +45,7 @@ import {
   composed,
   compositionSaid,
   composes,
+  endingEntries,
   entriesFor,
   entriesIn,
   fieldsIn,
@@ -204,6 +205,9 @@ export function menuRows(
         : { key: `level:${row.level}`, label: row.level, ...(row.marked ? { hint: 'Default' } : {}), sub: `${row.count} ${row.count === 1 ? 'field' : 'fields'}`, group: row.group, level: row.level },
   );
 }
+
+/** An opened level's heading: the last row's says why its fields wait there. */
+const levelTitle = (level: string) => (level === FOLD ? "Can't be linked here" : level);
 
 /** The level a menu opens at: the one that holds the current entry. */
 const startOf = (entries: Entry[], current: Value | undefined) => {
@@ -808,7 +812,7 @@ function useLink(options: LinkOptions) {
       // part linked through a reference would open in its level.
       start={mode === 'link' && options.wholes?.length ? null : startOf(entries, current)}
       seed={seed}
-      levelTitle={(level) => (level === FOLD ? "Can't be linked here" : level)}
+      levelTitle={levelTitle}
       // Nothing to offer at all: what the type lacks, not a filter's miss.
       empty={(filter) => (filter.trim() ? `No field matches “${filter.trim()}”.` : nothingFits)}
       readOnly={disabled}
@@ -1498,10 +1502,8 @@ function Ending(props: { scope: Scope; disabled: boolean; wide?: boolean }) {
   };
   const what = props.scope === 'site' ? 'the site' : target?.scope === 'page' ? 'this page' : `every ${target?.label}`;
   // At template scope the type's text fields, in the link menu's levels;
-  // nothing that does not fit is offered.
-  const entries = template
-    ? entriesFor('title_end', 'text', 'template', lookup, target!.label).filter((one) => 'source' in one.value && !one.disabled)
-    : [];
+  // long text waits in the last row with its reason.
+  const entries = template ? endingEntries(lookup, target!.label) : [];
   const folded = (one: string) => one.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase();
   const items = (filter: string, level: string | null): MenuItem[] => {
     const query = filter.trim();
@@ -1512,6 +1514,7 @@ function Ending(props: { scope: Scope; disabled: boolean; wide?: boolean }) {
       subEmpty: !entry.shown,
       group: target!.label,
       current: !!own && sameValue(own, entry.value),
+      disabled: entry.disabled,
       run: () => set(entry.value, `Linked to ${entry.full}`),
     }));
     if (level !== null) {
@@ -1638,6 +1641,7 @@ function Ending(props: { scope: Scope; disabled: boolean; wide?: boolean }) {
         typeLabel={target?.label ?? 'Page'}
         items={items}
         start={startOf(entries, own)}
+        levelTitle={levelTitle}
         empty={(filter) => `No field matches “${filter.trim()}”.`}
         readOnly={props.disabled}
         // In Site the separator sits right below the title.

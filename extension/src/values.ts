@@ -905,6 +905,16 @@ export const entriesIn = (entries: Entry[], mode: 'link' | 'add' | 'replace'): E
   mode === 'link' ? entries : entries.map((entry) => (entry.long && !entry.disabled ? { ...entry, disabled: TOO_LONG } : entry));
 
 /**
+ * The title ending's entries on a template: the type's text fields. The
+ * ending is title-like but never composes, so long text waits in the last
+ * row with its reason; nothing else that does not fit is offered.
+ */
+export const endingEntries = (lookup: Lookup, label: string): Entry[] =>
+  entriesFor('title_end', 'text', 'template', lookup, label)
+    .filter((one) => 'source' in one.value && !one.disabled)
+    .map((one) => (rowOf(lookup, one.value)?.long ? { ...one, disabled: TOO_LONG } : one));
+
+/**
  * Whether an entry is the field a worked-out value reads (FactInfo.via):
  * "Body › Summary"; for an image, the image of the field it names ("Photo ›
  * Image" for "Photo"). A field told apart from a fact by its machine name

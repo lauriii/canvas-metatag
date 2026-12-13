@@ -1710,8 +1710,10 @@ final class Values {
           'site' => $path === 'title_end',
           default => $path === 'title_end' || (str_starts_with($path, 'schema.props.') && $kind !== 'text'),
         };
-        // In a place that composes, a date reads as words.
-        $fits = is_string($item) && ((self::FACTS[$item] ?? NULL) === $kind || ($composes && in_array($item, self::TEXT_FACTS, TRUE))) && ($path !== 'title_end' || $scope === 'template' || $item === 'site');
+        // In a place that composes, a date reads as words. A write never
+        // takes the Description fact, long text, as an ending; one already
+        // stored is read, as a stored long field is.
+        $fits = is_string($item) && ((self::FACTS[$item] ?? NULL) === $kind || ($composes && in_array($item, self::TEXT_FACTS, TRUE))) && ($path !== 'title_end' || ($scope === 'template' && ($item !== 'description' || $accepts === NULL)) || $item === 'site');
         $error = !$here ? self::NOT_HERE : (!$fits ? self::FACT : NULL);
         break;
 
@@ -1726,6 +1728,8 @@ final class Values {
           $item === NULL => self::INVALID,
           $scope !== 'template' => self::NOT_HERE,
           $accepts !== NULL && !$accepts($item, $composes ? 'words' : $kind, $path) => self::FIELD,
+          // The ending is title-like but never composes: no long text either.
+          $path === 'title_end' && $accepts !== NULL && !$accepts($item, 'line', $path) => self::FIELD,
           default => NULL,
         };
         break;

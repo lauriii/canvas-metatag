@@ -462,8 +462,10 @@ export function LinkMenu(props: {
       const next = rows.find((one) => one.bottom > view.bottom + 0.5);
       const shown = next ? view.bottom - next.top : 12;
       const active = item.getBoundingClientRect();
-      // Never so far that a group's first row loses its heading.
-      if (shown < 12 && (lead ?? item).getBoundingClientRect().top - view.top >= 12 - shown) {
+      // Never so far that a group's first row loses its heading, or slips
+      // under the rows pinned at the top (steps, or Back).
+      const top = view.top + (parseFloat(getComputedStyle(element).scrollPaddingTop) || 0);
+      if (shown < 12 && (lead ?? item).getBoundingClientRect().top - top >= 12 - shown) {
         // Up a little: the next entry comes into sight.
         element.scrollTop += 12 - shown;
       } else if (shown < 12) {
