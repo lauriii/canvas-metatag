@@ -1,0 +1,66 @@
+/**
+ * @file
+ * The line in Canvas's Page data that points to the SEO dialog.
+ *
+ * Only this module's markup, with the editor's tokens. The button looks like
+ * Canvas's "Edit template" shortcut. Canvas resets every button
+ * (`all: unset`): these selectors are more specific.
+ */
+/* Canvas's folded sections above it have no gap below them. */
+.canvas-metatag-page-seo {
+  margin-top: var(--space-2);
+}
+
+.canvas-metatag-page-seo > p {
+  margin: 0;
+  color: var(--gray-11);
+  font-size: var(--font-size-1);
+  line-height: var(--line-height-1);
+  /* No word left alone on the last line. */
+  text-wrap: pretty;
+}
+
+/* A field that follows (a page's own image, or the description when the
+   button fails) keeps the space Canvas gives its fields. */
+.canvas-metatag-page-seo > :not(p, button) {
+  margin-top: var(--space-3);
+}
+
+.canvas-metatag-page-seo > button.canvas-metatag-page-seo__open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--space-6);
+  margin-top: var(--space-2);
+  cursor: pointer;
+  color: var(--gray-12);
+  border-radius: var(--radius-3);
+  background-color: var(--gray-a3);
+  font-size: var(--font-size-1);
+  font-weight: 500;
+}
+
+.canvas-metatag-page-seo > button.canvas-metatag-page-seo__open:hover {
+  background-color: var(--gray-a4);
+}
+
+.canvas-metatag-page-seo > button.canvas-metatag-page-seo__open:focus-visible {
+  /* blue-10, as in the SEO dialog: 3:1 on white, where focus-8 is not. */
+  outline: 2px solid var(--blue-10);
+  /* Drawn on the edge, as the editor's fields draw theirs: never clipped. */
+  outline-offset: -1px;
+}
+
+/* When the button cannot open the dialog, only where SEO is: the line would
+   contradict the description input shown below it. */
+.canvas-metatag-page-seo > p.canvas-metatag-page-seo__where,
+.canvas-metatag-page-seo.is-broken > p:not(.canvas-metatag-page-seo__where),
+.canvas-metatag-page-seo.is-broken > button.canvas-metatag-page-seo__open {
+  display: none;
+}
+
+.canvas-metatag-page-seo.is-broken > p.canvas-metatag-page-seo__where {
+  display: block;
+}

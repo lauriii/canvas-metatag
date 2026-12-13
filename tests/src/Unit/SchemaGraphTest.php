@@ -1547,14 +1547,17 @@ final class SchemaGraphTest extends UnitTestCase {
 
   /**
    * A job description keeps basic markup and no script or event handler.
+   *
+   * A link keeps a full web, email or phone address; any other link is
+   * unwrapped to its words.
    */
   public function testJobDescriptionFilteredHtml(): void {
     self::assertSame(
-      '<p>Hi</p><a>apply</a><ul><li>Design</li></ul>',
+      '<p>Hi</p>apply<ul><li>Design</li></ul>',
       SchemaGraph::filterHtml('<p onclick="x()">Hi</p><script>alert(1)</script><a href="javascript:alert(1)">apply</a><ul><li>Design</li></ul>'),
     );
     self::assertSame(
-      '<p><strong>Build</strong> <em>tools</em><br> <a href="https://www.example.com/jobs">jobs</a> <a>here</a></p>',
+      '<p><strong>Build</strong> <em>tools</em><br> <a href="https://www.example.com/jobs">jobs</a> here</p>',
       SchemaGraph::filterHtml('<p style="color:red"><strong>Build</strong> <em>tools</em><br/> <a href="https://www.example.com/jobs" target="_blank">jobs</a> <a href="/relative">here</a></p><style>p{}</style><!-- note -->'),
     );
     self::assertSame('Text &lt; more', SchemaGraph::filterHtml('<div>Text < more</div>'));
@@ -1565,14 +1568,82 @@ final class SchemaGraphTest extends UnitTestCase {
     // The cut never leaves half a tag that opens.
     $cut = SchemaGraph::filterHtml(str_repeat('a', 19990) . ' <a href="https://www.example.com/jobs">jobs</a>');
     self::assertStringContainsString('&lt;a href=', $cut);
-    self::assertSame(0, preg_match('~<(?!/?(?:p|ul|ol|li|br|strong|em)>|/a>|a>|a href="[^"<>]*">)~', $cut));
+    self::assertSame(0, preg_match('~<(?!/?(?:p|ul|ol|li|br|strong|em)>|/a>|a href="[^"<>]*">)~', $cut));
     // A comment inside a tag's name never makes a script of it: its text is
     // removed with it.
     self::assertSame('<p>Hi</p>', SchemaGraph::filterHtml('<p>Hi</p><scr<!-- -->ipt>alert(1)</script>'));
     // Only the href attribute is the link: not data-href, not text in
     // another attribute's value.
     self::assertSame('<a href="https://www.example.com/jobs">jobs</a>', SchemaGraph::filterHtml('<a data-href="https://evil.example.com/" href="https://www.example.com/jobs">jobs</a>'));
-    self::assertSame('<a>jobs</a>', SchemaGraph::filterHtml('<a title="x href=https://evil.example.com/" data-href="https://evil.example.com/">jobs</a>'));
+    self::assertSame('jobs', SchemaGraph::filterHtml('<a title="x href=https://evil.example.com/" data-href="https://evil.example.com/">jobs</a>'));
+    // Email and phone links keep their address, trimmed.
+    foreach ([
+      'mailto:jobs@example.com' => 'mailto:jobs@example.com',
+      'MAILTO:jobs@example.com?subject=Barista' => 'MAILTO:jobs@example.com?subject=Barista',
+      ' mailto:jobs@example.com ' => 'mailto:jobs@example.com',
+      'tel:+358 40 123 4567' => 'tel:+358 40 123 4567',
+      // Whitespace in a number collapses to one space.
+      'tel:+358  40' => 'tel:+358 40',
+      "tel:+358\n40" => 'tel:+358 40',
+    ] as $href => $kept) {
+      self::assertSame('<p>Write to <a href="' . $kept . '">us</a>.</p>', SchemaGraph::filterHtml('<p>Write to <a href="' . $href . '">us</a>.</p>'), $href);
+    }
+    // Any other link keeps its words and loses the element, close tag too.
+    foreach ([
+      'mailto:?subject=x', 'tel:call-us', '/careers', '//example.org/x', '#pay',
+      'careers', '?page=2', 'data:text/html,x', '/\\evil.example',
+      // No recipient: the "@" is in the query.
+      'mailto:?subject=x@y',
+      // A non-breaking space is no part of an address.
+      'mailto:a@b.example&nbsp;',
+    ] as $href) {
+      self::assertSame('<p>See our page.</p>', SchemaGraph::filterHtml('<p>See <a href="' . $href . '">our page</a>.</p>'), $href);
+    }
+    self::assertSame('<p>Back to top.</p>', SchemaGraph::filterHtml('<p>Back to <a name="top">top</a>.</p>'));
+    self::assertSame(
+      'our careers page x pay careers top',
+      SchemaGraph::filterHtml('<a href="/careers">our careers page</a> <a href="//example.org/x">x</a> <a href="#pay">pay</a> <a href="careers">careers</a> <a name="top">top</a>'),
+    );
+    self::assertSame('x call us', SchemaGraph::filterHtml('<a href="mailto:?subject=x@y">x</a> <a href="tel:call-us">call us</a>'));
+    // The "Apply by email or phone" scenario's exact input.
+    $apply = '<p>Write to <a href="mailto:jobs@example.com">jobs@example.com</a> or <a href="tel:+358401234567">call us</a>.</p>';
+    self::assertSame($apply, SchemaGraph::filterHtml($apply));
+    // A stray close tag is dropped; a link ends the one open before it, as
+    // a browser reads it, and a kept link never closed is closed at the end,
+    // so no a is left unbalanced and only the words the page links are.
+    self::assertSame('<p>Hi</p>', SchemaGraph::filterHtml('<p>Hi</a></p>'));
+    self::assertSame('a <a href="https://www.example.com/">b</a> c', SchemaGraph::filterHtml('<a href="#x">a <a href="https://www.example.com/">b</a> c</a>'));
+    self::assertSame('<a href="https://x.example/">a </a>b c d', SchemaGraph::filterHtml('<a href="https://x.example/">a <a href="#y">b</a> c</a> d'));
+    self::assertSame('<a href="https://x.example/">a </a><a href="mailto:b@example.com">b</a> c', SchemaGraph::filterHtml('<a href="https://x.example/">a <a href="mailto:b@example.com">b</a> c</a>'));
+    self::assertSame('<p>29 <a href="mailto:jobs@example.com">unclosed</p></a>', SchemaGraph::filterHtml('<p>29 <a href="mailto:jobs@example.com">unclosed</p>'));
+    self::assertSame('<a href="mailto:jobs@example.com">x</a>', SchemaGraph::filterHtml('<a href="mailto:jobs@example.com"/>x'));
+    // Removing a tag never joins a "<" to the text after it: no link, and no
+    // close tag, is forged from the pieces.
+    self::assertSame('&lt;a href="javascript:alert(1)">click', SchemaGraph::filterHtml('<<span>a href="javascript:alert(1)">click</a>'));
+    self::assertSame('&lt;/a>', SchemaGraph::filterHtml('</<span>a>'));
+    self::assertSame('&lt;a>x', SchemaGraph::filterHtml('<<b>a>x'));
+    // The content of a template element goes with it.
+    self::assertSame('<p>Hi</p>', SchemaGraph::filterHtml('<p>Hi</p><template><p>x</p></template>'));
+    // An entity in a kept address is written back escaped once.
+    self::assertSame('<a href="https://www.example.com/?a=1&amp;b=2">jobs</a>', SchemaGraph::filterHtml('<a href="https://www.example.com/?a=1&amp;b=2">jobs</a>'));
+  }
+
+  /**
+   * A job description with markup but no words is left out.
+   */
+  public function testJobDescriptionWithNoWordsIsLeftOut(): void {
+    $job = static fn (string $body): array => self::main(self::linked([
+      'type' => 'JobPosting',
+      'props' => [
+        'description' => self::link('body'),
+        'hiringOrganization' => ['fact' => 'identity'],
+        'work' => self::typed('remote'),
+      ],
+    ], ['body' => $body], ['scope' => 'template']));
+    foreach (['<p><a href="/careers"> </a></p>', '<p></p>', '<p>&nbsp;</p>', '<a href="/careers"> </a>'] as $body) {
+      self::assertArrayNotHasKey('description', $job($body), $body);
+    }
+    self::assertSame('<p>Build things.</p>', $job('<p>Build things.</p>')['description']);
   }
 
   /**

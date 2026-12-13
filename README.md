@@ -62,6 +62,22 @@ module emits no head either: those show the title only. Canvas's own search
 preview in Page data is hidden too, because it cannot know the title's ending;
 the dialog has its own.
 
+A page's SEO is edited in one place, the SEO dialog. For an editor with "Edit
+SEO settings in Canvas", Canvas's Page data shows one line in place of its
+"SEO settings" section, "Search and sharing settings for this page are in
+SEO.", and an "Open SEO" button that opens the dialog. Canvas's description
+input is hidden there: the dialog's Description is that same field, saved
+with Page data. Canvas's image input is hidden too while the page has no
+image of its own. A page that already has one (set before the module, or by
+an editor without the permission) keeps the input, described as "Shared when
+no image is chosen in SEO.", until the image is removed; nothing stored is
+changed. If Canvas stops opening the dialog from the button, the section says
+SEO is under Extensions and the description input shows again. Editors
+without the permission keep Canvas's section and its inputs, the only ones
+they can reach. A site that shows pages' Canvas images elsewhere (a View of
+pages, for example) gets an image for a page without one only from those
+editors: SEO editors set the share image in the dialog.
+
 If building the head fails (an invalid site timezone, an incompatible Canvas
 version), the page is served with core's head and the error is logged under
 `canvas_metatag`.
@@ -166,7 +182,9 @@ is offered only where that holds (a contract test pins it):
   minutes; a linked one asks whether its field counts minutes or hours.
 - **Opening hours** are a week with special days, in one sheet.
 - **A job description** is linked from a formatted field and keeps only
-  paragraphs, lists, line breaks, bold, italics and links to full addresses.
+  paragraphs, lists, line breaks, bold, italics and links to full web
+  addresses, email addresses and phone numbers; any other link keeps its
+  words.
   Where the work is is one answer (on site, fully remote, or on site or
   remote); the workplace and the countries people can apply from follow it.
 - **A list page** (a collection page on a content type) lists the pages a
@@ -188,6 +206,14 @@ path and at most one fix; red is what the server refuses and is never saved
 verdicts, live while typing, and its checks: text that is not on the page can
 be left out until it is. On a plain web page one item can be what the page is
 mainly about.
+
+A date counts as on the page however the page writes it: the month in words
+or in digits, day or month first, with a weekday, an ordinal ("the 12th of
+February") or the year, either end of a range, or a `time` element. The time
+of day is not compared. A date that is not found is named in the site's date
+words. Not read: a page in a script without spaces between words, Korean, and
+digits other than 0–9, unless the page marks the date with a `time` element;
+and a date shown outside the page's main region.
 
 For experts, **Output › Add details** adds JSON to the module's own items: the
 page's main thing, the page itself, or (at Site scope) the site's identity.
@@ -249,6 +275,13 @@ A title is two parts: the page's own words and an ending, joined by the
 separator ("Plans and prices | Example"). The ending is the site name unless a
 content type or a page chooses another one, or "No ending". When a title is
 too long, its words are cut and the ending stays whole.
+
+While a title or a description has focus, its field says whether it fits a
+search result. A description fits when it fits one desktop result line, about
+145 characters: phones wrap it over several lines. The search preview cuts
+where a result may cut, at the words the field names. A description the module
+writes from the page's own text shows only its length in the field, and Checks
+never asks to shorten it; the preview still shows where a result may cut it.
 
 Because page and template settings live in Canvas drafts, they show in "Review
 changes", can be discarded there, and publish together with everything else in
@@ -544,7 +577,9 @@ structural check.
   including unpublished drafts, to the AI provider.
 
 Canvas shows the SEO button to every editor; without the first permission the
-dialog says so.
+dialog says so. No role gets "Edit SEO settings in Canvas" on install: until a
+site builder grants it, only administrators edit SEO, and other editors keep
+Canvas's own "SEO settings" section in Page data.
 
 The API accepts browser sessions only (no bearer tokens). The permissions gate
 the dialog and its API. Reading the stored field (for example through JSON:API)

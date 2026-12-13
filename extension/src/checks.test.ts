@@ -2,10 +2,11 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-import { type ChecksInput, QUIET, checks, countIssues, identityGaps, isOwnNode, notYetText, proofWords, rankImages, verdictText } from './checks';
+import { type ChecksInput, QUIET, checks, countIssues, dateOnPage, identityGaps, isOwnNode, normal, notYetText, proofWords, rankImages, timeOnPage, verdictText } from './checks';
+import { setDateLocale } from './readback';
 import policyFile from '../../data/head-tag-policy.json';
 import vagueFile from '../../data/vague-words.json';
-import { EMPTY_SCHEMA, REGISTRY, RULES } from './data.test-helper';
+import { EMPTY_SCHEMA, REGISTRY, RULES, britishDates } from './data.test-helper';
 import { cascade, imageSize, merge, source, texts as textsOf } from './model';
 import type {
   BrokenLink,
@@ -305,7 +306,8 @@ describe('checks()', () => {
     [
       'description-long',
       'info',
-      { facts: { description: text('Description', long(20)) } },
+      // 149 characters at 7 px: past one desktop line of 920 px.
+      { facts: { description: text('Description', long(25)) } },
       ['Shorten the description', 'May be cut off after “…words words words”.'],
     ],
     [
@@ -774,6 +776,8 @@ describe('fixes', () => {
 });
 
 describe('rules that need the page preview', () => {
+  britishDates();
+
   it('are silent without facts, and say so once', () => {
     const without = checks(
       input({
@@ -1030,13 +1034,174 @@ describe('rules that need the page preview', () => {
     );
   });
 
-  it('finds dates four ways, and images by their file', () => {
-    const on = (text: string, images: string[] = []): Setup['input'] => ({ facts: { h1: ['Pricing'], imagesWithoutAlt: [], text, images } });
-    const starts = { target: { schema: { type: 'Event', props: { startDate: t('2027-03-04') } } } };
-    for (const text of ['March 4, 2027', 'Mar 4, 2027', '3/4/27', 'On 2027-03-04 at six']) {
-      expect(find({ ...starts, input: on(`Doors open ${text}.`) }, 'schema-not-on-page:startDate'), text).toBeUndefined();
+  it('finds a date however the page writes it, as whole words (dateOnPage)', () => {
+    const start = '2027-02-12T18:00:00+02:00';
+    // [page text, locales (default ['en']), value (default the start)]
+    const found: [string, string[]?, string?][] = [
+      ['Friday 12 February 2027, 18.00–20.30'],
+      ['Fri, 12 Feb 2027 - 18:00'],
+      ['12 February 2027, 18:00'],
+      ['12 February 2027, 6–8:30 pm'],
+      ['February 12, 6:00 PM'],
+      ['February 12, 18:00'],
+      ['12–14 February 2027'],
+      ['12-14 Feb 2027'],
+      ['February 12–14, 2027'],
+      ['Friday, February 12'],
+      ['12th February'],
+      ['12th of February 2027'],
+      ['the 12th of February'],
+      ['Thursday the 12th of February 2027'],
+      ['February 12th, 2027 at 6pm'],
+      // A number before a month-first date with its year: a price, a
+      // volume, a time, a range from another month, a list.
+      ['Tickets $15 · February 12, 2027'],
+      ['Volume 3 February 12, 2027'],
+      ['Doors 19:00 · February 12, 2027'],
+      // A time before a card's line: "00" is not a day.
+      ['Doors 19:00 · February 12'],
+      ['Jan 30 – Feb 12, 2027'],
+      ['Jan 30 – Feb 12'],
+      ['February 5, February 12 and February 19, 2027'],
+      ['Doors open Feb. 12.'],
+      ['12 February 2027'],
+      ['12.2.2027'],
+      ['12/02/2027'],
+      ['2/12/2027'],
+      ['On 2027-02-12 at six'],
+      ['2027-02-12T18:00'],
+      ['2027 Feb 12'],
+      // A card's line, with no year.
+      ['Fri 12 February · 18:00'],
+      ['perjantai 12. helmikuuta 2027 klo 18', ['fi']],
+      ['Freitag, 12. Februar 2027, 18 Uhr', ['de']],
+      ['vendredi 12 février 2027', ['fr']],
+      ['2027. február 12.', ['hu']],
+      ['vrijdag 12 februari 2027', ['nl']],
+      ['piątek, 12 lutego 2027', ['pl']],
+      ['12 февраля 2027 г.', ['ru']],
+      ['12 tháng 2, 2027', ['vi']],
+      ['12 de febrero de 2027', ['es']],
+      ['12 de fevereiro de 2027', ['pt']],
+      ['12 de febrer del 2027', ['ca']],
+      ['Sept 12, 2027', ['en'], '2027-09-12'],
+      // The end of a range written month first, with its year.
+      ['February 12–14, 2027', ['en'], '2027-02-14'],
+      ['Tickets $15 · February 12–14, 2027', ['en'], '2027-02-14'],
+      ['Jan 30 – Feb 14, 2027', ['en'], '2027-02-14'],
+      ['Join us on the 20th of May 2027.', ['en-GB'], '2027-05-20'],
+      // Another script among the locales: English still.
+      ['12 February 2027', ['fa', 'th', 'en']],
+    ];
+    for (const [text, locales = ['en'], value = start] of found) {
+      expect(dateOnPage(value, normal(text), locales), `${value} on “${text}”`).toBe(true);
     }
-    expect(find({ ...starts, input: on('Doors open soon.') }, 'schema-not-on-page:startDate')?.message).toBe("Couldn't find the date 4 March 2027 on this page");
+    const missed: [string, string[]?, string?][] = [
+      // The 2nd, where the page shows the 12th.
+      ['Friday 12 February 2027', ['en'], '2027-02-02'],
+      ['22 February 2027'],
+      ['12 February 2026'],
+      ['12th of February 2026'],
+      ['the 20th of May 2026', ['en-GB'], '2027-05-20'],
+      ['Tickets $15 · February 12, 2026'],
+      ['12 de febrero de 2026', ['es']],
+      ['12 March 2027'],
+      ['Ref 112 Feb 2027'],
+      ['12 tháng 3, 2027', ['vi']],
+      ['12–14 February 2027', ['en'], '2027-02-13'],
+      ['Fri 12 February · 18:00', ['en'], '2027-02-18'],
+      ['February 12, 18:00', ['en'], '2027-02-18'],
+      ['Friday 12 February · 1 pm', ['en'], '2027-02-01'],
+      ['13/02/2027', ['en'], '2027-03-02'],
+      // Another year after a range end, a list, a month or a time.
+      ['February 12–14, 2026'],
+      ['Feb 12 - 14, 2026'],
+      ['February 12 and 19, 2026'],
+      ['Feb 12 & 13 2026'],
+      ['February 12 – March 3, 2026'],
+      ['February 12, 6 pm, 2026'],
+      ['12 February, 18:00, 2026'],
+      // Finnish words without Finnish among the locales.
+      ['perjantai 12. helmikuuta 2027'],
+      // A script with no spaces between words (a known gap).
+      ['2027年2月12日', ['ja']],
+    ];
+    for (const [text, locales = ['en'], value = start] of missed) {
+      expect(dateOnPage(value, normal(text), locales), `${value} on “${text}”`).toBe(false);
+    }
+    // The accepted looseness: a day and a month with no year, beside other
+    // words; digits in the other order; a number before a day-first date.
+    expect(dateOnPage(start, normal('Page 12, February issue'), ['en'])).toBe(true);
+    expect(dateOnPage('2027-12-02', normal('12/02/2027'), ['en'])).toBe(true);
+    expect(dateOnPage('2027-02-03', normal('Room 3, 12 February 2027'), ['en'])).toBe(true);
+    // A two-digit year after a month in words is no year: "18:00" reads the same.
+    expect(dateOnPage(start, normal('Fri 12 Feb 26'), ['en'])).toBe(true);
+    // A known gap: a time with minutes that could be a day, before a card's line.
+    expect(dateOnPage(start, normal('Doors 18:30 · February 12'), ['en'])).toBe(false);
+  });
+
+  it('finds a date in a time element, in the value\'s own offset', () => {
+    const start = '2027-02-12T18:00:00+02:00';
+    expect(timeOnPage(start, ['2027-02-12T16:00:00Z'])).toBe(true);
+    expect(timeOnPage(start, ['2027-02-12T16:00:00+00:00'])).toBe(true);
+    expect(timeOnPage(start, ['2027-02-12 16:00Z'])).toBe(true);
+    expect(timeOnPage(start, ['2027-02-11T23:30:00Z'])).toBe(true);
+    expect(timeOnPage('2027-02-12T09:00:00-05:00', ['2027-02-11T23:30:00Z'])).toBe(false);
+    expect(timeOnPage('2027-02-12', ['2027-02-12'])).toBe(true);
+    // A value with no offset: the attribute's day as written.
+    // A value with no offset: in the site's time zone, where the head prints
+    // it; with no time zone known, the attribute's day as written.
+    expect(timeOnPage('2027-07-31T01:30', ['2027-07-30T22:30:00Z'], 'Europe/Helsinki')).toBe(true);
+    expect(timeOnPage('2027-07-30T01:30', ['2027-07-30T22:30:00Z'], 'Europe/Helsinki')).toBe(false);
+    expect(timeOnPage('2027-07-31', ['2027-07-30T22:30:00Z'], 'Europe/Helsinki')).toBe(true);
+    expect(timeOnPage('2027-02-12T18:00', ['2027-02-12T23:30:00-05:00'])).toBe(true);
+    // Not a date: ignored.
+    expect(timeOnPage('2027-02-12', ['PT2H', '2027-02'])).toBe(false);
+    expect(timeOnPage(start, ['2027-02-13T12:00:00Z'])).toBe(false);
+    // Through the checks: the text alone misses it, the element finds it.
+    const event = (text: string, times?: string[]) =>
+      find({ target: { schema: { type: 'Event', props: { startDate: t(start) } } }, input: { facts: { h1: [], imagesWithoutAlt: [], text, times } } }, 'schema-not-on-page:startDate');
+    expect(event('2027年2月12日', ['2027-02-12T16:00:00Z'])).toBeUndefined();
+    expect(event('2027年2月12日')).toBeDefined();
+    expect(event('2027年2月12日', ['2027-02-14'])).toBeDefined();
+  });
+
+  it('passes the dialog\'s, the item\'s and the site\'s languages and English', () => {
+    const page = (text: string, languageNames?: Record<string, string>) =>
+      find({ target: { schema: { type: 'Event', props: { startDate: t('2027-02-12T18:00:00+02:00') } } }, input: { facts: { h1: [], imagesWithoutAlt: [], text }, languageNames } }, 'schema-not-on-page:startDate');
+    try {
+      // An English site with no country, and the reported finding's locale.
+      for (const locale of ['en', 'en-FI']) {
+        setDateLocale(locale);
+        expect(page('Friday 12 February 2027, 18.00–20.30'), locale).toBeUndefined();
+      }
+      setDateLocale('en');
+      expect(page('perjantai 12. helmikuuta 2027', { en: 'English', fi: 'Finnish' })).toBeUndefined();
+      expect(page('perjantai 12. helmikuuta 2027', { en: 'English' })).toBeDefined();
+    } finally {
+      setDateLocale(undefined);
+    }
+  });
+
+  it('names a date not found by its day, as the dialog writes every date', () => {
+    const at = '2027-05-12T18:00';
+    const issue = () => find({ target: { schema: { type: 'Event', props: { startDate: t(at) } } }, input: { facts: { h1: [], imagesWithoutAlt: [], text: 'Doors open soon.' } } }, 'schema-not-on-page:startDate');
+    try {
+      setDateLocale('en');
+      // The field's inline issue is this one, by its jump.
+      expect(issue()).toMatchObject({ message: "Couldn't find the date May 12, 2027 on this page", jump: { field: 'schema.props.startDate' } });
+      setDateLocale('en-GB');
+      expect(issue()?.message).toBe("Couldn't find the date 12 May 2027 on this page");
+      // Another day that contains the day: the 2nd, where the page shows the 12th.
+      const second = find({ target: { schema: { type: 'Event', props: { startDate: t('2027-02-02') } } }, input: { facts: { h1: [], imagesWithoutAlt: [], text: 'Friday 12 February 2027' } } }, 'schema-not-on-page:startDate');
+      expect(second).toMatchObject({ severity: 'improve', message: "Couldn't find the date 2 February 2027 on this page" });
+    } finally {
+      setDateLocale(undefined);
+    }
+  });
+
+  it('finds images by their file', () => {
+    const on = (text: string, images: string[] = []): Setup['input'] => ({ facts: { h1: ['Pricing'], imagesWithoutAlt: [], text, images } });
     // An image by its file, whatever size the page shows it at.
     const image = { target: { schema: { type: 'Product', props: { image: { media: 'lamp' } } } } };
     const media = { lamp: { name: 'Oak lamp', thumb: '/files/styles/medium/public/oak-lamp.png.webp?itok=a', width: 1200, height: 1200 } };
@@ -2457,6 +2622,23 @@ describe('compositions (compose-values-from-fields)', () => {
     expect(find({ target: { title: t('Pricing'), description: t('Pricing for teams.') } }, 'description-title')?.detail).toBe('It repeats the title.');
   });
 
+  it('finds a composed date field however the page writes it, and names it by its day', () => {
+    const name = (value: string, text: string): Setup => ({
+      target: { schema: { type: 'Event', props: { name: { parts: [{ fact: 'title' }, { text: ' · ' }, { source: starts.source }] } } } },
+      sources: [city, { ...starts, value, text: value }],
+      input: { ...template, facts: { h1: ['Pricing'], imagesWithoutAlt: [], text } },
+    });
+    try {
+      setDateLocale('en');
+      // A card's line, with no year, and a time after the month.
+      expect(find(name('2027-02-12T18:00:00+02:00', 'Pricing. Fri 12 February · 18:00'), 'schema-not-on-page:name')).toBeUndefined();
+      setDateLocale('en-GB');
+      expect(find(name('2027-05-12T18:00:00+03:00', 'Pricing. Doors open soon.'), 'schema-not-on-page:name')?.message).toBe("Couldn't find Starts (12 May 2027) on this page");
+    } finally {
+      setDateLocale(undefined);
+    }
+  });
+
   it('looks for each field of a composed detail on the page, never the joined text', () => {
     const performers = field('field_performers', 'Performers', { value: 'Mira Kallio', text: 'Mira Kallio, Omar Haddad', many: true });
     const name = (...parts: Part[]): Setup => ({
@@ -2749,6 +2931,8 @@ describe('isOwnNode', () => {
 });
 
 describe('the head rows: stop date, AI use, the Metatag module, verification', () => {
+  britishDates();
+
   const at = (day: string, setup: Setup = {}) => checks(input({ ...setup, input: { today: day, ...setup.input } }));
   const one = (issues: Issue[], id: string) => issues.find((issue) => issue.id === id);
 

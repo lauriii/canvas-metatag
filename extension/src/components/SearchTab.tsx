@@ -2,10 +2,10 @@ import { Select, Switch } from '@radix-ui/themes';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { useApp } from '../App';
-import { counted, descriptionSource, foreignForm, homeNameSentence, leavingNameSentence, meter, setPath, wellFormed, writtenRows } from '../model';
+import { counted, descriptionMeter, descriptionSource, foreignForm, homeNameSentence, leavingNameSentence, meter, setPath, wellFormed, writtenRows } from '../model';
 import { AI_USE, AI_USE_FROM, aiUseNotYet, dayWords, isStopDate, today } from '../tags';
 import type { Robots, Scope, SuggestField } from '../types';
-import { Field, useHeld } from './Field';
+import { Field, useDayInput, useHeld } from './Field';
 import { SearchPreview } from './Previews';
 import { Disclosure, List, NavRow, Row } from './SettingsList';
 import { SuggestIcon, TextSuggest } from './Suggest';
@@ -77,34 +77,17 @@ function StopInput(props: { id: string; describedBy?: string; invalid: boolean; 
   const [date, time] = props.value.split('T');
   const commit = (nextDate: string, nextTime: string) =>
     props.set(nextDate ? (nextTime ? `${nextDate}T${nextTime}` : nextDate) : undefined);
-  // Not a controlled input: a date being retyped (one part cleared) reads
-  // as empty, and writing that back would clear every part. The stop date
-  // and its time stay until the date is whole again, or all of it is
-  // cleared; a change from elsewhere (Reset) is shown once focus is away.
-  const dateInput = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    const input = dateInput.current;
-    if (input && input.value !== (date ?? '') && document.activeElement !== input) input.value = date ?? '';
-  }, [date]);
+  // The stop date and its time stay while the date is retyped.
+  const day = useDayInput(date ?? '', (nextDate) => commit(nextDate, time ?? ''));
   return (
     <span className="seo-stop">
       <input
-        ref={dateInput}
+        {...day}
         id={props.id}
-        type="date"
         className="seo-input"
-        defaultValue={date ?? ''}
         disabled={props.disabled}
         aria-invalid={props.invalid || undefined}
         aria-describedby={props.describedBy}
-        onChange={(event) => {
-          if (event.target.value === '' && event.target.validity.badInput) return;
-          commit(event.target.value, time ?? '');
-        }}
-        onBlur={(event) => {
-          // Left half typed: back to the stored date.
-          if (event.target.validity.badInput) event.target.value = date ?? '';
-        }}
       />
       {/* A time of day once there is a day: no empty box at rest. */}
       {date && (
@@ -589,9 +572,11 @@ export function SearchTab() {
   const titleMeter = meter('title', counted(state.edits.target.title, state.errors.target.title !== undefined, view.texts.title), measurer);
   // A typed description is counted as typed, also while the server refuses
   // it (too long) and the output still shows the default.
+  // The one the module writes from the page's text shows its length only,
+  // as Checks never asks to shorten it.
   const typedDescription = state.edits.target.description;
-  const descriptionMeter = meter(
-    'description',
+  const descriptionLength = descriptionMeter(
+    view,
     !page && typedDescription && 'text' in typedDescription
       ? typedDescription.text
       : view.texts.description,
@@ -618,10 +603,11 @@ export function SearchTab() {
           scope="target"
           path="description"
           label="Description"
-          source={derived ? descriptionSource(view.facts.description) : 'Also in Page data'}
+          // One input, the page's own field: nothing to name when typed.
+          source={derived ? descriptionSource(view.facts.description) : null}
           // Said before any issue: nothing here fixes it now.
-          explain={foreign ? "Page data shows another language's version now, so this description can't be changed here." : undefined}
-          meter={descriptionMeter}
+          explain={foreign ? "Canvas is editing another language's version of this page. Switch the editor to this language to change it." : undefined}
+          meter={descriptionLength}
           onSuggest={foreign ? undefined : () => setSuggesting('description')}
           after={tray('description')}
         >
@@ -636,7 +622,7 @@ export function SearchTab() {
                 disabled={field.disabled}
                 readOnly={foreign}
                 aria-describedby={field.describedBy}
-                aria-description="The same field as Page data. Translated with the page."
+                aria-description="Saved and translated with the page."
                 value={typing ?? live}
                 placeholder={derived ? view.facts.description?.value : undefined}
                 onFocus={() => setTyping(live)}
@@ -680,7 +666,7 @@ export function SearchTab() {
           // The home page previewed: what follows the default is the
           // site's description, the default giving nothing there.
           note={view.facts.description?.site && view.source('description') === 'fallback' ? "This one is your home page: it uses the site's description." : undefined}
-          meter={descriptionMeter}
+          meter={descriptionLength}
           multiline
           lines={3}
           placeholder={source('description') ? view.facts.description?.value : undefined}

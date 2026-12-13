@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { FrameLocator, Locator, Page } from '@playwright/test';
 
 import { IMAGES, PAGES, SITE_NAME, TEST_ID, UI, USERS } from './constants';
-import { SEO_IFRAME, button, expect, openPage, openSeo, pageQuery, seoState, sheet, tab, test, writeDraft } from './fixture';
+import { SEO_IFRAME, button, expect, isLayoutSave, openPage, openSeo, pageQuery, selectComponent, seoState, sheet, tab, test, writeDraft } from './fixture';
 
 /**
  * The Schema view: what search engines read, the search features and what
@@ -266,6 +266,70 @@ test('an event names itself after the page, and its withheld proof reads its val
       .map(({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target.join(' ')).join(', ')}`),
   ).toEqual([]);
   await writeDraft(page, `canvas_page/${id}`, `layout/canvas_page/${id}`, {});
+});
+
+test('a date is found however the page writes it, and a day it does not show is named as the dialog writes dates', async ({ page }) => {
+  const checks = PAGES.checks;
+  const layout = `layout/canvas_page/${checks.id}`;
+  const event = (startDate: string) => writeDraft(page, `canvas_page/${checks.id}`, layout, { schema: { type: 'Event', props: { startDate: { text: startDate } } } });
+  /** Sets the page's heading through Canvas's own form. */
+  const heading = async (text: string) => {
+    await selectComponent(page, checks.headingUuid);
+    const saved = page.waitForResponse(isLayoutSave(checks.id));
+    await page.getByTestId('canvas-contextual-panel').getByRole('textbox', { name: /^Text/ }).fill(text);
+    expect((await saved).status()).toBe(200);
+  };
+  const toImprove = (frame: FrameLocator) =>
+    frame.locator('.seo-checks-group').filter({ has: frame.getByRole('heading', { name: 'To improve' }) });
+  const notFound = /Couldn't find the date/;
+
+  await event('2027-06-19T19:00');
+  let frame = await schema(page, checks.id);
+  // Not on the page yet: named as the test site, English with no country, writes dates.
+  await button(frame, UI.tab.checks).click();
+  await expect(toImprove(frame).getByText("Couldn't find the date June 19, 2027 on this page")).toBeVisible({ timeout: 60_000 });
+  await page.keyboard.press('Escape');
+  await expect(sheet(frame, 'Checks')).toHaveCount(0);
+  // The stage's line says the same.
+  const line = frame.locator('.seo-match');
+  await expect(line).toContainText("Couldn't find the date June 19, 2027 on this page");
+
+  // The page writes the day first, with a range of times: found, on the
+  // stage and in Checks.
+  await heading('Friday 19 June 2027, 19.00–21.30');
+  await expect(line).not.toContainText(notFound, { timeout: 60_000 });
+  await expect(frame.getByText(notFound)).toHaveCount(0);
+  await button(frame, UI.tab.checks).click();
+  await expect(sheet(frame, 'Checks')).toBeVisible();
+  await expect(sheet(frame, 'Checks')).not.toContainText(notFound);
+  await page.keyboard.press('Escape');
+
+  // Another day: to improve, without its time, and the same words under Starts.
+  await event('2027-06-09T19:00');
+  frame = await schema(page, checks.id);
+  await button(frame, UI.tab.checks).click();
+  await expect(toImprove(frame).getByText("Couldn't find the date June 9, 2027 on this page")).toBeVisible({ timeout: 60_000 });
+  await page.keyboard.press('Escape');
+  await expect(frame.locator('.seo-match')).toContainText("Couldn't find the date June 9, 2027 on this page");
+  const starts = frame.locator('.seo-field[data-path="schema.props.startDate"]');
+  await starts.locator('input').first().focus();
+  await expect(starts.locator('.seo-guide')).toContainText("Couldn't find the date June 9, 2027 on this page");
+
+  // Retyped with the keys, the date passes through invalid values: its time
+  // stays. Day and month are the same number, as the field's order follows
+  // the operating system's region.
+  const day = starts.locator('input[type="date"]');
+  await day.focus();
+  await page.keyboard.type('06062027');
+  await expect(day).toHaveValue('2027-06-06');
+  await expect(starts.getByLabel('Starts, time')).toHaveValue('19:00');
+  await expect
+    .poll(async () => (await seoState(page, pageQuery(checks.id))).target?.values.schema, { timeout: 30_000 })
+    .toMatchObject({ props: { startDate: { text: '2027-06-06T19:00' } } });
+
+  // Back to what the tests that follow expect.
+  await heading(checks.heading);
+  await writeDraft(page, `canvas_page/${checks.id}`, layout, {});
 });
 
 test('the kinds sheet keeps its confirm in sight, never over the chosen kind', async ({ page }) => {
