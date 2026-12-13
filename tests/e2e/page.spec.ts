@@ -18,7 +18,8 @@ import {
   openSeo,
   outputRows,
   pageQuery,
-  publishAll,
+  pendingChanges,
+  publishShown,
   readHead,
   reviewRows,
   scope,
@@ -569,7 +570,7 @@ test('publishing puts the override into the page head, once, and Output shows th
     .poll(() => draftTitle(page, pricing.id), { timeout: 30_000 })
     .toBe('Plans for every team');
   await expect(status(frame)).toContainText(UI.footer.draftPage, { timeout: 30_000 });
-  await publishAll(page);
+  await publishShown(page);
   await expect(status(frame)).toContainText(UI.footer.matchesPage, { timeout: 30_000 });
 
   const head = await readHead(visitor, pricing.path);
@@ -804,7 +805,7 @@ test('a description handed over and a title typed in Page data are both kept, an
   // Canvas builds Page data again after a publish: still the line, nothing
   // to fold, and the new button opens the dialog.
   await openSeoButton(page).evaluate((element) => element.setAttribute('data-e2e-before', ''));
-  await publishAll(page);
+  await publishShown(page);
   await expect(pageData(page).locator('.canvas-metatag-page-seo__open:not([data-e2e-before])')).toBeVisible({ timeout: 30_000 });
   await expect(pageSeo(page).getByText(UI.pageData.line, { exact: true })).toBeVisible();
   await expect(pageData(page).getByText('SEO settings')).toHaveCount(0);
@@ -813,7 +814,7 @@ test('a description handed over and a title typed in Page data are both kept, an
   await expect(page.frameLocator(SEO_IFRAME).getByTestId(TEST_ID.search)).toContainText('Our whole team');
 });
 
-// Last: it publishes Pricing without its image.
+// After every test that needs Pricing's image: it publishes Pricing without it.
 test('a page with an image of its own keeps that input until the image is removed and published', async ({ page }) => {
   await openPage(page, pricing.id);
   const image = pageData(page).getByRole('group', { name: 'Image' });
@@ -835,10 +836,37 @@ test('a page with an image of its own keeps that input until the image is remove
   await expect(image).toBeVisible();
   await expect(image.getByText(UI.pageData.image, { exact: true })).toBeVisible();
   await expect(image.getByRole('button', { name: /^Remove / })).toHaveCount(0);
-  await publishAll(page);
+  await publishShown(page);
 
   // Published without it: Page data no longer shows the input.
   await openPage(page, pricing.id);
   await expect(pageSeo(page).getByText(UI.pageData.line, { exact: true })).toBeVisible();
   await expect(pageData(page).getByRole('group', { name: 'Image' })).toHaveCount(0);
+});
+
+test("publishing a page leaves another page's draft waiting", async ({ page, visitor }) => {
+  const about = PAGES.about;
+  const ofAbout = async () => {
+    const pending = await pendingChanges(page);
+    return pending && Object.values(pending).filter((change) => change.entity_type === 'canvas_page' && String(change.entity_id) === String(about.id)).length;
+  };
+  let frame = await open(page, about.id);
+  await textbox(frame, UI.field.title).fill('About us, not yet');
+  await expect.poll(() => draftTitle(page, about.id), { timeout: 30_000 }).toBe('About us, not yet');
+
+  frame = await open(page);
+  await textbox(frame, UI.field.title).fill('Plans, published alone');
+  await expect.poll(() => draftTitle(page, pricing.id), { timeout: 30_000 }).toBe('Plans, published alone');
+  await publishShown(page);
+  expect((await readHead(visitor, pricing.path)).titles).toEqual([`Plans, published alone | ${SITE_NAME}`]);
+  // About's change still waits for review, and is not live.
+  expect(await ofAbout()).toBe(1);
+  expect((await readHead(visitor, about.path)).titles.join()).not.toContain('About us, not yet');
+
+  // Discarded: it is no test's to leave.
+  const row = (await reviewRows(page, about.title)).first();
+  await row.getByRole('button', { name: 'More options' }).click();
+  await page.getByRole('menuitem', { name: 'Discard changes' }).click();
+  await expect.poll(ofAbout, { timeout: 30_000 }).toBe(0);
+  await closeReview(page);
 });

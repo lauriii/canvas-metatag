@@ -14,7 +14,7 @@ import {
   openTemplate,
   outputRows,
   previewNode,
-  publishAll,
+  publishShown,
   readHead,
   reviewRows,
   seoState,
@@ -560,7 +560,7 @@ test('on a long event the link menu works by keyboard in a short window, long va
   const frame = await openSeo(page);
   const description = box(frame, UI.field.description);
   // A long title gives way in the one-line box; its tag stays whole.
-  const titleTag = box(frame, UI.field.title).locator('.seo-linked-tag');
+  const titleTag = box(frame, UI.field.title).locator('.seo-linked-leaf');
   await expect(titleTag).toHaveText('Default');
   expect(await titleTag.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   await expect(button(frame, UI.field.titleEnding)).toHaveAccessibleName(`Title ending: ${ending.draft}`);
@@ -583,10 +583,12 @@ test('on a long event the link menu works by keyboard in a short window, long va
   await page.keyboard.type('Desc');
   // The arrows move through the matches, the type's fields first; the active
   // one stays in sight. The field the default reads says so, and is current.
+  // A sub-field's label is its path and its leaf ("Description", "› Summary").
   const active = () =>
     filter.evaluate((element) => {
       const id = element.getAttribute('aria-activedescendant');
-      return id ? (element.ownerDocument.getElementById(id)?.querySelector(':scope > span > span[dir]')?.textContent ?? '') : '';
+      const row = id ? element.ownerDocument.getElementById(id) : null;
+      return row ? [...row.querySelectorAll(':scope > span > span[dir]')].map((part) => part.textContent).join(' ') : '';
     });
   // The body is labelled like the Description fact, which this menu does
   // not list: it goes by its label, with no machine name. It is what the
@@ -654,6 +656,160 @@ test('on a long event the link menu works by keyboard in a short window, long va
   const image = frame.locator('.seo-field[data-path="social.image"]');
   await expect(image.locator('.seo-guide')).toHaveText('This event has no Poster, so it shares a card made from its title.');
   await expect(image.locator('.seo-image-name')).toHaveText('Poster › Image');
+});
+
+test('one-line boxes keep their tag whole', async ({ drupal, page }) => {
+  await drupal.login(USERS.editor);
+  await openTemplate(page, event.id, 'event');
+  const frame = await openSeo(page);
+  const query = `entity_type=content_template&id=node.event.full&preview=${event.id}`;
+  const found = (await seoState(page, query)).target?.values;
+  const sheetOf = sheet(frame, 'Other tags');
+  const done = () => sheetOf.getByRole('button', { name: 'Done', exact: true }).click();
+  const advanced = async () => {
+    if ((await button(frame, 'Advanced').getAttribute('aria-expanded')) !== 'true') {
+      await button(frame, 'Advanced').click();
+    }
+  };
+
+  // Every one-line box made to exist: "Stop showing after" linked to a date
+  // of the Event, a meta row of Other tags whose Content follows a field,
+  // and a link row whose Address follows one.
+  await advanced();
+  const stopMenu = frame.getByRole('dialog', { name: 'Link Stop showing after' });
+  // Clicked as Advanced opens, its button can miss: again until the menu shows.
+  await expect(async () => {
+    if (!(await stopMenu.isVisible())) {
+      await button(frame, UI.action.link('Stop showing after')).click();
+    }
+    await expect(stopMenu).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
+  await stopMenu.getByRole('option', { name: /^Starts, / }).click();
+  await expect(box(frame, 'Stop showing after')).toBeVisible();
+  await button(frame, 'Other tags').click();
+  await button(frame, 'Add tag').click();
+  await sheetOf.getByRole('textbox', { name: 'Name', exact: true }).fill('event:status');
+  await sheetOf.getByRole('textbox', { name: 'Name', exact: true }).press('Tab');
+  await done();
+  const metaRow = frame.getByRole('button', { name: /^event:status/ });
+  await metaRow.click();
+  await button(frame, UI.action.link('Content')).click();
+  await frame.getByRole('listbox').getByRole('option', { name: /^Status, / }).click();
+  await expect(box(frame, 'Content')).toBeVisible();
+  await done();
+  await button(frame, 'Add tag').click();
+  await sheetOf.getByRole('radio', { name: 'Link', exact: true }).click();
+  await button(frame, UI.action.link('Address')).click();
+  await frame.getByRole('listbox').getByRole('option', { name: /^Page address, / }).click();
+  await expect(box(frame, 'Address')).toBeVisible();
+  await done();
+  const linkRow = frame.getByRole('button', { name: /^link · me/ });
+  await button(frame, 'Back').click();
+
+  /**
+   * The shown one-line boxes in `root`, by tag. A tag's room is three fifths
+   * of its box's content: a leaf whose words, and link icon with its gap,
+   * fit there must be whole. A longer one must end in an ellipsis beside
+   * its icon, whole in the tag's tooltip and the box's description.
+   */
+  const expectTags = async (root: Locator, where: string) => {
+    const boxes = await root.evaluate((element) =>
+      [...element.querySelectorAll<HTMLElement>('.seo-linked-box[data-inline]')]
+        .filter((one) => one.getClientRects().length)
+        .map((one) => {
+          const style = getComputedStyle(one);
+          const room = (one.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)) * 0.6;
+          const tag = one.querySelector<HTMLElement>('.seo-linked-tag')!;
+          const leaf = tag.querySelector<HTMLElement>('.seo-linked-leaf')!;
+          const icon = tag.querySelector('svg');
+          // As shown: a hidden "›" before a sub-field is not part of it.
+          const label = leaf.innerText.trim();
+          const said = (one.getAttribute('aria-describedby') ?? '')
+            .split(' ')
+            .map((id) => document.getElementById(id)?.textContent ?? '')
+            .join(' ');
+          return {
+            tag: label,
+            fits: leaf.scrollWidth + (icon ? 16 : 0) <= room,
+            whole: leaf.scrollWidth <= leaf.clientWidth,
+            ellipsis: getComputedStyle(leaf).textOverflow === 'ellipsis',
+            icon: !!icon && icon.getBoundingClientRect().width > 0,
+            told: tag.title.includes(label) && said.includes(label),
+          };
+        }),
+    );
+    expect(boxes.length, `${where}: one-line boxes`).toBeGreaterThan(0);
+    for (const one of boxes) {
+      expect(one, `${where}: “${one.tag}”`).toMatchObject(one.fits ? { whole: true } : { whole: false, ellipsis: true, icon: true, told: true });
+    }
+    return (tag: string) => boxes.find((one) => one.tag === tag);
+  };
+  const panel = frame.locator('.seo-panel[data-state="active"]');
+
+  // Canvas's own width, a frame 420 px wide, and the dialog at 200 % zoom.
+  for (const width of [0, 420, 234]) {
+    const at = width ? `${width} px` : "Canvas's width";
+    await page.locator(SEO_IFRAME).evaluate((element, px) => {
+      (element as HTMLElement).style.width = px ? `${px}px` : '';
+    }, width);
+    if (width) {
+      await expect.poll(() => frame.locator('body').evaluate(() => window.innerWidth)).toBe(width);
+    }
+    await tab(frame, UI.tab.search).click();
+    const title = box(frame, UI.field.title);
+    await expect(title.locator('.seo-linked-leaf')).toHaveText('Default');
+    await expect(title.locator('.seo-linked-value')).toContainText(event.title);
+    await advanced();
+    const search = await expectTags(panel, `Search at ${at}`);
+    expect(search('Default'), `Search at ${at}: Title`).toMatchObject({ fits: true, whole: true });
+    expect(search('Starts'), `Search at ${at}: Stop showing after`).toMatchObject({ fits: true, whole: true });
+    await button(frame, 'Other tags').click();
+    await metaRow.click();
+    await expect(box(frame, 'Content')).toBeVisible();
+    const content = await expectTags(sheetOf, `Other tags at ${at}`);
+    expect(content('Status'), `Other tags at ${at}: Content`).toMatchObject({ fits: true, whole: true });
+    await done();
+    await linkRow.click();
+    await expect(box(frame, 'Address')).toBeVisible();
+    const address = (await expectTags(sheetOf, `Other tags at ${at}`))('Page address');
+    expect(address, `Other tags at ${at}: Address`).toBeDefined();
+    if (width === 234) {
+      // Two words wider than three fifths of the line: cut, and whole where
+      // it is told.
+      expect(address, `Other tags at ${at}: Address`).toMatchObject({ fits: false, whole: false, ellipsis: true, icon: true, told: true });
+    }
+    await done();
+    await button(frame, 'Back').click();
+    await tab(frame, UI.tab.social).click();
+    const social = await expectTags(panel, `Social at ${at}`);
+    expect(social('Default'), `Social at ${at}: Title`).toMatchObject({ fits: true, whole: true });
+  }
+
+  // At 200 % zoom a label of one word is whole too: the Title linked to
+  // Description › Summary, whose box shows "Summary", then undone.
+  await tab(frame, UI.tab.search).click();
+  await button(frame, UI.action.changeLink(UI.field.title)).click();
+  await frame.getByRole('dialog', { name: `Link ${UI.field.title}` }).getByRole('option', { name: /^Description › Summary, / }).click();
+  const title = box(frame, UI.field.title);
+  await expect(title.locator('.seo-linked-leaf')).toHaveText(/Summary$/);
+  expect((await expectTags(panel, 'Search at 234 px'))('Summary'), 'Search at 234 px: Title').toMatchObject({ fits: true, whole: true });
+  await button(frame, UI.action.undo).click();
+  await expect(title.locator('.seo-linked-leaf')).toHaveText('Default');
+
+  // Left as found: the link and the rows taken back, nothing else written.
+  await page.locator(SEO_IFRAME).evaluate((element) => {
+    (element as HTMLElement).style.width = '';
+  });
+  await tab(frame, UI.tab.search).click();
+  await advanced();
+  await button(frame, UI.action.unlink('Stop showing after')).click();
+  await button(frame, 'Other tags').click();
+  for (const row of [metaRow, linkRow]) {
+    await row.click();
+    await sheetOf.getByRole('button', { name: 'Remove', exact: true }).click();
+    await expect(row).toHaveCount(0);
+  }
+  await expect.poll(async () => (await seoState(page, query)).target?.values, { timeout: 30_000 }).toEqual(found);
 });
 
 test('in a short window the link menu shows its values', async ({ drupal, page }) => {
@@ -1239,7 +1395,7 @@ test('only the full template has SEO settings', async ({ drupal, page }) => {
 test('publishing the Event template makes its draft live for every event', async ({ drupal, page, visitor }) => {
   await drupal.login(USERS.editor);
   await openTemplate(page, event.id, 'event');
-  await publishAll(page);
+  await publishShown(page);
   for (const node of [event, eventHidden]) {
     expect((await readHead(visitor, node.path)).titles).toEqual([`${node.title} | ${ending.draft}`]);
   }
