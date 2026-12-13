@@ -301,26 +301,49 @@ export async function closeReview(page: Page): Promise<void> {
   await expect(panel).toBeHidden();
 }
 
-/** Publishes everything in "Review changes". */
-export async function publishAll(page: Page): Promise<void> {
+/** The changes waiting for review, by pointer. */
+type Pending = Record<string, { entity_type?: string; entity_id?: string | number; label?: string }>;
+
+/** Null when they could not be read: a poll then tries again. */
+export async function pendingChanges(page: Page): Promise<Pending | null> {
+  const response = await page.request.get('./canvas/api/v0/auto-saves/pending');
+  if (!response.ok()) {
+    return null;
+  }
+  // With a conflict, Canvas wraps the changes in `data`.
+  const pending = (await response.json()) as { data?: Pending } | null;
+  return (pending?.data ?? pending ?? {}) as Pending;
+}
+
+/**
+ * Publishes only the change of the page or template on screen, by its row in
+ * "Review changes": any other draft keeps waiting for review.
+ */
+export async function publishShown(page: Page): Promise<void> {
+  const path = new URL(page.url()).pathname;
+  const pageId = path.match(/\/canvas\/editor\/canvas_page\/(\d+)(?:\/|$)/)?.[1];
+  const bundle = path.match(/\/canvas\/template\/node\/([^/]+)\/full(?:\/|$)/)?.[1];
+  if (!pageId && !bundle) {
+    throw new Error(`publishShown: no page or template on screen at ${path}`);
+  }
+  const [type, id, group] = pageId ? ['canvas_page', pageId, 'Pages'] : ['content_template', `node.${bundle}.full`, 'Content templates'];
+  const own = (pending: Pending) => Object.entries(pending).filter(([, change]) => change.entity_type === type && String(change.entity_id) === id);
   const trigger = page.getByTestId('canvas-publish-review');
-  // Click once Canvas counts every change the server holds: while it
-  // refetches them (after a save, or on its own poll) the trigger is
-  // disabled, and a click then leaves the panel shut. A change left by an
-  // earlier test can make the count look ready before this test's save is in.
+  // Click once Canvas counts every change the server holds, this one among
+  // them: while it refetches them (after a save, or on its own poll) the
+  // trigger is disabled, and a click then leaves the panel shut.
+  let before: Pending = {};
   await expect
     .poll(
       async () => {
-        // With a conflict, Canvas wraps the changes in `data`.
-        const pending = (await (await page.request.get('./canvas/api/v0/auto-saves/pending')).json()) as {
-          data?: Record<string, unknown>;
-        } | null;
-        const count = Object.keys(pending?.data ?? pending ?? {}).length;
-        return (await trigger.textContent()) === (count === 1 ? 'Review 1 change' : `Review ${count} changes`);
+        before = (await pendingChanges(page)) ?? {};
+        const count = Object.keys(before).length;
+        return own(before).length === 1 && (await trigger.textContent()) === (count === 1 ? 'Review 1 change' : `Review ${count} changes`);
       },
       { timeout: 30_000 },
     )
     .toBe(true);
+  const [[pointer, { label }]] = own(before);
   const panel = page.getByTestId('canvas-publish-reviews-content');
   await expect(async () => {
     if (!(await panel.isVisible())) {
@@ -328,9 +351,37 @@ export async function publishAll(page: Page): Promise<void> {
     }
     await expect(panel).toBeVisible({ timeout: 5_000 });
   }).toPass({ timeout: 30_000 });
-  await page.getByLabel('Select all changes', { exact: true }).click();
-  await page.getByRole('button', { name: /^Publish \d+ selected/ }).click();
-  await expect(page.getByText('All changes published!')).toBeVisible({ timeout: 60_000 });
+  // The selection lasts while the page does: start from none.
+  const publish = panel.getByRole('button', { name: /^(No items selected|Publish \d+ selected)/ });
+  if ((await publish.textContent())?.trim() !== 'No items selected') {
+    throw new Error(`publishShown: changes are already selected (${await publish.textContent()})`);
+  }
+  const row = page
+    .getByTestId('pending-change-group')
+    .filter({ has: page.getByLabel(`Select all changes in ${group}`, { exact: true }) })
+    .getByLabel(`Select change ${label}`, { exact: true });
+  // One row with that label, or nothing is guessed.
+  await expect(row, `the row of “${label}” in ${group}`).toHaveCount(1);
+  await row.click();
+  await expect(publish).toHaveText('Publish 1 selected');
+  await publish.click();
+  // Gone, and every other change still waiting: the poll says which failed.
+  await expect
+    .poll(
+      async () => {
+        const now = await pendingChanges(page);
+        if (!now) {
+          return 'not read';
+        }
+        const missing = Object.keys(before).filter((key) => key !== pointer && !(key in now));
+        if (missing.length) {
+          return `also published ${missing.map((key) => before[key].label ?? key).join(', ')}`;
+        }
+        return own(now).length ? `${label} still waiting` : 'published';
+      },
+      { message: `publishShown: “${label}” published alone`, timeout: 60_000 },
+    )
+    .toBe('published');
   await closeReview(page);
 }
 

@@ -1850,9 +1850,9 @@ limitations of the implementation:
   only, so a date shown only outside it is missed. The preview renders in the
   editor's own timezone, so a template that prints a date through a filter,
   with no `time` element, can show another day than the value has in the
-  site's timezone. A time with minutes that could be a day ("18:30") before a
-  month-first date with no year ("Doors 18:30 · February 12") reads as that
-  day, so the date is not found.
+  site's timezone. In Spanish and Italian a short weekday is also a month
+  word ("mar"), so a day number before it reads as that month: "lun. 12 –
+  mar. 13 de feb. de 2027" also counts for 12 March.
 - Length guidance is an estimate (`LIMITS` in `model.ts`): a description is
   measured against one desktop line of 920 px and three phone lines of 340 px,
   the preview cuts at the shorter of the two, and `14px sans-serif` resolves

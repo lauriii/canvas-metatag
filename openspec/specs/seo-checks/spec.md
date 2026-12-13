@@ -1609,13 +1609,13 @@ whole address can be linked again in one step.
 
 ### Requirement: A date is found however the page writes it
 
-A date detail, alone or as a field of a composition, MUST count as on the
-page when the page shows the same day in any common writing: the month in
-words before or after the day, with or without a weekday, an ordinal, the
-language's own connector word or the year; either end of a range; year first;
-digits in either order; or a time element naming that day. The time of day
-MUST NOT be compared. Another day, month or year MUST NOT count, nor a time
-written after the month.
+A date detail, alone or in a composition, MUST count as on the page when the
+page shows the same day in any common writing: the month in words before or
+after the day, with or without a weekday, an ordinal, the language's connector
+word or the year; either end of a range, with weekdays or in digits; year
+first; digits in either order; or a time element naming that day. The time of
+day MUST NOT be compared. Another day, month or year MUST NOT count, nor a
+time's hours or minutes.
 
 #### Scenario: Day first on an English site with no country
 
@@ -1650,6 +1650,18 @@ written after the month.
 - **THEN** the date MUST count as on the page
 - **AND** an Event starting on 13 February 2027 with the same page MUST get a "Couldn't find the date" issue
 
+#### Scenario: A range with weekdays
+
+- **WHEN** the Event starts on 12 February 2027 and its page shows only "Friday 12 – Saturday 13 February 2027", or, on a Finnish site, only "perjantai 12. – lauantai 13. helmikuuta 2027", or, on a Portuguese site, only "sexta-feira, 12 – sábado, 13 de fevereiro de 2027", or, on a Spanish site, only "lun. 12 – mar. 13 de feb. de 2027"
+- **THEN** the date MUST count as on the page
+- **AND** an Event starting on 14 February 2027 with the same page MUST get a "Couldn't find the date" issue, and so MUST a page that shows only "Room 12, floor 13 February 2027"
+
+#### Scenario: A range in digits
+
+- **WHEN** a Finnish site's Event starts on 12 February 2027 and its page shows only "12.–13.2.2027", or only "pe 12.–la 13.2.2027"
+- **THEN** the date MUST count as on the page
+- **AND** an Event starting on 14 February 2027 with the same page MUST get a "Couldn't find the date" issue
+
 #### Scenario: The end of a range written month first
 
 - **WHEN** an Event's end date is 14 February 2027 and its page shows only "February 12–14, 2027", or only "Jan 30 – Feb 14, 2027"
@@ -1671,10 +1683,16 @@ written after the month.
 - **WHEN** the Event starts on 18 February 2027 and its page shows only "Fri 12 February · 18:00"
 - **THEN** a "Couldn't find the date" issue MUST be listed
 
+#### Scenario: A time's minutes are not a day
+
+- **WHEN** an Event starts on 30 March 2027 and its page shows only "Doors 18:30 · March 12, 2027", or only "18:30 March 2027", or, on a Finnish site, only "klo 18.30, 12. maaliskuuta 2027"
+- **THEN** a "Couldn't find the date" issue MUST be listed
+- **AND** an Event starting on 12 February 2027 whose page shows only "Doors 18:30 · February 12" MUST NOT get one
+
 #### Scenario: Accepted looseness
 
-- **WHEN** an Event starts on 2 December 2027 and its page shows only "12/02/2027", or starts on 3 February 2027 and its page shows only "Room 3, 12 February 2027", or starts on 12 February 2027 and its page shows only "Fri 12 Feb 26"
-- **THEN** the date MUST count as on the page: digits count in either order, a number may stand before a day-first date as the start of a range, and two digits after a month in words are read as a time, not a year
+- **WHEN** an Event starts on 2 December 2027 and its page shows only "12/02/2027", or starts on 3 February 2027 and its page shows only "Room 3, 12 February 2027" or "Room 3, 12.2.2027", or starts on 12 February 2027 and its page shows only "Room 12, Saturday 13 February 2027" or "Fri 12 Feb 26"
+- **THEN** the date MUST count as on the page: digits count in either order, a number may stand before a day-first date as the start of a range, also when a weekday stands before the range's second day, and two digits after a month in words are read as a time, not a year
 
 #### Scenario: Another day that contains the day
 

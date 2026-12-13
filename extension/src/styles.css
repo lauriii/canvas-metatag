@@ -2127,9 +2127,16 @@ textarea.seo-textarea:not([data-multiline]) {
   padding-block: 0;
 }
 .seo-linked-box[data-inline] .seo-linked-tag {
-  /* Never squeezed by a long value: the value is what gives way. */
+  /* Never squeezed by a long value: the value is what gives way, down to
+     the two fifths of the line it always keeps. */
   flex: 0 0 auto;
-  max-width: 40%;
+  max-width: 60%;
+}
+/* In one line the tag is as wide as its words, so its leaf is too: it is cut
+   only when the tag reaches its three fifths. The 20px is for stacked boxes. */
+.seo-linked-box[data-inline] .seo-linked-leaf {
+  flex-shrink: 1;
+  max-width: none;
 }
 /* There the field it ends at is enough; the whole path is in its description. */
 .seo-linked-box[data-inline] .seo-linked-path,
