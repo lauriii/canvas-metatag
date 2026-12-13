@@ -4,6 +4,7 @@ import type { PageFacts } from './host';
 import {
   andList,
   article,
+  derivedDescription,
   dimensions,
   fileSize,
   inSentence,
@@ -26,7 +27,7 @@ import {
 } from './model';
 import { durationText, partNoun, plainText } from './controls';
 import { AI_USE_FROM, aiUseContents, aiUseNotYet, dayWords, nowIn, stopDay, stopPassed } from './tags';
-import { dateWords, itemName, trailName } from './readback';
+import { dateLocale, dateWords, itemName, trailName } from './readback';
 import { footerProfiles, hostOf, profileDrift, shipped } from './publisher';
 import { emptyWords, linkedField, shapeNeed } from './custom/sheet';
 import type {
@@ -169,7 +170,7 @@ const GENERIC = ['home', 'homepage', 'untitled', 'page', 'new page', 'welcome'];
 const FORMATS = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 
 /** Lower case, punctuation to spaces, whitespace collapsed. */
-const normal = (text: string) =>
+export const normal = (text: string) =>
   text
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
@@ -717,8 +718,7 @@ export function checks(input: ChecksInput): Issue[] {
   } else {
     // Written by the module from the page's own text, cut at a sentence: not
     // the editor's to shorten.
-    const typed = effective.description;
-    const derived = lookup.facts.description?.derived && (!typed || ('fact' in typed && typed.fact === 'description'));
+    const derived = derivedDescription(lookup.facts.description, effective.description);
     const descriptionCut = derived ? null : cut('description', texts.description);
     if (descriptionCut) {
       issues.push({
@@ -1592,21 +1592,128 @@ export function pagePrices(text: string): { amount: number; currency: string; pe
   return found;
 }
 
-/** A date as a page in its language may print it: four ways. */
-export function dateForms(value: string, langcode: string): string[] {
+/** Each locale's month names, one month each, and the words its long dates join parts with ("de"). */
+const monthWords = new Map<string, { months: string[][]; connectors: string[] }>();
+
+function wordsOf(locale: string) {
+  let words = monthWords.get(locale);
+  if (!words) {
+    const names: string[][] = Array.from({ length: 12 }, () => []);
+    const connectors = new Set<string>();
+    try {
+      const base = { calendar: 'gregory', numberingSystem: 'latn', timeZone: 'UTC' } as const;
+      for (const style of [{ month: 'long' }, { month: 'short' }, { month: 'long', day: 'numeric' }, { month: 'short', day: 'numeric' }] as const) {
+        const format = new Intl.DateTimeFormat(locale, { ...base, ...style });
+        names.forEach((list, month) => list.push(...format.formatToParts(Date.UTC(2027, month, 12)).filter((part) => part.type === 'month').map((part) => normal(part.value))));
+      }
+      for (const part of new Intl.DateTimeFormat(locale, { ...base, dateStyle: 'long' }).formatToParts(Date.UTC(2027, 1, 12))) {
+        if (part.type === 'literal' && /^[\p{L} ]+$/u.test(normal(part.value))) {
+          connectors.add(normal(part.value));
+        }
+      }
+    } catch {
+      // A locale Intl refuses adds nothing.
+    }
+    // English adds what Intl never writes: "Sept", and "the 12th of February".
+    if (locale.split(/[-_]/)[0].toLowerCase() === 'en') {
+      names[8].push('sept');
+      connectors.add('of');
+    }
+    // A name two months share names neither; "tháng 2" keeps its digit.
+    const owners = (name: string) => names.filter((list) => list.includes(name)).length;
+    words = { months: names.map((list) => [...new Set(list)].filter((name) => /\p{L}/u.test(name) && owners(name) === 1)), connectors: [...connectors] };
+    monthWords.set(locale, words);
+  }
+  return words;
+}
+
+/** The compiled rule for a day and locales. */
+const dateRules = new Map<string, RegExp>();
+
+/**
+ * Whether the page's text, already `normal()`ised, shows the day `value`
+ * names (its first ten characters), as whole words, however the page writes
+ * it: the month in words before or after the day, with a weekday, an
+ * ordinal, a connector or the year (never another year), either end of a
+ * range, year first, or digits in either order. The time of day is never
+ * compared.
+ */
+export function dateOnPage(value: string, text: string, locales: string[]): boolean {
   const m = value.match(/^(\d{4})-(\d\d)-(\d\d)/);
   if (!m) {
-    return [];
+    return false;
   }
-  const date = new Date(+m[1], +m[2] - 1, +m[3]);
-  const forms = (['long', 'medium', 'short'] as const).map((style) => {
-    try {
-      return new Intl.DateTimeFormat(langcode, { dateStyle: style }).format(date);
-    } catch {
-      return '';
+  const key = `${m[0]} ${locales.join(' ')}`;
+  let rule = dateRules.get(key);
+  if (!rule) {
+    const [year, month, day] = [m[1], +m[2], +m[3]];
+    const either = (list: string[]) => `(?:${[...new Set(list)].map(escape).join('|')})`;
+    const words = locales.map(wordsOf);
+    const names = words.flatMap((one) => one.months[month - 1]);
+    const connectors = words.flatMap((one) => one.connectors);
+    const ord = '(?:st|nd|rd|th|er)?';
+    const D = `0?${day}${ord}`;
+    // One later day may stand before the month: "12–14 February".
+    const later = day < 31 ? `(?: 0?${either(Array.from({ length: 31 - day }, (_, at) => String(day + 1 + at)))}${ord})?` : '';
+    const C = connectors.length ? `(?: ${either(connectors)})?` : '';
+    // No other year in the next few words, also after a range end, a list
+    // or a time: "February 12–14, 2026", "12 February, 18:00, 2026".
+    const noOther = `(?!(?: \\S+){0,3}${C} (?!${year}(?: |$))\\d{4}(?: |$))`;
+    // The year, or no year: never another one.
+    const year4 = `(?:${C} ${year}|${noOther})`;
+    // A month-first day followed by am or pm is a time.
+    const dayEnd = '(?= |$)(?! (?:am|pm)(?: |$))';
+    const M = names.length ? either(names) : null;
+    // A month that follows a day belongs to it: "12 February 18:00" never
+    // names the 18th. Unless that day has a month of its own ("Jan 30 – Feb
+    // 12", "February 5, February 12"), or a year follows.
+    // Only a day number is a day: the "00" of "19:00" is not.
+    const own = `(?<!(?<!(?:^| )${either(words.flatMap((one) => one.months.flat()))})(?:^| )(?:0?[1-9]|[12]\\d|3[01])${ord}${C} )`;
+    const forms = [
+      ...(M
+        ? [
+            `${D}${later}${C} ${M}${year4}`,
+            `${M} ${D}${dayEnd}${C} ${year}`,
+            `${own}${M} ${D}${dayEnd}${noOther}`,
+            // The end of a range written month first, with its year.
+            `${M} \\d{1,2}${ord} ${D}${C} ${year}`,
+            `${year}${C} ${M}${C} ${D}${dayEnd}`,
+          ]
+        : []),
+      // ISO, also with its time: "2027-02-12T18:00".
+      `${year} 0?${month} 0?${day}(?:t\\d\\d)?`,
+      `0?${day} 0?${month} (?:${year}|${year.slice(2)})`,
+      `0?${month} 0?${day} (?:${year}|${year.slice(2)})`,
+    ];
+    rule = new RegExp(`(?:^| )(?:${forms.join('|')})(?= |$)`, 'u');
+    dateRules.set(key, rule);
+  }
+  return rule.test(text);
+}
+
+const DATETIME = /^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d)(?::\d\d(?:\.\d+)?)?(Z|[+-]\d\d:?\d\d)?)?$/;
+
+/** Minutes east of UTC. */
+const offsetMinutes = (offset: string) => (offset === 'Z' ? 0 : (offset[0] === '-' ? -1 : 1) * (+offset.slice(1, 3) * 60 + +offset.slice(-2)));
+
+/**
+ * Whether one of the page's `time` elements names the day `value` names. A
+ * time with an offset is moved to the value's own offset first, or, for a
+ * value with none, to the site's time zone, where the head prints it.
+ */
+export function timeOnPage(value: string, times: string[], zone?: string): boolean {
+  const own = value.match(/T\d\d:\d\d(?::\d\d(?:\.\d+)?)?(Z|[+-]\d\d:?\d\d)$/)?.[1];
+  return times.some((time) => {
+    const m = time.trim().match(DATETIME);
+    if (!m) {
+      return false;
     }
+    if (!m[6] || !(own || zone)) {
+      return `${m[1]}-${m[2]}-${m[3]}` === value.slice(0, 10);
+    }
+    const at = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) + (offsetMinutes(own ?? 'Z') - offsetMinutes(m[6])) * 60000);
+    return (own ? at.toISOString() : nowIn(zone, at)).slice(0, 10) === value.slice(0, 10);
   });
-  return [...forms, `${m[1]}-${m[2]}-${m[3]}`].filter(Boolean);
 }
 
 /**
@@ -2137,6 +2244,10 @@ function structured(
   }
   const text = normal(facts.text);
   const onThePage = (value: string) => text.includes(normal(value));
+  // A day, in the words of the dialog's dates, the item's and the site's
+  // languages, and English; or in a time element.
+  const locales = [...new Set([dateLocale(input.ui), input.langcode, ...Object.keys(input.languageNames ?? {}), 'en'])];
+  const dateShown = (value: string) => dateOnPage(value, text, locales) || timeOnPage(value, facts.times ?? [], input.site.timezone);
   // A value from a component is compared like a typed one: a component can
   // hold a value it does not show.
   for (const [key, { label: from, value }] of Object.entries(report?.from_components ?? {})) {
@@ -2201,8 +2312,9 @@ function structured(
           onThePage(one.text) ||
           // A field of several values: its first item, as the page lists them.
           (!!row?.many && !!raw && onThePage(raw)) ||
-          (dated && !!raw && dateForms(raw, input.langcode).some(onThePage));
-        const value = one.text.length > 40 ? `${one.text.slice(0, 40).trimEnd()}…` : one.text;
+          (dated && !!raw && dateShown(raw));
+        // A date is named by its day, as the dialog writes every date.
+        const value = (dated && dateWords(raw.slice(0, 10), input.ui)) || (one.text.length > 40 ? `${one.text.slice(0, 40).trimEnd()}…` : one.text);
         return found ? [] : [`${tagOf(part, lookup)} (${value})`];
       });
       if (missing.length) {
@@ -2215,9 +2327,9 @@ function structured(
     const words = item.html ? plainText(shown.value) : shown.value;
     if (item.kind === 'text' && !item.pattern && normal(words) && !onThePage(words)) {
       issues.push(notFound(`“${words.length > 60 ? `${words.slice(0, 60).trimEnd()}…` : words}”`));
-    } else if (item.kind === 'date' && !dateForms(shown.value, input.langcode).some(onThePage)) {
-      // Said as the dialog writes every date.
-      issues.push(notFound(`the date ${dateWords(shown.value, input.ui) ?? shown.value}`));
+    } else if (item.kind === 'date' && !dateShown(shown.value)) {
+      // The day looked for, as the dialog writes every date.
+      issues.push(notFound(`the date ${dateWords(shown.value.slice(0, 10), input.ui) ?? shown.value}`));
     } else if (item.kind === 'image' && shown.image && facts.images && !facts.images.map(fileName).includes(fileName(shown.image.url ?? shown.image.thumb))) {
       issues.push(notFound(`the image “${shown.image.name}”`));
     } else if (item.key === 'offers_price' && Number.isFinite(Number(shown.value))) {

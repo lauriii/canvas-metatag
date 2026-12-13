@@ -27,7 +27,7 @@ export const PAGES = {
   about: { id: 3, title: 'About us', path: './about', translatedTitle: 'Tietoa meistä' },
   // No main heading, a small image, and a stored title that is too long and
   // names the site twice.
-  checks: { id: 4, title: 'Checks', path: './checks' },
+  checks: { id: 4, title: 'Checks', path: './checks', heading: 'A section heading', headingUuid: '9d2e4c71-5a3b-4f60-8e17-2c6b0a9d4f02' },
   // Its published SEO title's main part is "Published title". No description.
   stored: { id: 5, title: 'Stored', path: './stored', seoTitle: 'Published title' },
   /** Described as a Movie, which the registry does not have. */
@@ -239,6 +239,15 @@ export const UI = {
   noAccess: {
     heading: 'SEO is not available',
     text: "You don't have permission to edit SEO settings.",
+  },
+  /** What an SEO editor's Page data says in place of Canvas's SEO section. */
+  pageData: {
+    line: 'Search and sharing settings for this page are in SEO.',
+    open: 'Open SEO',
+    where: "Find SEO under Extensions, in the editor's left sidebar.",
+    image: 'Shared when no image is chosen in SEO.',
+    // The description field's screen reader description, at page scope.
+    description: 'Saved and translated with the page.',
   },
   /** What an empty description means on a headless site, in every place. */
   noDescriptionSent: 'No description sent. The frontend decides what to show.',

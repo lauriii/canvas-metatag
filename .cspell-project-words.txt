@@ -161,3 +161,8 @@ yrityksen
 ليلة
 مرحبا
 منتصف
+behaviour
+colours
+halla
+neighbours
+sanna

@@ -1,0 +1,11 @@
+# "Open SEO" in Canvas's Page data: it opens the SEO dialog.
+open-seo:
+  js:
+    js/open-seo.js: {}
+  css:
+    component:
+      css/open-seo.css: {}
+  dependencies:
+    - core/drupal
+    - core/once
+    - core/drupalSettings

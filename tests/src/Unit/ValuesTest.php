@@ -1297,6 +1297,21 @@ final class ValuesTest extends UnitTestCase {
   }
 
   /**
+   * A composed description fits one desktop result line.
+   */
+  public function testComposedDescriptionFitsTheRoom(): void {
+    self::assertSame(145, Values::LONG_ROOM);
+    // A 900-character body, then a call to action.
+    $body = trim(str_repeat('Our roasters pick each lot by hand and cup it twice. ', 17));
+    $parts = [['fact' => 'description'], ['text' => ' Free delivery.']];
+    $read = static fn (array $part): string => $body;
+    $is_long = static fn (array $part): bool => isset($part['fact']);
+    $composed = Values::plain(implode('', Values::compose($parts, $read, $is_long, Values::LONG_ROOM)), PHP_INT_MAX);
+    self::assertStringEndsWith('cup it twice. Free delivery.', $composed);
+    self::assertLessThanOrEqual(Values::LONG_ROOM, mb_strlen($composed));
+  }
+
+  /**
    * Data provider for testCompose().
    */
   public static function providerCompositions(): \Generator {

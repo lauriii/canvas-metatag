@@ -3,6 +3,8 @@
 // (SchemaGraph::types()). For tests only.
 import rawRegistry from '../../data/schema-types.json';
 import rawRules from '../../data/search-features.json';
+import { afterEach, beforeEach } from 'vitest';
+import { setDateLocale } from './readback';
 import type { Registry, Resolved, SchemaGroup, SchemaProp, SchemaType, SearchFeatures } from './types';
 
 interface Part extends Partial<SchemaProp> {
@@ -132,3 +134,13 @@ export const EMPTY_SCHEMA: Resolved['schema'] = {
   features: [{ feature: null, node: null, verdict: 'none' }],
   rules: [],
 };
+
+/**
+ * The tests of the block write dates as the server does on a British site
+ * ("19 June 2027"). With no server locale, an English dialog writes them as
+ * the server does with no country ("June 19, 2027").
+ */
+export function britishDates() {
+  beforeEach(() => setDateLocale('en-GB'));
+  afterEach(() => setDateLocale(undefined));
+}

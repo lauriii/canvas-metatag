@@ -58,8 +58,8 @@ checks the real thing in Playwright with `forcedColors: 'active'` (task 7.6).
 | **G1** Groups | "2 fields ›", "Mixed sources ›", "1 broken ›", "Not set ›", and the mixed venue's sheet with Clear in its header. |
 | **E1** Title ending | The Ending row: follows the site ("Site ending"); kept for every Event (a box); linked (blue); its menu with one footer. |
 | **S1** The source gives nothing | Empty for this item; hidden from visitors; broken in its three reasons; a broken link's menu; an issue under a read-out. |
-| **S2** Fallback, nothing to preview | A page image whose default field is empty: the control keeps "Page data › Image", the value line says the site image is used. A template with no node: read-only, sources in words with no chevrons, the Ending's locked box, a setting in words. |
-| **P1** A page's description | One source only: no control, a box, and focus guidance "Also changes Page data's description." |
+| **S2** Fallback, nothing to preview | A page image whose default field is empty: the control reads `Site image` (Page data offers no empty Image field), the value line says the site image is used. A template with no node: read-only, sources in words with no chevrons, the Ending's locked box, a setting in words. |
+| **P1** A page's description | One source only: no control, a box, no words naming Page data, and the screen reader description "Saved and translated with the page." |
 | **R1** Read only | Locked: sources stay in words without chevrons, a value kept here keeps a gray locked box. Set outside SEO: lock glyph and "Outside SEO" at rest, with guidance that names the place. |
 | **Y1** Site settings | No control where a field has one source (Currency keeps its select, "Not set" in ink); the title ending follows "Site name"; its menu under "Set for the site". |
 

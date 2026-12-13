@@ -61,6 +61,11 @@ final class ShippedConfigTest extends UnitTestCase {
       // So is the title ending rule.
       $this->assertStringNotContainsString('counts toward its length', $prompt['prompt']);
 
+      // A suggested description fits one desktop result line.
+      if ($kind === 'search') {
+        $this->assertStringContainsString('description: 120 to 145 characters', $prompt['prompt']);
+      }
+
       // Uninstalling the submodule removes them (PromptsTest uninstalls).
       foreach ([$type, $prompt] as $config) {
         $this->assertSame(['canvas_metatag_ai'], $config['dependencies']['enforced']['module']);
