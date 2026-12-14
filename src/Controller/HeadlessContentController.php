@@ -9,16 +9,15 @@ use Drupal\canvas_headless\Controller\CanvasContentController;
 use Drupal\canvas_headless\PreviewTokenInspector;
 use Drupal\canvas_headless\Routing\CanvasContentRoute;
 use Drupal\canvas_headless\StackMiddleware\CanvasContentApiRequest;
+use Drupal\canvas_metatag\HeadFailures;
 use Drupal\canvas_metatag\Resolver;
 use Drupal\canvas_metatag\Values;
 use Drupal\Core\Cache\CacheableJsonResponse;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Entity\ContentEntityInterface;
-use Drupal\Core\Logger\LoggerChannelFactoryInterface;
 use Drupal\Core\Routing\RouteMatchInterface;
 use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\Core\State\StateInterface;
-use Drupal\Core\Utility\Error;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -26,7 +25,7 @@ use Symfony\Component\HttpFoundation\Request;
  *
  * The decorated class is final, so this is a sibling with the same method. It
  * runs once per uncached build, and what it adds is stored with the response
- * by both page caches.
+ * by the dynamic page cache. A response whose head failed is not.
  */
 final class HeadlessContentController {
 
@@ -35,8 +34,8 @@ final class HeadlessContentController {
     private readonly Resolver $resolver,
     private readonly AutoSaveManager $autoSaveManager,
     private readonly AccountProxyInterface $currentUser,
-    private readonly LoggerChannelFactoryInterface $loggerFactory,
     private readonly StateInterface $state,
+    private readonly HeadFailures $headFailures,
   ) {}
 
   /**
@@ -116,8 +115,10 @@ final class HeadlessContentController {
     }
     catch (\Throwable $e) {
       // This path leans on @internal Canvas APIs. A change there may cost the
-      // SEO head, never the page.
-      Error::logException($this->loggerFactory->get('canvas_metatag'), $e);
+      // SEO head, never the page: Canvas's body, logged, counted and not
+      // cached. Before the entity is known, the request's path names it.
+      $this->headFailures->record($e, $entity ?? NULL);
+      $response->addCacheableDependency((new CacheableMetadata())->setCacheMaxAge(0));
     }
     return $response;
   }
@@ -131,8 +132,8 @@ final class HeadlessContentController {
    * administrators. Written only when it changes, and only on a site whose
    * trusted host patterns checked the host: elsewhere any visitor may send
    * any Host. A frontend that alternates hosts rewrites it on each uncached
-   * response, which also clears the state cache: accepted, as both page
-   * caches keep these responses; Checks name the last one.
+   * response, which also clears the state cache: accepted, as the dynamic
+   * page cache keeps these responses; Checks name the last one.
    */
   private function noteHost(Request $request): void {
     if (Request::getTrustedHosts() === []) {

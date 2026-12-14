@@ -6,6 +6,7 @@ namespace Drupal\Tests\canvas_metatag\Kernel;
 
 use Drupal\canvas\Entity\ContentTemplate;
 use Drupal\canvas\Entity\Page;
+use Drupal\canvas_metatag\HeadFailures;
 use Drupal\canvas_metatag\Hook\CanvasMetatagHooks;
 use Drupal\canvas_metatag\Resolver;
 use Drupal\canvas_metatag\Values;
@@ -401,37 +402,71 @@ final class CoupledHeadTest extends CanvasKernelTestBase {
       'the anonymous role' => ['Prices | Shop', 'Example Ltd', 'Prices, Example Ltd'],
     ], $seen);
     self::assertMatchesRegularExpression('#^http://localhost/canvas-metatag/share/en/canvas_page/\d+/[0-9a-f]{16}\.png$#', self::meta($head)['og:image']);
+  }
 
-    // A resolver that throws costs the page its SEO head, never the page:
-    // the head is core's, and the failure is logged. An invalid site
-    // timezone, forced past validation, is what makes it throw here.
+  /**
+   * A head that fails costs the head, never the page, and is never cached.
+   *
+   * Head-output "A failure costs the head, never the page" and "The status
+   * report says when page heads could not be built": one log line per
+   * request, no page cache, no dynamic page cache, no proxy; the first
+   * request after the cause goes away carries the head, with one canonical,
+   * for a Canvas page and for a template-rendered node (design D4: the
+   * entity build kept none of core's links).
+   */
+  public function testFailureIsLoudAndUncached(): void {
+    $this->config('system.performance')->set('cache.page.max_age', 3600)->save();
+    $this->createPage();
+    $this->createTemplate(TRUE);
+    $node = Node::create(['type' => 'article', 'title' => 'Hello', 'uid' => $this->author->id()]);
+    $node->save();
     $this->container->get('logger.factory')->addLogger($log = new class() extends AbstractLogger {
 
       /**
-       * The channel of every record.
-       *
-       * @var list<string>
+       * How many records the canvas_metatag channel received.
        */
-      public array $channels = [];
+      public int $count = 0;
 
       /**
        * {@inheritdoc}
        */
       public function log($level, string|\Stringable $message, array $context = []): void {
-        $this->channels[] = (string) ($context['channel'] ?? '');
+        if (($context['channel'] ?? '') === 'canvas_metatag') {
+          $this->count++;
+        }
       }
 
     });
-    $GLOBALS['config']['system.date']['timezone']['default'] = 'Nowhere/Land';
-    $this->container->get('config.factory')->clearStaticCache();
-    Cache::invalidateTags(['canvas_page:' . $page->id()]);
-    $head = self::readHead($this->get('/pricing'));
-    self::assertSame([], $head['meta']);
-    self::assertSame([], $head['json_ld']);
-    self::assertSame(['Prices | Example Ltd'], $head['titles']);
-    self::assertContains('canvas_metatag', $log->channels);
-    unset($GLOBALS['config']['system.date']);
-    $this->container->get('config.factory')->clearStaticCache();
+
+    foreach (['/pricing' => 'Pricing | Example', '/node/' . $node->id() => 'Hello | Example'] as $path => $title) {
+      // An invalid site timezone, forced past validation, makes the resolver
+      // throw.
+      $GLOBALS['config']['system.date']['timezone']['default'] = 'Nowhere/Land';
+      $this->container->get('config.factory')->clearStaticCache();
+      foreach ([1, 2] as $visit) {
+        $before = $log->count;
+        $response = $this->get($path);
+        self::assertSame('UNCACHEABLE (response policy)', $response->headers->get('X-Drupal-Cache'), "$path $visit");
+        self::assertSame('UNCACHEABLE (poor cacheability)', $response->headers->get('X-Drupal-Dynamic-Cache'), "$path $visit");
+        self::assertSame('must-revalidate, no-cache, private', $response->headers->get('Cache-Control'), "$path $visit");
+        self::assertSame(1, $log->count - $before, "$path $visit");
+        $head = self::readHead($response);
+        self::assertSame([$title], $head['titles'], $path);
+        self::assertSame([], $head['meta'], $path);
+        self::assertSame([], $head['json_ld'], $path);
+        self::assertArrayHasKey('canvas_metatag_head_failures', $this->container->get(HeadFailures::class)->requirements());
+      }
+
+      // The cause goes away, and no cache is cleared.
+      unset($GLOBALS['config']['system.date']);
+      $this->container->get('config.factory')->clearStaticCache();
+      $head = self::readHead($this->get($path));
+      self::assertArrayHasKey('og:title', self::meta($head), $path);
+      self::assertSame(['canonical'], self::coreLinks($head), $path);
+      $cached = $this->get($path);
+      self::assertSame('HIT', $cached->headers->get('X-Drupal-Cache'), $path);
+      self::assertStringContainsString('max-age=3600', (string) $cached->headers->get('Cache-Control'), $path);
+    }
   }
 
   /**

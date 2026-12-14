@@ -14,6 +14,7 @@ use Drupal\canvas_headless\PreviewAssertionFactory;
 use Drupal\canvas_headless\PreviewLanguageRedirectResponse;
 use Drupal\canvas_headless\StackMiddleware\CanvasContentApiRequest;
 use Drupal\canvas_metatag\Controller\HeadlessContentController;
+use Drupal\canvas_metatag\HeadFailures;
 use Drupal\canvas_metatag\Resolver;
 use Drupal\canvas_metatag\Values;
 use Drupal\Core\Breadcrumb\Breadcrumb;
@@ -93,6 +94,8 @@ final class HeadlessHeadTest extends CanvasKernelTestBase {
     'page_cache',
     'dynamic_page_cache',
     'canvas_metatag',
+    // Makes the head of the page its state names throw; nothing otherwise.
+    'canvas_metatag_head_test',
   ];
 
   /**
@@ -563,7 +566,7 @@ final class HeadlessHeadTest extends CanvasKernelTestBase {
     $this->container->get('config.factory')->clearStaticCache();
     Cache::invalidateTags(['canvas_page:' . $page->id()]);
     $response = $this->content('/pricing');
-    self::assertSame('MISS', $response->headers->get('X-Drupal-Dynamic-Cache'));
+    self::assertSame('UNCACHEABLE (poor cacheability)', $response->headers->get('X-Drupal-Dynamic-Cache'));
     $without = (string) $response->getContent();
     self::assertSame(['title' => 'Pricing'], self::decodeResponse($response)['head']);
     self::assertCount(1, $this->errors());
@@ -585,6 +588,81 @@ final class HeadlessHeadTest extends CanvasKernelTestBase {
     // is what keeps an empty object an object: the adapter decodes the
     // response to objects, never to arrays.
     self::assertStringContainsString('"props":{"canvasUuid":"2c6e91ae-23ac-433d-9bb8-687144464b34"}', $before($with));
+  }
+
+  /**
+   * A head that fails is not cached, and counts; the next one is ours again.
+   *
+   * Headless-head "A failure keeps Canvas's head"; design D1, D5, D8. Canvas
+   * keeps every content API response out of the internal page cache, so the
+   * caches that would keep it are the dynamic page cache and, through
+   * Cache-Control, browsers and proxies.
+   */
+  public function testFailureIsNotCached(): void {
+    $this->config('system.performance')->set('cache.page.max_age', 3600)->save();
+    $page = $this->createPage();
+    // An invalid site timezone, forced past validation, makes the resolver
+    // throw.
+    $GLOBALS['config']['system.date']['timezone']['default'] = 'Nowhere/Land';
+    $this->container->get('config.factory')->clearStaticCache();
+    foreach ([1, 2] as $visit) {
+      $before = count($this->errors());
+      $response = $this->content('/pricing');
+      self::assertSame('UNCACHEABLE (request policy)', $response->headers->get('X-Drupal-Cache'), (string) $visit);
+      self::assertSame('UNCACHEABLE (poor cacheability)', $response->headers->get('X-Drupal-Dynamic-Cache'), (string) $visit);
+      self::assertSame('must-revalidate, no-cache, private', $response->headers->get('Cache-Control'), (string) $visit);
+      self::assertSame(['title' => 'Pricing'], self::decodeResponse($response)['head']);
+      self::assertCount($before + 1, $this->errors(), (string) $visit);
+    }
+
+    // The cause goes away, and no cache is cleared. The two requests counted
+    // one page, named by its label (headless-head "The failure MUST count").
+    unset($GLOBALS['config']['system.date']);
+    $this->container->get('config.factory')->clearStaticCache();
+    $row = \Drupal::service(HeadFailures::class)->requirements()['canvas_metatag_head_failures'];
+    self::assertSame('Missing on 1 page', (string) $row['value']);
+    self::assertStringContainsString('"Pricing"', (string) $row['description']);
+    $response = $this->content('/pricing');
+    self::assertSame('Pricing | Example', self::decodeResponse($response)['head']['title']);
+    self::assertSame('MISS', $response->headers->get('X-Drupal-Dynamic-Cache'));
+    $cached = $this->content('/pricing');
+    self::assertSame('HIT', $cached->headers->get('X-Drupal-Dynamic-Cache'));
+    self::assertStringContainsString('max-age=3600', (string) $cached->headers->get('Cache-Control'));
+
+    // The request the adapter handles is the requested page's, not the
+    // content API's (design D5).
+    \Drupal::state()->set('canvas_metatag_head_test', ['throw' => 'canvas_page:' . $page->id()]);
+    Cache::invalidateTags(['canvas_page:' . $page->id()]);
+    self::assertSame(['title' => 'Pricing'], self::decodeResponse($this->content('/pricing'))['head']);
+    self::assertSame('/pricing', \Drupal::state()->get('canvas_metatag_head_test_path'));
+  }
+
+  /**
+   * With Metatag installed, a failing head still keeps Canvas's own head.
+   *
+   * Headless-head "A failure keeps Canvas's head": the content API request
+   * routes to the page's canonical route, but the coupled adapter leaves it
+   * to the decorator, so the failure is logged once and Metatag stays
+   * silenced (design D3).
+   */
+  public function testFailureWithMetatag(): void {
+    if (!$this->container->get('extension.list.module')->exists('metatag')) {
+      self::markTestSkipped('The metatag module is not in the codebase.');
+    }
+    $this->disableModules(['page_cache']);
+    $page = $this->createPage();
+    $this->container->get(ModuleInstallerInterface::class)->install(['metatag', 'metatag_open_graph']);
+    // The install rebuilt the container, and its logger factory.
+    $this->container->get('logger.factory')->addLogger($this->log);
+    $defaults = MetatagDefaults::load('global');
+    self::assertInstanceOf(MetatagDefaults::class, $defaults);
+    $defaults->set('tags', ['og_title' => 'Metatag share title'] + $defaults->get('tags'))->save();
+    drupal_static_reset();
+    \Drupal::state()->set('canvas_metatag_head_test', ['throw' => 'canvas_page:' . $page->id()]);
+    $response = $this->content('/pricing');
+    self::assertSame(['title' => 'Pricing'], self::decodeResponse($response)['head']);
+    self::assertCount(1, $this->errors());
+    self::assertStringStartsWith('canvas_metatag: ', $this->errors()[0]);
   }
 
   /**
@@ -769,7 +847,6 @@ final class HeadlessHeadTest extends CanvasKernelTestBase {
   public function testAddedRows(): void {
     $this->disableModules(['page_cache']);
     $manifest = ['rel' => 'manifest', 'href' => 'https://example.com/manifest.webmanifest'];
-    $this->enableModules(['canvas_metatag_head_test']);
     \Drupal::state()->set('canvas_metatag_head_test', ['link' => [$manifest]]);
     $this->createPage();
     $head = self::decodeResponse($this->content('/pricing'))['head'];
@@ -787,7 +864,6 @@ final class HeadlessHeadTest extends CanvasKernelTestBase {
     }
     $this->disableModules(['page_cache']);
     $manifest = ['rel' => 'manifest', 'href' => 'https://example.com/manifest.webmanifest'];
-    $this->enableModules(['canvas_metatag_head_test']);
     \Drupal::state()->set('canvas_metatag_head_test', ['link' => [$manifest]]);
     $this->createPage();
     $this->container->get(ModuleInstallerInterface::class)->install(['metatag', 'metatag_mobile', 'metatag_open_graph']);

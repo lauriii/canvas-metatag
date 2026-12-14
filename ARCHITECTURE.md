@@ -969,9 +969,21 @@ script element. The headless `head` is JSON; the frontend serializes it
 (README, "Headless delivery").
 
 A failure while building the coupled head is caught in
-`CanvasMetatagHooks::head()`, logged to the `canvas_metatag` channel, and the
-page is served with core's head (and Metatag's, if installed). The same holds
-for the headless decorator. The head may be lost; the page never is.
+`CanvasMetatagHooks::head()`, which keeps its outcome for the request, so it
+is built and logged once however many hooks ask. `HeadFailures::record()` logs
+it to the `canvas_metatag` channel, triggers core's page cache kill switch and
+counts the page; the attachments and the route entity's build get max-age 0.
+So the page is served with core's head (and Metatag's, if installed) and is
+cached by neither page cache, the render cache of its entity build, a browser
+nor a proxy; the first request after the cause goes away carries the module's
+head, with one canonical, and no cache needs clearing. The headless decorator
+records and uncaches its response the same way, and keeps Canvas's own head,
+without Metatag's (sections 10 and 12). The status report row "SEO for pages"
+counts the distinct pages (up to 100) in expirable key-value storage
+(collection `canvas_metatag`, key `head_failures`), written at most once a
+minute plus once per new page; a cache rebuild (`hook_rebuild`) or 7 days
+without a failure clears it. Recording throws nothing of its own. The head may
+be lost; the page never is.
 
 ### Share images
 
@@ -1208,7 +1220,18 @@ an upstream API could close it (section 11).
   Ownership here is entity-based, not route-based, so Metatag is also silent
   on the revision, latest-version and preview routes of an owned node, where
   this module emits nothing either (documented in the README).
-- If `owns()` throws there, Metatag stays the fallback.
+- If `owns()` throws there, Metatag stays the fallback. So it does on the
+  entity a Canvas page or node page shows when its head failed: for that
+  entity (same type, id and language) the alter asks `head()`, whose outcome
+  is kept for the request, so the answer does not depend on which hook runs
+  first (Metatag decides in its `entity_view_alter`, before any
+  `page_attachments`). While that head is being built, Metatag's tokens may
+  ask for the same entity (a default that reads its values); ownership
+  answers then, so its values stay blank and the tokens find nothing to
+  expand. A content API request is not such a page: its route is the page's
+  canonical route, but canvas_headless's controller answers it, so
+  `routeEntity()` gives none, ownership alone decides there, and a failed
+  headless head keeps Canvas's own head without Metatag (section 12).
 - The Metatag widget is hidden in Canvas's Page data form and in the node form
   of an owned node; Canvas's own search preview (`seo_settings.serp_preview`)
   is hidden, because it cannot know the title's ending.
@@ -1271,7 +1294,7 @@ loudly.
 | Publishing a draft-only translation copies only the fields that differ from the stored default translation (`ApiAutoSaveController::applyAutoSaveTranslationSnapshots()`); its auto-save entry still exists during the save | `CanvasMetatagHooks::pagePresave()` restores a value equal to the default's | a new translation whose value equals the default's is published without it again (once Canvas compares against nothing, the hook finds nothing to do and can go) | `PageDraftTest::testPublishingNewTranslationEqualToDefault` |
 | An entity's translation drafts are published and discarded together, from the default translation's entry (`includeSiblingTranslationAutoSaves()`, `getTranslationGroupAutoSaves()`) | `putPage()` keeping a translation's details of the published type | a translation published alone, while the default's type change is a draft, would keep details the dialog cannot show (no loss) | `PageDraftTest::testTranslationKeepsDetailsOfThePublishedType` |
 | `onCanvasConfigEntitySave()` drops a template draft when the stored template changes | `canvas_metatag_uninstall()` writes drafts back | uninstall loses or keeps template drafts | `InstallTest::testUninstallAndReinstall` |
-| `Entity\ContentTemplate::loadForEntity($entity, 'full')`, `getTargetEntityTypeId()`, `getMode()`, `getTargetBundle()`; config name `canvas.content_template.*.*.*` (schema) | `Resolver::owns()/layers()`, hooks, `ApiController`, config schema | node ownership; failures are caught and logged (head lost, page served) | `ResolverTest::testOwnershipAndLayers`, `CoupledHeadTest::testNodeAndOtherRoutes` |
+| `Entity\ContentTemplate::loadForEntity($entity, 'full')`, `getTargetEntityTypeId()`, `getMode()`, `getTargetBundle()`; config name `canvas.content_template.*.*.*` (schema) | `Resolver::owns()/layers()`, hooks, `ApiController`, config schema | node ownership; failures are caught, logged, not cached and counted (head lost, page served) | `ResolverTest::testOwnershipAndLayers`, `CoupledHeadTest::testNodeAndOtherRoutes` |
 | `Entity\Page`: base fields `description`, `image`, `created`, `changed`, owner; route `entity.canvas_page.canonical` | `Resolver::facts()`, hooks | facts and the coupled head | `ResolverTest::testFacts`, `CoupledHeadTest::testPage` |
 | The label Canvas gives a new page, `ApiContentControllers::defaultTitle()`: "Untitled @singular_entity_type_label" with the type's singular label, translated | `PageContent::placeholders()`: such a page's Title fact is its first heading | a placeholder-named page shares as "Untitled page" | `CanvasPlaceholderTest` (contract group) |
 | A page's own tree in its `components` field, read through `Sources::tree()`/`instances()`/`props()` (rows below); a heading component named `…heading` (`-heading` or `_heading`), a `title`, `heading` or `headline` prop of a top-level instance, a component's `source` `js` or `sdc` | `PageContent::read()`: a Canvas page's first heading, its own text and first component image | the page has no derived title, description or component image | `ResolverTest::testPlaceholderTitle`, `testShareChain`, `PageTextTest` (`testPersonalizedContent`) |
@@ -1465,7 +1488,9 @@ patching Canvas.
      body.head = resolve(entity, draft).head    (replaced wholesale)
      body.breadcrumb = resolve().breadcrumb     (right after head)
      response += resolver cacheability
-   catch Throwable: log, return Canvas's response untouched
+   catch Throwable: record (log, kill switch, count; the entity if known,
+     else the request's path, which Canvas's middleware set to the page's),
+     max-age 0, return Canvas's response body untouched
 ```
 
 The inner controller has already checked view access (on the draft entity for
@@ -1499,7 +1524,8 @@ hosts.
 Everything `resolve()` reads is added to the `CacheableMetadata` it returns;
 both adapters merge it into the response. No `user` or `user.permissions`
 context is ever added, because every access check runs for the anonymous
-account; both page caches stay effective.
+account; both page caches stay effective, except while a head fails (the row
+"a head that failed to build").
 
 | Depends on | Cache metadata | Added in |
 |---|---|---|
@@ -1514,6 +1540,7 @@ account; both page caches stay effective.
 | node field definitions, media type sources, the order of the form | `entity_field_info`, `config:media_type_list`, the bundle's default form display (its list tag while it does not exist: creating it invalidates only that) | `facts()`, `formFields()`, `Sources::vocabulary()` |
 | a link's value | the tags and max-age of what Canvas read, `config:user.role.anonymous` (all of it, with contexts, for a node anonymous may not view) | `Sources::evaluate()` |
 | the template | its tags; without one the `content_template` list tag | `layers()`; coupled node pages that are not owned also get the list tag (`pageAttachments()`) |
+| a head that failed to build | max-age 0 on the attachments, the entity build or the response, and the page cache kill switch | `CanvasMetatagHooks::pageAttachments()`, `entityViewAlter()`, `HeadlessContentController`; the kill switch in `HeadFailures::record()` |
 | a draft (previews only) | the auto-save entry (`canvas__auto_save`) | `layers()`, decorator |
 | media, files, referenced labels | their tags | `mediaImage()`, `usable()`, `label()` |
 | image URLs (built on the request host) | context `url.site` | `usable()` |
@@ -1747,11 +1774,12 @@ each row names the test that fails when it changes.
 | `BoundaryTest` | only `src/Sources.php` uses Canvas's prop source code | PHPUnit (unit) |
 | `LegacyTest`, `PostUpdateTest` | the conversion of token strings, each loss logged; the post_update on site, templates, drafts, page revisions and page drafts; the site kept as the organizer of event templates; venue countries stored as codes | PHPUnit (unit, kernel) |
 | `PageDraftTest`, `TemplateDraftTest` | the draft transport against real Canvas: editor saves carry our value, the conflict rule, publish, translations (incl. draft-only, the details of a published type, a new translation equal to the default), refusals, duplicate | PHPUnit (kernel) |
-| `CoupledHeadTest` | the HTML head an anonymous visitor gets, with both page caches; non-owned routes untouched; a failing build serves core's head | PHPUnit (kernel) |
-| `HeadlessHeadTest` | the content API head and its `breadcrumb`, preview drafts, routes left alone, the runtime requirement | PHPUnit (kernel) |
-| `MetatagCoexistenceTest` | Metatag silent where the head is ours, widgets hidden; its other tags passed through once, its sharing and header-like tags left out, the site's code winning, a per-user default or a failure dropping the layer, its defaults invalidating cached pages | PHPUnit (kernel) |
+| `CoupledHeadTest` | the HTML head an anonymous visitor gets, with both page caches; non-owned routes untouched; a failing build serves core's head, logs once per request, is never cached and recovers with one canonical (`testFailureIsLoudAndUncached`) | PHPUnit (kernel) |
+| `HeadlessHeadTest` | the content API head and its `breadcrumb`, preview drafts, routes left alone, the runtime requirement; a failing head not cached and counted, the request the decorator handles carrying the page's path (`testFailureIsNotCached`), and with Metatag installed logged once and kept Canvas's own (`testFailureWithMetatag`) | PHPUnit (kernel) |
+| `MetatagCoexistenceTest` | Metatag silent where the head is ours, widgets hidden, and the fallback on a page whose head failed (`testResolverFailureKeepsMetatag`); its other tags passed through once, its sharing and header-like tags left out, the site's code winning, a per-user default or a failure dropping the layer, its defaults invalidating cached pages | PHPUnit (kernel) |
+| `HeadFailuresTest` | the status report row "SEO for pages": words, count, cap, the once-a-minute write, the path before the page is known, cleared by a rebuild and after 7 days, storage that fails | PHPUnit (kernel) |
 | `PageDataFormTest` | Canvas's Page data for an SEO editor: one line and "Open SEO" with the extension list entry, the description hidden and still saved, the image input in sight only while the page has an image and through its removal, a reference to deleted media dropped; unchanged without the permission or the extension | PHPUnit (kernel) |
-| `TagPolicyTest`, `HeadAlterTest` | the tag policy file and the floor it cannot lift; `hook_canvas_metatag_head_alter()` (rows in every consumer, attribution, the structural check and its log, scripts restored, cacheability) | PHPUnit (unit, kernel; `tests/modules/canvas_metatag_head_test`) |
+| `TagPolicyTest`, `HeadAlterTest` | the tag policy file and the floor it cannot lift; `hook_canvas_metatag_head_alter()` (rows in every consumer, attribution, the structural check and its log, scripts restored, cacheability) | PHPUnit (unit, kernel; `tests/modules/canvas_metatag_head_test`, which also makes one page's head throw) |
 | `extension/src/tags.test.ts`, `paste.test.ts` (vitest) | the dialog's side of the tag policy, AI use, the stop date, the Advanced summary, Output's source words; a paste's verdicts and the Services input | `npm run verify` |
 | Playwright `tags.spec.ts` (`coupled`) | Advanced's new rows to the published head, site AI use and a page's override, Services, Other tags (a site row turned off on a page, paste, refusals with Show), keyboard and axe on the sheet, 200 % zoom, a type's stop date menu and rows | |
 | `ApiTest` | route requirements, state (facts, separator, sources, broken links, the report's verdicts and rules; incl. a template without a node to preview), site (stored links ignored, the currency, what a save changes elsewhere), the registry in the dialog's language, media, writes follow shown values, refused links | PHPUnit (kernel) |
@@ -1770,6 +1798,7 @@ each row names the test that fails when it changes.
 | `FontsTest`, `ShareTextTest`, `ShareLayoutTest`, `ShareCardTest`, `ShareImageTest`, `ShareLabelTest` | the bundled fonts and their coverage files; cleaning, Arabic forms, right-to-left order; title steps, breaks and cuts, and `testReferenceLayouts` against `tests/fixtures/share-cards/layout.json`; colour, contrast and marks; photo treatments and encoding; the small line. Drawing tests require `imagettftext` | PHPUnit (unit) |
 | `CardInputTest`, `ShareRouteTest`, `ShareRouteFunctionalTest`, `SharePreviewTest`, `ShareRequirementsTest`, `ShareUpdateTest`, `PageTextTest`, `CanvasPlaceholderTest` | what changes a card's address; the routes (404s, redirects, a forged host, one render, failures), deletion; through the front controller; draft previews and samples; the status report; the upgrade; a page's own text and its index; Canvas's placeholder label (contract group) | PHPUnit (kernel, functional) |
 | Playwright `host-contract` | every Canvas internal of section 11 in the real editor | runs first |
+| `PerRequestPageCache`, `PerRequestKillSwitch` (kernel helpers) | not tests: the page cache's cache ID and core's kill switch start each request of a kernel test afresh, as in production (`SeoFixtureTrait::allowPageCaches()`) | |
 | Playwright `coupled` (`page`, `template`, `site`, `access`, `schema`) |
  the dialog in the real editor end to end: inheritance, draft saves surviving editor saves, closing mid-edit, publish to head, Output catching up, templates linked to fields, title endings, site settings, read-only and conflict states, keyboard, axe scan, 200 % zoom, windows 350 and 420 px tall | |
 | `IdentityLinkTest`, `PublisherTest`, `extension/src/publisher.test.ts` | the publisher (describe-the-publisher): a footer's links read as visitors see the front page (two ticked, a partner unticked, a page of the site and `mailto:` never profiles, the email from `mailto:`, the legal name from the copyright line), linked values on every head under one tag, a hero edit keeping `/pricing` cached and a footer link edit invalidating it, the footer in a page variant or region, or in a node front page's content template, a ticked link moved to a partner dropped (`tests/modules/canvas_metatag_footer_test`); which links are offered and ticked, a network's own home page and an address by number never (`PublisherTest`); the sentence, the verdict lines, the follow menu's ticks and the drift | PHPUnit (kernel, unit), `npm run verify` |
@@ -1899,6 +1928,8 @@ src/Controller/
   HeadlessContentController.php   the canvas_headless adapter
 src/Hook/CanvasMetatagHooks.php   coupled head, field, Metatag, forms,
                                   field access, status report, extension
+src/HeadFailures.php              heads that failed: log, kill switch,
+                                  the "SEO for pages" row
 extension/src/host.ts             EVERY editor dependency of the dialog (JS)
 js/open-seo.js, css/open-seo.css  "Open SEO" in Page data: opens the dialog
                                   (canvas_metatag.libraries.yml)
