@@ -17,6 +17,7 @@ services:
       - { name: needs_destruction }
   Drupal\canvas_metatag\PageContent: {}
   Drupal\canvas_metatag\PageText: {}
+  Drupal\canvas_metatag\HeadFailures: {}
   # Also refreshes linked identity values when the chrome switches.
   Drupal\canvas_metatag\Publisher:
     tags:

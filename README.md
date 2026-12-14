@@ -79,8 +79,12 @@ pages, for example) gets an image for a page without one only from those
 editors: SEO editors set the share image in the dialog.
 
 If building the head fails (an invalid site timezone, an incompatible Canvas
-version), the page is served with core's head and the error is logged under
-`canvas_metatag`.
+version), the page Drupal renders is served with core's head (and the Metatag
+module's, when it is installed), and the error is logged under
+`canvas_metatag`. The page is not cached while it fails, so the first visit
+after the cause is fixed carries the module's tags again. The status report
+shows the error "SEO for pages", with how many pages failed and which one
+last, until a cache rebuild or a week without a failure.
 
 ### The home page
 
@@ -727,6 +731,10 @@ Drupal's `page` parameter, of a listing it can see in the page's components.
 The headless head depends on Canvas resolving this module's content
 controller. If a Canvas update changes that, the status report shows an error
 for "SEO for headless content".
+
+When the module cannot build the head of a content API response, the frontend
+gets Canvas's own head, without the Metatag module's tags. That response is
+not cached, and it counts under "SEO for pages" in the status report.
 
 What reaches visitors is the frontend's decision. This is what the Canvas SDK
 packages do with `head`:
