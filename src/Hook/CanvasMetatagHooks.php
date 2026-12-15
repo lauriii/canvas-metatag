@@ -38,6 +38,7 @@ use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Site\Settings;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Utility\Error;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
 use Symfony\Component\HttpFoundation\RequestStack;
 
@@ -83,6 +84,9 @@ final class CanvasMetatagHooks {
     // Only a failure, the status report and a cache rebuild use it.
     #[AutowireServiceClosure(HeadFailures::class)]
     private readonly \Closure $headFailures,
+    // The built dialog's page, relative to the module.
+    #[Autowire(param: 'canvas_metatag.dialog')]
+    private readonly string $dialogPath,
   ) {}
 
   /**
@@ -459,7 +463,9 @@ final class CanvasMetatagHooks {
    * being: the controller resolver makes this same call. Whether visitors
    * can use the public base (publicAddresses()), whether the site makes
    * share images (ShareHooks::requirements()), and whether page heads could
-   * not be built (HeadFailures::requirements()).
+   * not be built (HeadFailures::requirements()). And whether Canvas offers
+   * the built SEO dialog: a git checkout or a -dev release has none until it
+   * is built, and the extension list it is offered in is cached.
    */
   #[Hook('runtime_requirements')]
   public function runtimeRequirements(): array {
@@ -477,6 +483,18 @@ final class CanvasMetatagHooks {
         'severity' => RequirementSeverity::Info,
       ],
     ];
+    // Canvas's list is cached: a build made since still needs a cache clear.
+    if ($this->dialog() === NULL || !$this->extensions->hasDefinition('canvas_metatag')) {
+      $requirements['canvas_metatag_dialog'] = [
+        'title' => new TranslatableMarkup('SEO dialog'),
+        'value' => new TranslatableMarkup('Not built'),
+        'description' => new TranslatableMarkup('This copy of the module has no built SEO dialog, or it was built after the caches were last cleared, so Canvas does not offer it. Install a tagged release (not a -dev release) of the module, or run @install and @build in its extension folder, then clear the caches.', [
+          '@install' => 'npm ci',
+          '@build' => 'npm run build',
+        ]),
+        'severity' => RequirementSeverity::Error,
+      ];
+    }
     if ($this->moduleHandler->moduleExists('canvas_headless')) {
       try {
         $ours = $this->classResolver->getInstanceFromDefinition(CanvasContentController::class) instanceof HeadlessContentController;
@@ -575,15 +593,28 @@ final class CanvasMetatagHooks {
   /**
    * Implements hook_canvas_extension_info_alter().
    *
-   * Static files are cached for a year, and index.html carries the hashes of
-   * the built assets, so its own hash is the version of the extension.
+   * Static files are cached for a year, and the built index.html carries the
+   * hashes of the built assets, so its own hash is the version of the
+   * extension. Without the build, Canvas is not offered a dialog that would
+   * not load: the status report says why (runtimeRequirements()).
    */
   #[Hook('canvas_extension_info_alter')]
   public function canvasExtensionInfoAlter(array &$definitions): void {
-    $hash = hash_file('xxh64', dirname(__DIR__, 2) . '/extension/index.html');
-    if (isset($definitions['canvas_metatag']['url']) && $hash !== FALSE) {
-      $definitions['canvas_metatag']['url'] .= '?v=' . substr($hash, 0, 8);
+    $dialog = $this->dialog();
+    if ($dialog === NULL) {
+      unset($definitions['canvas_metatag']);
     }
+    elseif (isset($definitions['canvas_metatag']['url'])) {
+      $definitions['canvas_metatag']['url'] .= '?v=' . substr((string) hash_file('xxh64', $dialog), 0, 8);
+    }
+  }
+
+  /**
+   * The built dialog's page, or NULL when this copy was never built.
+   */
+  private function dialog(): ?string {
+    $file = dirname(__DIR__, 2) . '/' . $this->dialogPath;
+    return is_file($file) ? $file : NULL;
   }
 
   /**

@@ -5,6 +5,7 @@
 This folder holds the visual bar for `strengthen-zero-config-defaults`: what a
 made share image must look like, the measurable rules behind it, the rendered
 cards that show it, and the prototype renderer that drew them.
+The images are on the `pr-screenshots` branch of the development mirror, at the same paths.
 
 - **Behaviour** (chain, routes, hashes, storage, checks, dialog) is defined by
   `../design.md` and `../specs/`. Where this file and those differ, they win.

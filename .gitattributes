@@ -1,0 +1,4 @@
+/openspec export-ignore
+/examples export-ignore
+/tests/e2e export-ignore
+/.cspell-project-words.txt export-ignore

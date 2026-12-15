@@ -15,10 +15,12 @@ key states are also here as images:
 
 | Image | State |
 |---|---|
-| [`img/f1-empty-sheet.png`](img/f1-empty-sheet.png) | F1: empty sheet, "What is it?", Paste JSON-LD row |
-| [`img/f3-item-form.png`](img/f3-item-form.png) | F3: an employer rating in Form: verdict, needs, either-or group, Also helps |
-| [`img/f7-json-after-paste.png`](img/f7-json-after-paste.png) | F7: JSON after a clean paste: report with Undo, gutter, caret line, verdicts |
-| [`img/f9-problems.png`](img/f9-problems.png) | F9: problems: red and amber, line and path, one fix each, "Not saved" bar |
+| `img/f1-empty-sheet.png` | F1: empty sheet, "What is it?", Paste JSON-LD row |
+| `img/f3-item-form.png` | F3: an employer rating in Form: verdict, needs, either-or group, Also helps |
+| `img/f7-json-after-paste.png` | F7: JSON after a clean paste: report with Undo, gutter, caret line, verdicts |
+| `img/f9-problems.png` | F9: problems: red and amber, line and path, one fix each, "Not saved" bar |
+
+The images are on the `pr-screenshots` branch of the development mirror, at the same paths.
 
 The mockup is a sketch: spacing and icons are indicative; copy, bands, order
 and states are the point. Known gaps between it and this file are listed in §13.

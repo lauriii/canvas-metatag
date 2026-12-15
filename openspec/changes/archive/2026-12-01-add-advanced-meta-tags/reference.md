@@ -4,6 +4,9 @@ Planning inputs for this change, distilled from the design work of
 12–13 Nov 2026. Where anything here differs from proposal.md, design.md or the
 spec deltas, those win.
 
+The images in `mockups/` and `screenshots/` are on the `pr-screenshots`
+branch of the development mirror, at the same paths.
+
 ## Mockup frames (`mockups/`)
 
 The approved direction, drawn at the dialog's real width (1000 px wide shots of
