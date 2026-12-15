@@ -298,7 +298,6 @@ final class Values {
       'address' => array_fill_keys(self::ADDRESS, ''),
       'opening_hours' => '',
       'subtype' => 'Organization',
-      'links' => [],
     ];
 
     $kind = $input['kind'] ?? $clean['kind'];
@@ -455,8 +454,8 @@ final class Values {
   /**
    * Validates who the publisher is beyond its name.
    *
-   * Texts, contact details, the address, the hours, the kind of organization
-   * and the linked values.
+   * Texts, contact details, the address, the hours and the kind of
+   * organization.
    *
    * Each is the same in every language. A person's contact details, address,
    * hours and kind stay stored and are never emitted (SchemaGraph).
@@ -548,39 +547,6 @@ final class Values {
     }
     else {
       $errors['identity.subtype'] = self::LITERAL['enum'];
-    }
-
-    // Profiles and email may follow a component's link props: on a page
-    // region, or on the front page (Publisher).
-    $links = $input['links'] ?? [];
-    if (!is_array($links)) {
-      $errors['identity.links'] = self::INVALID;
-      $links = [];
-    }
-    foreach (['same_as' => 'props', 'email' => 'prop'] as $key => $member) {
-      $link = $links[$key] ?? NULL;
-      if ($link === NULL) {
-        continue;
-      }
-      $props = is_array($link) ? ($member === 'props' ? $link['props'] ?? NULL : [$link['prop'] ?? NULL]) : NULL;
-      $well = is_array($link)
-        && in_array($link['source'] ?? NULL, ['region', 'front_page'], TRUE)
-        && is_string($link['uuid'] ?? NULL) && Uuid::isValid($link['uuid'])
-        && is_array($props) && array_is_list($props) && count($props) <= 10
-        && array_filter($props, static fn (mixed $prop): bool => !is_string($prop) || !preg_match('/^[A-Za-z0-9_]{1,64}$/D', $prop)) === [];
-      // Profiles: the hosts of links ticked by hand, off the profile list.
-      $hosts = $member === 'props' ? $link['hosts'] ?? [] : [];
-      $well = $well && is_array($hosts) && array_is_list($hosts) && count($hosts) <= 10
-        && array_filter($hosts, static fn (mixed $host): bool => !is_string($host) || !preg_match('/^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$/D', $host)) === [];
-      if (!$well) {
-        $errors["identity.links.$key"] = self::INVALID;
-        continue;
-      }
-      $clean['links'][$key] = [
-        'source' => $link['source'],
-        'uuid' => $link['uuid'],
-        $member => $member === 'props' ? array_values(array_unique($props)) : $props[0],
-      ] + ($hosts !== [] ? ['hosts' => array_values(array_unique($hosts))] : []);
     }
   }
 

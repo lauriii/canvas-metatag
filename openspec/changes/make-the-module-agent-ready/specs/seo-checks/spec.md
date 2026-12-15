@@ -4,15 +4,17 @@
 
 For people who can administer SEO site settings, the checks MUST list as good to
 know what search engines do not know about who runs the site: no name, no logo,
-no profile link. A name is the identity's, else Drupal's Site name, never the
-website's own site name; profiles that follow a component count by what they
-ship now. In the dialog it MUST lead to the first gap in Site settings; on the
-command line it MUST be listed for the `site` target. Others MUST NOT see it.
+no profile link. A name is the identity's, else Drupal's Site name. While no
+profile is typed and Site suggests profiles, the row MUST also name them,
+offer to type them into Profiles while they are at most ten, and lead to
+Profiles; otherwise
+in the dialog it MUST lead to the first gap in Site settings. On the command
+line it MUST be listed for the `site` target. Others MUST NOT see it.
 
 #### Scenario: An incomplete identity
 
-- **WHEN** the site has a name but no logo and no profile link
-- **THEN** the row MUST say "Search engines know little about who runs this site: no logo, no profile link."
+- **WHEN** the site has a name but no logo and no profile link, and links no profile
+- **THEN** the row MUST say "Search engines know little about who runs this site: no logo, no profile link." and MUST lead to the logo in Site settings
 
 #### Scenario: The site name stands in
 
@@ -24,10 +26,25 @@ command line it MUST be listed for the `site` target. Others MUST NOT see it.
 - **WHEN** the identity has no name, Drupal's Site name is empty and the identity's site name is set
 - **THEN** a missing name MUST be reported
 
+#### Scenario: Profiles the site links
+
+- **WHEN** no profile is typed, the site has no logo, and two components in a page region each link one network profile
+- **THEN** the row MUST say "Search engines know little about who runs this site: no logo, no profile link. Every page links ‹address› and ‹address›." with "Use these profiles", MUST lead to Profiles, and MUST NOT be counted
+
+#### Scenario: One profile linked
+
+- **WHEN** no profile is typed and the page regions link one network profile
+- **THEN** the row MUST name it and offer "Use this profile", which types it into Profiles
+
+#### Scenario: More than ten profiles linked
+
+- **WHEN** no profile is typed and the page regions link eleven network profiles
+- **THEN** the row MUST name them, say "Profiles hold at most ten.", and MUST offer no fix
+
 #### Scenario: Profiles that follow the footer
 
-- **WHEN** no profile is typed and Profiles follow the footer's two profile links
-- **THEN** a missing profile link MUST NOT be reported, and the Site stage MUST NOT ask to add one
+- **WHEN** no profile is typed and the stored site settings hold an `identity.links` key from an earlier build
+- **THEN** a missing profile link MUST be reported: that key ships nothing
 
 #### Scenario: An editor without site permission
 

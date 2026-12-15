@@ -136,16 +136,15 @@ body {
 .seo-dot[data-tone="ok"] {
   background: var(--green-9);
 }
-/* The proof and the follow menu are portaled out of .seo-app: they wear
-   the same ring. */
-:is(.seo-app, .seo-proof, .seo-follow) :focus-visible {
+/* The proof is portaled out of .seo-app: it wears the same ring. */
+:is(.seo-app, .seo-proof) :focus-visible {
   outline: none;
   box-shadow: var(--seo-ring);
 }
 /* Labels, headings and panels take focus for jumps and screen readers only:
    they are not controls, so they never wear a ring. */
-:is(.seo-app, .seo-proof, .seo-follow) [tabindex="-1"]:focus:not(:focus-visible),
-:is(.seo-app, .seo-proof, .seo-follow) :is(h2, h3, label, .seo-label, .seo-panel, .seo-glyph, .seo-match)[tabindex="-1"]:focus {
+:is(.seo-app, .seo-proof) [tabindex="-1"]:focus:not(:focus-visible),
+:is(.seo-app, .seo-proof) :is(h2, h3, label, .seo-label, .seo-panel, .seo-glyph, .seo-match)[tabindex="-1"]:focus {
   outline: none;
   box-shadow: none;
 }
@@ -1510,64 +1509,6 @@ button.seo-feature-line:hover {
 .seo-address .seo-quiet {
   margin: 0;
 }
-.seo-follow {
-  width: min(320px, calc(100vw - 32px));
-  max-height: min(420px, var(--radix-popover-content-available-height, 420px));
-  overflow: auto;
-  display: flex;
-  flex-direction: column;
-  gap: var(--seo-3);
-  padding: var(--seo-3);
-}
-.seo-follow-title {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 18px;
-}
-.seo-follow-group {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--seo-2);
-}
-.seo-follow-group .seo-check-rows {
-  align-self: stretch;
-  overflow-wrap: anywhere;
-}
-/* A tick and its link: one tab stop each, the box on the text's first line. */
-.seo-check-row {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--seo-2);
-  min-width: 0;
-}
-.seo-check-row .rt-CheckboxRoot {
-  flex: none;
-  margin-top: 2px;
-}
-.seo-follow-where {
-  margin: 0;
-  font-size: 13px;
-  line-height: 18px;
-}
-.seo-follow-where,
-.seo-follow-note {
-  color: var(--seo-ink-2);
-}
-.seo-follow-note {
-  margin: 0;
-  font-size: 12px;
-  line-height: 16px;
-}
-/* In a short frame the menu keeps to its ticks: the note repeats their
-   rule, and a cut sentence reads as broken. */
-@media (max-height: 420px) {
-  .seo-follow-note {
-    display: none;
-  }
-}
-
 /* ── Fields ── */
 /* Label | aside on one line, then the control and its guidance at full width.
    The aside comes after the control in the DOM: Tab reaches the input first. */
@@ -1784,17 +1725,24 @@ button.seo-feature-line:hover {
   color: var(--seo-ink);
 }
 .seo-guide .seo-btn {
-  margin: -4px 0 -4px 2px;
+  /* Overhangs its line by 2 px only: a ring inside it stays clear of the
+     line above. */
+  height: 20px;
+  margin: -2px 0 -2px 2px;
   vertical-align: top; /* its 16 px text box lands on the line */
   color: var(--blue-11);
 }
 .seo-guide .seo-btn:hover {
   color: var(--blue-12);
 }
+.seo-guide .seo-btn:focus-visible {
+  box-shadow: var(--seo-ring-inset);
+}
 /* An action on a line of its own: its words line up with the sentence's. */
 .seo-guide .seo-btn[data-own-line] {
   display: flex;
   width: fit-content;
+  height: var(--seo-icon-btn);
   margin: 2px 0 -4px -6px;
 }
 .seo-pair {

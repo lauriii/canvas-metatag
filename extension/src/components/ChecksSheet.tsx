@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../App';
 import { AI_SENDS, typeOf } from '../model';
 import type { Issue, Jump } from '../types';
-import { applySiteFix, fixedText } from './Field';
+import { applySiteFix, fixedText, siteSaved } from './Field';
 import { Btn, NewTab, SparkleIcon } from './ui';
 
 const GROUPS = [
@@ -179,10 +179,12 @@ export function ChecksSheet() {
             {fix.label}
           </Btn>
         )}
-        {fix && 'site' in fix && !locked.site && (
+        {/* Worked out from the saved Site: never over what is typed there. */}
+        {fix && 'site' in fix && !locked.site && siteSaved(state, fix.site.path) && (
           <Btn
             variant="soft"
-            aria-describedby={titleId}
+            // What it types in is in the row's detail.
+            aria-describedby={issue.detail ? `${titleId} ${titleId}-detail` : titleId}
             onClick={() => {
               applySiteFix(dispatch, fix.site);
               if (jump) {
@@ -292,7 +294,9 @@ export function ChecksSheet() {
                         {issue.message}
                       </p>
                       {issue.detail && (
-                        <p className="seo-check-detail">{issue.detail}</p>
+                        <p className="seo-check-detail" id={`seo-check-${group.severity}-${index}-detail`}>
+                          {issue.detail}
+                        </p>
                       )}
                       <div className="seo-check-actions">
                         {actions(issue, `seo-check-${group.severity}-${index}`)}

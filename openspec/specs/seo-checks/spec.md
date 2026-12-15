@@ -590,15 +590,16 @@ be good to know and never counted.
 
 For people who can administer SEO site settings, the checks MUST list as good to
 know what search engines do not know about who runs the site: no name, no logo,
-no profile link. A name is the identity's, else Drupal's Site name, never the
-website's own site name; profiles that follow a component count by what they
-ship now. It MUST lead to the first gap in Site settings. Others MUST NOT
-see it.
+no profile link. A name is the identity's, else Drupal's Site name. While no
+profile is typed and Site suggests profiles, the row MUST also name them,
+offer to type them into Profiles while they are at most ten, and lead to
+Profiles; otherwise
+it MUST lead to the first gap in Site settings. Others MUST NOT see it.
 
 #### Scenario: An incomplete identity
 
-- **WHEN** the site has a name but no logo and no profile link
-- **THEN** the row MUST say "Search engines know little about who runs this site: no logo, no profile link."
+- **WHEN** the site has a name but no logo and no profile link, and links no profile
+- **THEN** the row MUST say "Search engines know little about who runs this site: no logo, no profile link." and MUST lead to the logo in Site settings
 
 #### Scenario: The site name stands in
 
@@ -610,10 +611,25 @@ see it.
 - **WHEN** the identity has no name, Drupal's Site name is empty and the identity's site name is set
 - **THEN** a missing name MUST be reported
 
+#### Scenario: Profiles the site links
+
+- **WHEN** no profile is typed, the site has no logo, and two components in a page region each link one network profile
+- **THEN** the row MUST say "Search engines know little about who runs this site: no logo, no profile link. Every page links ‹address› and ‹address›." with "Use these profiles", MUST lead to Profiles, and MUST NOT be counted
+
+#### Scenario: One profile linked
+
+- **WHEN** no profile is typed and the page regions link one network profile
+- **THEN** the row MUST name it and offer "Use this profile", which types it into Profiles
+
+#### Scenario: More than ten profiles linked
+
+- **WHEN** no profile is typed and the page regions link eleven network profiles
+- **THEN** the row MUST name them, say "Profiles hold at most ten.", and MUST offer no fix
+
 #### Scenario: Profiles that follow the footer
 
-- **WHEN** no profile is typed and Profiles follow the footer's two profile links
-- **THEN** a missing profile link MUST NOT be reported, and the Site stage MUST NOT ask to add one
+- **WHEN** no profile is typed and the stored site settings hold an `identity.links` key from an earlier build
+- **THEN** a missing profile link MUST be reported: that key ships nothing
 
 #### Scenario: An editor without site permission
 
@@ -1530,25 +1546,6 @@ differ.
 - **WHEN** the identity name equals the default-language site name and the editor works in Finnish
 - **THEN** the row MUST NOT be listed
 
-### Requirement: Typed profiles that differ from the footer are reported
-
-For people who can administer SEO site settings, when the identity's typed
-profiles differ from the profile links of the last component that renders
-with the front page and has some (the footer, mostly), a row to improve MUST
-say so, naming that component by its label, and offer "Use the ‹label›'s
-profiles", which links Profiles to those links. Only links that would be
-ticked as profiles MUST be compared.
-
-#### Scenario: A missing profile
-
-- **WHEN** the typed profiles are one network profile and the footer links two network profiles and a partner agency
-- **THEN** "Match your footer's profiles" MUST be listed, saying "Your footer links ‹host› and ‹host›. Follow the footer so your profiles stay in step." with the two profiles' hosts only, and "Use the footer's profiles"
-
-#### Scenario: Linked profiles
-
-- **WHEN** Profiles is linked to the footer
-- **THEN** the row MUST NOT be listed
-
 ### Requirement: An address from an Address field is judged as its default
 
 A part of an address linked to the very field part it follows by default
@@ -1738,3 +1735,65 @@ stage's line alike. A date field of a composition MUST be named the same way.
 
 - **WHEN** "Every Event"'s name is Title, " · ", Starts on a British site, no other detail holds Starts, and the page never shows the start's day
 - **THEN** "Couldn't find Starts (12 May 2027) on this page" MUST be listed to improve
+
+### Requirement: Profiles that differ from the site's links are reported
+
+For people who can administer SEO site settings, while the saved Profiles hold
+an address, a row to improve, "Match the profiles your site links", MUST name
+each suggested profile that no typed one matches, and each typed profile on a
+suggested profile's host that matches none of them, compared as Site compares
+them. Typed profiles on other hosts MUST NOT be reported. The row MUST lead to
+Profiles.
+
+#### Scenario: A profile the typed list misses
+
+- **WHEN** Profiles hold one network profile, and two components in a page region link that profile and another
+- **THEN** the row MUST say "Every page links ‹address›, which Profiles don't list." with the other profile's short address only
+
+#### Scenario: A changed handle
+
+- **WHEN** Profiles hold `https://‹host›/@old` and the footer links `https://‹host›/@new`
+- **THEN** the row MUST say "Every page links ‹host›/@new, which Profiles don't list. Profiles list ‹host›/@old, which your site doesn't link."
+
+#### Scenario: A knowledge base entry
+
+- **WHEN** Profiles hold a knowledge base entry and both of the site's profile links, and the site links nothing on the knowledge base's host
+- **THEN** the row MUST NOT be listed
+
+#### Scenario: The same profile written differently
+
+- **WHEN** a profile is typed as `https://‹host›/Example` and the footer links it as `http://WWW.‹host›/Example/`
+- **THEN** the row MUST NOT be listed; a path in other capitals MUST count as another profile
+
+#### Scenario: Nothing typed
+
+- **WHEN** no profile is typed and the site links two network profiles
+- **THEN** this row MUST NOT be listed, and the count MUST NOT include them
+
+#### Scenario: An editor without site permission
+
+- **WHEN** the typed profiles miss one of the site's and the editor may not administer site settings
+- **THEN** the row MUST NOT be listed
+
+### Requirement: One fix matches the site's profiles
+
+The row "Match the profiles your site links" MUST offer "Use these profiles",
+which keeps the other typed profiles in their order, puts a missing one on
+the same host in the place of each it names as not linked (dropping it where
+there is none), and adds the other missing ones at the end, only while the
+result holds at most ten addresses; otherwise it MUST offer no fix.
+
+#### Scenario: Adding the missing profile
+
+- **WHEN** the row names one missing profile and the administrator presses "Use these profiles"
+- **THEN** Profiles MUST hold the typed profile and the missing one, in that order, unsaved
+
+#### Scenario: Replacing a changed handle
+
+- **WHEN** Profiles hold `https://‹host›/@old` and a knowledge base entry, the footer links `https://‹host›/@new`, and the administrator presses "Use these profiles"
+- **THEN** Profiles MUST hold `https://‹host›/@new` and the knowledge base entry, in that order
+
+#### Scenario: Too many to add
+
+- **WHEN** Profiles hold nine addresses on hosts the site doesn't link, and the site links two network profiles
+- **THEN** the row MUST be listed with no fix

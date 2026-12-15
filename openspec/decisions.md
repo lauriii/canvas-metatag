@@ -241,3 +241,10 @@ The SEO dialog's visual rules (tokens, components, review checklist) are in
     Drupal's breadcrumb builder, whatever renders on it, and the headless
     content API carries the same crumbs as `breadcrumb`. No detection and no
     setting. Supersedes item 3's "only where a breadcrumb block shows".
+21. suggest-profiles-instead-of-following (the review plan's decision 4, as
+    the owner approved it on 2026-12-13): Profiles and email are typed; Site
+    suggests them from the site's own links once ("Use these profiles", "Use
+    it"); nothing follows a component, and the identity stores no component
+    instance. Checks says when the saved profiles and the site's differ.
+    Reopen only with a reported site where typed profiles went stale and
+    Checks did not say so.

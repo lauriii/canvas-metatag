@@ -1,5 +1,5 @@
 {
-  "$comment": "Hosts of profiles and knowledge bases: a link on one of them, or on a subdomain, is ticked as one of the publisher's profiles when Profiles follows a component's links. Anything else stays unticked until the editor ticks it; links on the site's own domain and mailto: links are never offered. Reviewed with search-features.json each year.",
+  "$comment": "Hosts of profiles and knowledge bases: a page on one of them, or on a subdomain, that the site links is suggested in Site as one of the publisher's profiles. Links anywhere else are never suggested, nor are links on the site's own domain, a network's own home page or mailto: links. Reviewed with search-features.json each year.",
   "reviewed": "2026-12-02",
   "hosts": [
     "behance.net",

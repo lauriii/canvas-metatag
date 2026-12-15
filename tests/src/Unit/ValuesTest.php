@@ -914,7 +914,6 @@ final class ValuesTest extends UnitTestCase {
         'address' => ['street' => '', 'postal_code' => '', 'locality' => '', 'region' => '', 'country' => ''],
         'opening_hours' => '',
         'subtype' => 'Organization',
-        'links' => [],
       ],
       [],
     ], Values::cleanIdentity($identity));
@@ -957,7 +956,6 @@ final class ValuesTest extends UnitTestCase {
       'address' => ['street' => '', 'postal_code' => '', 'locality' => '', 'region' => '', 'country' => ''],
       'opening_hours' => '',
       'subtype' => 'Organization',
-      'links' => [],
     ], $clean);
 
     // Nothing given: the defaults, and nothing to report.
@@ -981,7 +979,6 @@ final class ValuesTest extends UnitTestCase {
         'address' => ['street' => '', 'postal_code' => '', 'locality' => '', 'region' => '', 'country' => ''],
         'opening_hours' => '',
         'subtype' => 'Organization',
-        'links' => [],
       ],
       [],
     ], Values::cleanIdentity([]));
@@ -1040,10 +1037,6 @@ final class ValuesTest extends UnitTestCase {
       ],
       'opening_hours' => 'Mo-Fr 09:00-17:00; Sa 10:00-14:00',
       'subtype' => 'Store',
-      'links' => [
-        'same_as' => ['source' => 'front_page', 'uuid' => self::UUID, 'props' => ['one', 'two', 'two']],
-        'email' => ['source' => 'region', 'uuid' => self::UUID, 'prop' => 'emailUrl'],
-      ],
     ]);
     self::assertSame([], $errors);
     self::assertSame('Humanify Studio', $clean['site_name']);
@@ -1051,8 +1044,6 @@ final class ValuesTest extends UnitTestCase {
     self::assertSame(['Mill Road 4', '33100'], [$clean['address']['street'], $clean['address']['postal_code']]);
     self::assertSame(['Tampere', ''], [$clean['address']['locality'], $clean['address']['region']]);
     self::assertSame('Store', $clean['subtype']);
-    self::assertSame(['one', 'two'], $clean['links']['same_as']['props']);
-    self::assertSame('emailUrl', $clean['links']['email']['prop']);
 
     // An address without a country is refused, naming the country.
     $errors = Values::cleanIdentity(['address' => ['street' => 'Mill Road 4']])[1];
@@ -1075,19 +1066,15 @@ final class ValuesTest extends UnitTestCase {
     $contact = ['email' => 'hello at example', 'telephone' => 'call us'];
     self::assertSame(['identity.email', 'identity.telephone'], array_keys(Values::cleanIdentity($contact)[1]));
     self::assertSame(['identity.description'], array_keys(Values::cleanIdentity(['description' => str_repeat('a', 501)])[1]));
-    // A linked value names where, which instance and which props.
-    foreach ([
-      ['source' => 'footer', 'uuid' => self::UUID, 'props' => ['x']],
-      ['source' => 'region', 'uuid' => 'nope', 'props' => ['x']],
-      ['source' => 'region', 'uuid' => self::UUID, 'props' => ['x y']],
-      ['source' => 'region', 'uuid' => self::UUID],
-      ['source' => 'region', 'uuid' => self::UUID, 'props' => ['x'], 'hosts' => ['https://social.example.org/']],
-    ] as $link) {
-      self::assertSame(['identity.links.same_as'], array_keys(Values::cleanIdentity(['links' => ['same_as' => $link]])[1]));
-    }
-    // The hosts of links ticked by hand, off the profile list.
-    $hosts = ['source' => 'region', 'uuid' => self::UUID, 'props' => ['x'], 'hosts' => ['social.example.org']];
-    self::assertSame($hosts, Values::cleanIdentity(['links' => ['same_as' => $hosts]])[0]['links']['same_as']);
+    // A follow of an earlier build is no member: dropped, with no error
+    // (site-seo "Settings from an earlier build").
+    $links = [
+      'same_as' => ['source' => 'region', 'uuid' => self::UUID, 'props' => ['href'], 'hosts' => ['social.example.org']],
+      'email' => ['source' => 'front_page', 'uuid' => self::UUID, 'prop' => 'email'],
+    ];
+    [$clean, $errors] = Values::cleanIdentity(['links' => $links]);
+    self::assertSame([], $errors);
+    self::assertArrayNotHasKey('links', $clean);
   }
 
   /**

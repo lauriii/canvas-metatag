@@ -192,7 +192,7 @@ final class SourcesTreeTest extends CanvasKernelTestBase implements LoggerInterf
       'version' => $template->getActiveVersion(),
     ], $read[self::SLOTTED]);
     // What the article placed in its own slot is its own. The chrome is
-    // read only when asked for (the site's identity links follow it).
+    // read only when asked for (Site's suggestions).
     self::assertSame('item', $read[self::IN_SLOT]['owner']);
     self::assertArrayNotHasKey(self::BREADCRUMB, $read);
     self::assertSame('region', $this->read($one, chrome: TRUE)[self::BREADCRUMB]['owner']);

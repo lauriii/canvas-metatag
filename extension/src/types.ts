@@ -139,8 +139,6 @@ export interface Identity {
   opening_hours?: string;
   /** "Organization", or a kind of local business ("Store"). */
   subtype?: string;
-  /** Profiles and email that follow a component's links. */
-  links?: IdentityLinks;
 }
 
 export interface Address {
@@ -152,18 +150,14 @@ export interface Address {
   country: string;
 }
 
-export interface IdentityLinks {
-  /** `hosts`: of the links ticked by hand, off the profile list. */
-  same_as?: { source: 'region' | 'front_page'; uuid: string; props: string[]; hosts?: string[] };
-  email?: { source: 'region' | 'front_page'; uuid: string; prop: string };
-}
-
-/** A component that renders with the front page, and its links (administrators). */
+/**
+ * A component that renders with the front page: the site's links, for
+ * Site's suggestions (administrators). Only profile pages and mailto: links.
+ */
 export interface PublisherComponent {
   source: 'region' | 'front_page';
-  uuid: string;
-  label: string;
-  links: { prop: string; url: string; profile: boolean; offered: boolean; email: string | null }[];
+  /** `email`: a mailto: link's address. */
+  links: { url: string; profile: boolean; email: string | null }[];
   /** The legal name its copyright line names. */
   legal: string | null;
 }
@@ -744,7 +738,7 @@ export interface StatePayload {
   site: SiteSettings;
   /** How this site makes share images (ApiController::sharing()). */
   share?: ShareInfo;
-  /** Administrators: what renders with the front page, with its links (Publisher). */
+  /** Administrators: the site's links, for Site's suggestions (Publisher). */
   publisher?: PublisherComponent[];
   /** The rules of other tags. */
   tag_policy?: TagPolicy;

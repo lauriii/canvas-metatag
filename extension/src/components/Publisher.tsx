@@ -1,18 +1,31 @@
-import { ChevronRightIcon, Cross2Icon, Link2Icon } from '@radix-ui/react-icons';
-import { Checkbox, Popover, Select, Text } from '@radix-ui/themes';
-import { type ReactElement, type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { ChevronRightIcon } from '@radix-ui/react-icons';
+import { Popover, Select } from '@radix-ui/themes';
+import { type ReactNode, useId, useRef, useState } from 'react';
 
 import { useApp } from '../App';
 import { QUIET, lineName, verdictText } from '../checks';
 import { choicesOf, hoursLine, parseHours } from '../controls';
 import { featureLabel } from '../model';
-import { addressComplete, addressLine, businessKinds, followProfiles, isBusiness, kindName, legalProposal, publisherSentence, publisherVerdicts, shipped, tickedProps } from '../publisher';
-import type { Address, IdentityLinks, PublisherComponent, Verdict } from '../types';
+import {
+  addressComplete,
+  addressLine,
+  businessKinds,
+  isBusiness,
+  kindName,
+  legalProposal,
+  linksSentence,
+  profilesOffer,
+  publisherSentence,
+  publisherVerdicts,
+  shortUrl,
+  siteEmail,
+} from '../publisher';
+import type { Address, Verdict } from '../types';
 import { Picker } from './Controls';
-import { Field, type FieldParts, useHeld } from './Field';
+import { Field, useHeld } from './Field';
 import { PICKED } from './MediaPicker';
 import { Disclosure, List } from './SettingsList';
-import { Btn, IconBtn, reveal } from './ui';
+import { Btn } from './ui';
 
 const EMPTY_ADDRESS: Address = {
   street: '',
@@ -21,14 +34,6 @@ const EMPTY_ADDRESS: Address = {
   region: '',
   country: '',
 };
-
-/** Where a component is, in words. */
-const whereWords = (component: PublisherComponent) => (component.source === 'region' ? 'on every page' : 'on the home page');
-
-const shortUrl = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
-
-/** Moves focus to a control once React has drawn it. */
-const focusSoon = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
 
 /** Where each fact of the publisher's lines is set in Site. */
 const SET_AT: Record<string, string> = {
@@ -52,7 +57,6 @@ export function PublisherReadback(props: { name: string; host: ReactNode }) {
     name: props.name,
     identity: state.edits.site.identity,
     registry: server.registry,
-    components: server.publisher ?? [],
   });
   return (
     <>
@@ -230,310 +234,59 @@ function SiteProof(props: { verdict: Verdict; label: string; words: string; name
   );
 }
 
-/** The components a value may follow: none for who can't change Site. */
-function useFollowable(kind: 'same_as' | 'email'): PublisherComponent[] {
-  const { state, locked } = useApp();
-  const server = state.server!;
-  if (locked.site || !server.can.site) return [];
-  return (server.publisher ?? []).filter((one) => one.links.some((link) => (kind === 'email' ? link.email : link.offered)));
+/** The site's links, for Site's suggestions: none for who can't change Site, as in Checks. */
+export function useSiteLinks() {
+  const server = useApp().state.server!;
+  return server.can.site ? (server.publisher ?? []) : [];
 }
 
 /**
- * The follow menu: the components that render with the front page, each
- * link with a tick (profiles) or a choice (email). Profile pages come
- * ticked; links on this site, a network's own home page and mailto: links
- * are never offered as profiles. Each tick is a tab stop of its own.
+ * Profiles: typed, one per line. While it holds no text, it names the
+ * profiles the site links and offers to type them in (site-seo "Empty
+ * Profiles and Email offer what the site links").
  */
-function FollowMenu(props: {
-  kind: 'same_as' | 'email';
-  components: PublisherComponent[];
-  current: IdentityLinks['same_as'] | IdentityLinks['email'];
-  /** Room kept free above and below: the dialog's header and save bar. */
-  padding: { top: number; bottom: number };
-  /** The component followed now, by its label ("footer"), and the Unlink name. */
-  followed?: string;
-  unlink: string;
-  /** A component's links to follow, or null to unlink. */
-  onFollow(value: NonNullable<IdentityLinks['same_as'] | IdentityLinks['email']> | null): void;
-}) {
-  const [ticks, setTicks] = useState<Record<string, string[]>>({});
-  const chose = useRef(false);
-  const titleId = useId();
-  const email = props.kind === 'email';
-  const key = (one: PublisherComponent) => `${one.source}:${one.uuid}`;
-  const ticked = (one: PublisherComponent) => tickedProps(one, props.current, ticks[key(one)]);
-  const only = props.components.length === 1 ? props.components[0].label.toLowerCase() : null;
-  const follow = (value: Parameters<typeof props.onFollow>[0]) => {
-    chose.current = true;
-    props.onFollow(value);
-  };
-  return (
-    <Popover.Content
-      className="seo-follow"
-      side="bottom"
-      align="start"
-      collisionPadding={{ top: props.padding.top, bottom: props.padding.bottom, left: 8, right: 8 }}
-      aria-labelledby={titleId}
-      onCloseAutoFocus={(event) => {
-        // After a choice, the field focuses the value it gave once drawn;
-        // else focus goes back to what opened the menu.
-        if (chose.current) event.preventDefault();
-      }}
-    >
-      <h4 id={titleId} className="seo-follow-title">
-        {props.components.length === 0 ? `Nothing to follow in the ${props.followed ?? 'component'}` : email ? (only ? `Follow ${only} email` : 'Follow an email on your site') : only ? `Follow ${only} profiles` : 'Follow profiles on your site'}
-      </h4>
-      {props.components.length === 0 && (
-        // Followed, with nothing to follow now: why, and the way out.
-        <section className="seo-follow-group">
-          <p className="seo-follow-where">
-            {email
-              ? `The ${props.followed ?? 'component'} has no email link now.`
-              : `None of its links can be a profile now: links to this site, a network's home page and email links never are.`}
-          </p>
-          <Btn variant="soft" size={24} onClick={() => follow(null)}>
-            {props.unlink}
-          </Btn>
-        </section>
-      )}
-      {props.components.map((one) => {
-        const where = `${one.label.toLowerCase()} ${whereWords(one)}`;
-        const now = ticked(one);
-        return (
-          <section key={key(one)} className="seo-follow-group" aria-label={`The ${where}`}>
-            <p className="seo-follow-where">
-              {email ? 'Email links' : 'Links'} in the {where}
-            </p>
-            {email ? (
-              one.links
-                .filter((item) => item.email)
-                .map((item) => (
-                  <Btn key={item.prop} variant="soft" size={24} onClick={() => follow({ source: one.source, uuid: one.uuid, prop: item.prop })}>
-                    Follow {item.email}
-                  </Btn>
-                ))
-            ) : (
-              <>
-                <div className="seo-check-rows" role="group" aria-label={`Links in the ${where}`}>
-                  {one.links
-                    .filter((item) => item.offered)
-                    .map((item) => (
-                      <Text as="label" size="2" key={item.prop} className="seo-check-row">
-                        <Checkbox
-                          checked={now.includes(item.prop)}
-                          onCheckedChange={(on) =>
-                            setTicks({ ...ticks, [key(one)]: on === true ? [...now, item.prop] : now.filter((prop) => prop !== item.prop) })
-                          }
-                        />
-                        <span dir="auto">{shortUrl(item.url)}</span>
-                      </Text>
-                    ))}
-                </div>
-                <Btn variant="soft" size={24} disabled={!now.length} onClick={() => follow(followProfiles(one, now, props.current))}>
-                  {now.length ? `Follow ${now.length} ${now.length === 1 ? 'link' : 'links'}` : 'Follow the ticked links'}
-                </Btn>
-              </>
-            )}
-          </section>
-        );
-      })}
-      {props.components.length > 0 && <p className="seo-follow-note">{email ? 'The email follows the link when it changes.' : 'Only ticked links are your profiles. Links to this site and email links never are.'}</p>}
-    </Popover.Content>
-  );
-}
-
-/** The component a link follows, by its label in a sentence: "footer". */
-const followedLabel = (components: PublisherComponent[], link: { source: string; uuid: string }) =>
-  (components.find((one) => one.source === link.source && one.uuid === link.uuid)?.label ?? 'component').toLowerCase();
-
-/** The component a link follows, by its label: "From the footer". */
-export const followedSource = (components: PublisherComponent[], link: { source: string; uuid: string } | undefined) =>
-  link ? `From the ${followedLabel(components, link)}` : undefined;
-
-/**
- * Profiles or email: typed, or following a component's links. A followed
- * value is drawn as any linked value: a box with its source and what it
- * gives now, which opens the follow menu again, and an Unlink button.
- * Unlinked, the link button beside the label opens the menu; linked, the
- * box alone does, and gets the focus back.
- */
-function FollowField(props: {
-  kind: 'same_as' | 'email';
-  path: string;
-  label: string;
-  /** What a followed value that gives nothing says. */
-  empty: string;
-  typed(field: FieldParts & { describedBy?: string }): ReactElement;
-}) {
-  const { state, dispatch } = useApp();
-  const server = state.server!;
-  const identity = state.edits.site.identity;
-  const components = server.publisher ?? [];
-  const followable = useFollowable(props.kind);
-  const linked = identity.links?.[props.kind];
-  const [open, setOpen] = useState(false);
-  const [padding, setPadding] = useState({ top: 8, bottom: 8 });
-  const fieldId = useRef('');
-  const tagId = useId();
-  const valueId = useId();
-  // Set by a follow or an unlink: the control drawn next takes the focus,
-  // once React has drawn it (the typed control and the box swap places).
-  const refocus = useRef(false);
-  const anchor = useRef({
-    getBoundingClientRect: () => {
-      const control = document.getElementById(fieldId.current);
-      return (control?.closest('.seo-linked') ?? control)?.getBoundingClientRect() ?? new DOMRect();
-    },
-  });
-  useEffect(() => {
-    if (refocus.current) {
-      refocus.current = false;
-      document.getElementById(fieldId.current)?.focus();
-    }
-  }, [linked]);
-  const email = props.kind === 'email';
-  const now = shipped(identity, components);
-  const values = email ? [now.email].filter(Boolean) : now.same_as;
-  const setLink = (value: unknown) => {
-    const { [props.kind]: _gone, ...rest } = identity.links ?? {};
-    refocus.current = true;
-    dispatch({
-      type: 'edit',
-      scope: 'site',
-      path: 'identity.links',
-      value: value ? { ...rest, [props.kind]: value } : rest,
-    });
-  };
-  const toggle = (next: boolean) => {
-    if (next) {
-      // The field at the top of the view, so the menu hangs below it, clear
-      // of the dialog's header and of the save bar.
-      // In a short frame there is no room between them: the menu may cover
-      // the save bar, never the field it hangs from.
-      reveal(document.getElementById(fieldId.current)?.closest('.seo-field'), 'start');
-      const header = document.querySelector('.seo-header')?.getBoundingClientRect().bottom ?? 0;
-      const bar = document.querySelector('.seo-bar')?.getBoundingClientRect();
-      const below = anchor.current.getBoundingClientRect().bottom;
-      const clear = bar ? Math.max(8, window.innerHeight - bar.top + 8) : 8;
-      setPadding({ top: header + 8, bottom: window.innerHeight - clear - below < 160 ? 8 : clear });
-    }
-    setOpen(next);
-  };
-  return (
-    <Popover.Root open={open} onOpenChange={toggle}>
-      <Field
-        scope="site"
-        path={props.path}
-        also={[`identity.links.${props.kind}`]}
-        label={props.label}
-        noReset={!!linked || undefined}
-        link={
-          followable.length && !linked ? (
-            <Popover.Trigger>
-              <IconBtn label={email ? 'Follow an email link' : 'Follow profile links'} tip="Follow links on your site">
-                <Link2Icon aria-hidden />
-              </IconBtn>
-            </Popover.Trigger>
-          ) : undefined
-        }
-      >
-        {(field) => {
-          fieldId.current = field.id;
-          if (!linked) {
-            return props.typed(field);
-          }
-          const box = (
-            <button
-              id={field.id}
-              type="button"
-              className="seo-linked-box"
-              data-lines={values.length > 1 ? 3 : undefined}
-              data-x={!field.disabled || undefined}
-              aria-labelledby={field.labelId}
-              // Where it comes from and what it gives now are heard too.
-              aria-describedby={[tagId, valueId, field.describedBy].filter(Boolean).join(' ')}
-              disabled={field.disabled}
-            >
-              <span className="seo-linked-tag">
-                <Link2Icon aria-hidden />
-                <span id={tagId} className="seo-linked-leaf">
-                  {followedSource(components, linked)}
-                </span>
-              </span>
-              <span id={valueId} className="seo-linked-value" data-state={values.length ? 'ok' : 'empty'} data-list={values.length > 1 || undefined}>
-                {/* One per line, as typed ones; heard as one comma-joined list. */}
-                {values.length
-                  ? [
-                      ...values.map((value) => (
-                        <span key={value} dir="auto" aria-hidden="true">
-                          {shortUrl(value)}
-                        </span>
-                      )),
-                      <span key="heard" className="seo-visually-hidden">
-                        {values.map(shortUrl).join(', ')}
-                      </span>,
-                    ]
-                  : props.empty}
-              </span>
-            </button>
-          );
-          return (
-            <div className="seo-linked" data-look={values.length ? 'linked' : 'broken'}>
-              {field.disabled ? box : <Popover.Trigger>{box}</Popover.Trigger>}
-              {!field.disabled && (
-                <IconBtn label={`Unlink ${props.label}`} data-unlink="" onClick={() => setLink(undefined)}>
-                  <Cross2Icon aria-hidden />
-                </IconBtn>
-              )}
-            </div>
-          );
-        }}
-      </Field>
-      {/* The menu hangs from the field's control, at the column's start edge. */}
-      <Popover.Anchor virtualRef={anchor} />
-      {open && (
-        <FollowMenu
-          kind={props.kind}
-          components={followable}
-          current={linked}
-          padding={padding}
-          followed={linked ? followedLabel(components, linked) : undefined}
-          unlink={`Unlink ${props.label}`}
-          onFollow={(value) => {
-            setLink(value ?? undefined);
-            setOpen(false);
-          }}
-        />
-      )}
-    </Popover.Root>
-  );
-}
-
-/** Profiles: typed, one per line, or following a component's links. */
 export function ProfilesField() {
   const { state, dispatch } = useApp();
   const identity = state.edits.site.identity;
+  const links = useSiteLinks();
+  const set = (value: string[]) => dispatch({ type: 'edit', scope: 'site', path: 'identity.same_as', value });
+  const saved = identity.same_as.join('\n');
   const profiles = useHeld(
-    identity.same_as.join('\n'),
+    saved,
     (text) =>
-      dispatch({
-        type: 'edit',
-        scope: 'site',
-        path: 'identity.same_as',
-        value: text
+      set(
+        text
           .split('\n')
           .map((line) => line.trim())
           .filter(Boolean),
-      }),
+      ),
     true,
   );
+  // The textarea's own text, held first: an address half typed is text.
+  const offer = profiles.value.trim() === '' ? profilesOffer(links) : null;
+  const fix = offer?.fix;
   return (
-    <FollowField
-      kind="same_as"
+    <Field
+      scope="site"
       path="identity.same_as"
       label="Profiles"
-      empty="No ticked link is there now"
-      typed={(field) => (
+      note={offer?.sentence}
+      // Text being typed: what Checks say of the saved profiles waits.
+      holding={profiles.value !== saved}
+      use={
+        fix
+          ? {
+              label: fix.label,
+              onUse: () => {
+                // Erased text is committed first, then replaced.
+                profiles.onBlur();
+                set(fix.value);
+              },
+            }
+          : undefined
+      }
+    >
+      {(field) => (
         <textarea
           id={field.id}
           rows={2}
@@ -546,7 +299,7 @@ export function ProfilesField() {
           {...profiles}
         />
       )}
-    />
+    </Field>
   );
 }
 
@@ -558,13 +311,13 @@ export function PublisherContact() {
   const { state, dispatch, openSheet } = useApp();
   const server = state.server!;
   const identity = state.edits.site.identity;
-  const components = server.publisher ?? [];
+  const links = useSiteLinks();
   const edit = (path: string, value: unknown) => dispatch({ type: 'edit', scope: 'site', path, value });
   const business = isBusiness(identity, server.registry);
   const address = { ...EMPTY_ADDRESS, ...identity.address };
-  const proposal = legalProposal(identity, components);
+  const proposal = legalProposal(identity, links);
   const week = identity.opening_hours ? parseHours(identity.opening_hours) : null;
-  const legalId = useRef('');
+  const email = identity.email ? null : siteEmail(links);
   const hoursId = useId();
   const countries = choicesOf({ codes: 'country' }, server.codes?.country ?? [], server.ui);
   // What is set, most telling first: "Store · Tampere · Mon–Fri"; past
@@ -574,15 +327,22 @@ export function PublisherContact() {
     address.locality || (Object.values(address).some(Boolean) && 'Address'),
     business && week && hoursLine(week).replace(/,? .*$/, ''),
     identity.legal_name && 'Legal name',
-    (identity.email || identity.links?.email) && 'Email',
+    identity.email && 'Email',
     identity.telephone && 'Phone',
   ].filter((one): one is string => !!one);
   // Each part isolated for text direction: a city in a right-to-left
   // script never carries the count across it.
   const parts = set.map((one) => `\u2068${one}\u2069`);
   const summary = !set.length ? 'Not set' : set.length <= 3 ? parts.join(' · ') : `${parts.slice(0, 2).join(' · ')} · ${set.length - 2} more`;
-  const text = (path: string, label: string, value: string, options: { type?: string; autoComplete?: string } = {}) => (
-    <Field scope="site" path={path} label={label}>
+  // A text field; with `suggest`, a note says what the site has, with "Use it".
+  const text = (path: string, label: string, value: string, options: { type?: string; autoComplete?: string; suggest?: { sentence: ReactNode; value: string } | null } = {}) => (
+    <Field
+      scope="site"
+      path={path}
+      label={label}
+      note={options.suggest?.sentence}
+      use={options.suggest ? { label: 'Use it', onUse: () => edit(path, options.suggest!.value) } : undefined}
+    >
       {(field) => (
         <input
           id={field.id}
@@ -605,64 +365,20 @@ export function PublisherContact() {
       <Disclosure label="Business and contact" summary={summary}>
         <div className="seo-row-field seo-publisher-details">
           <PublisherKind />
-          <Field
-            scope="site"
-            path="identity.legal_name"
-            label="Legal name"
-            note={
-              proposal ? (
+          {text('identity.legal_name', 'Legal name', identity.legal_name ?? '', {
+            suggest: proposal && {
+              sentence: (
                 <>
-                  The {proposal.where.toLowerCase()} says “<bdi>{proposal.name}</bdi>”{' '}
-                  <Btn
-                    variant="soft"
-                    aria-label={`Use “${proposal.name}” as the legal name`}
-                    onClick={() => {
-                      edit('identity.legal_name', proposal.name);
-                      // The button goes with the proposal: focus goes to the name it set.
-                      focusSoon(legalId.current);
-                    }}
-                  >
-                    Use it
-                  </Btn>
+                  A line on {proposal.where} says “<bdi>{proposal.name}</bdi>”.
                 </>
-              ) : undefined
-            }
-          >
-            {(field) => {
-              legalId.current = field.id;
-              return (
-                <input
-                  id={field.id}
-                  className="seo-input"
-                  dir="auto"
-                  value={identity.legal_name ?? ''}
-                  disabled={field.disabled}
-                  aria-invalid={field.invalid || undefined}
-                  aria-describedby={field.describedBy}
-                  onChange={(event) => edit('identity.legal_name', event.target.value)}
-                />
-              );
-            }}
-          </Field>
-          <FollowField
-            kind="email"
-            path="identity.email"
-            label="Email"
-            empty="The email link is not there now"
-            typed={(field) => (
-              <input
-                id={field.id}
-                className="seo-input"
-                type="email"
-                autoComplete="off"
-                value={identity.email ?? ''}
-                disabled={field.disabled}
-                aria-invalid={field.invalid || undefined}
-                aria-describedby={field.describedBy}
-                onChange={(event) => edit('identity.email', event.target.value)}
-              />
-            )}
-          />
+              ),
+              value: proposal.name,
+            },
+          })}
+          {text('identity.email', 'Email', identity.email ?? '', {
+            type: 'email',
+            suggest: email && { sentence: `${linksSentence([email])}.`, value: email.url },
+          })}
           {text('identity.telephone', 'Phone', identity.telephone ?? '', {
             type: 'tel',
           })}

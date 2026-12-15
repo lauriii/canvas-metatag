@@ -201,8 +201,13 @@ export const UI = {
     saveAndApply: 'Save and apply',
     discard: 'Discard',
     hideAndSave: 'Hide site',
-    useIt: /^Use “.+” as the legal name$/,
+    useIt: 'Use it',
     reload: 'Reload editor',
+  },
+  /** Site's suggestions from the site's own links (suggest-profiles-instead-of-following). */
+  publisher: {
+    useProfiles: 'Use these profiles',
+    match: 'Match the profiles your site links',
   },
   footer: {
     matchesPage: 'Matches the published page',

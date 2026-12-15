@@ -5,47 +5,28 @@ declare(strict_types=1);
 namespace Drupal\canvas_metatag;
 
 use Drupal\canvas\Entity\Component;
-use Drupal\Core\Cache\Cache;
 use Drupal\Core\Cache\CacheableMetadata;
-use Drupal\Core\Cache\CacheBackendInterface;
-use Drupal\Core\Cache\CacheTagsInvalidatorInterface;
-use Drupal\Core\Config\ConfigCrudEvent;
-use Drupal\Core\Config\ConfigEvents;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
-use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Language\LanguageManagerInterface;
 use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\Core\Site\Settings;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
- * Identity values that follow the site's own components.
+ * What the site's own components link, read for Site's suggestions.
  *
- * Profiles and email may follow the link props of a component that renders
- * with the front page: in a page region, or on the front page itself
- * (site-seo "Profiles and email can follow the site's components"). What
- * they give is kept per language under one cache tag, which is invalidated
- * only when a save changes it: heads depend on that tag, never on the front
- * page (head-output "A linked identity invalidates heads only when it
- * changes").
+ * The components that render with the front page, as anonymous visitors see
+ * it: in a page region or variant, or on the front page itself. Site
+ * suggests their profile pages and mailto: address once, and proposes the
+ * legal name a copyright line names; nothing is stored until an
+ * administrator saves Site, and nothing follows them (site-seo "Site
+ * suggests profiles from the site's own links").
  *
  * @internal
  */
-final class Publisher implements EventSubscriberInterface {
-
-  /**
-   * The tag heads with linked identity values carry.
-   */
-  public const TAG = 'canvas_metatag:identity';
-
-  /**
-   * The cache entry of the cache tags the linked values were read from.
-   */
-  private const DEPENDS = 'canvas_metatag:publisher:depends';
+final class Publisher {
 
   /**
    * Field types whose props are links.
@@ -63,9 +44,6 @@ final class Publisher implements EventSubscriberInterface {
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly LanguageManagerInterface $languageManager,
     private readonly ConfigFactoryInterface $configFactory,
-    private readonly CacheTagsInvalidatorInterface $invalidator,
-    #[Autowire(service: 'cache.default')]
-    private readonly CacheBackendInterface $cache,
     private readonly RequestStack $requestStack,
   ) {}
 
@@ -78,39 +56,24 @@ final class Publisher implements EventSubscriberInterface {
    * @param string $langcode
    *   The language to read the front page in.
    *
-   * @return list<array{source: 'region'|'front_page', uuid: string, label: string, links: list<array{prop: string, url: string, profile: bool, offered: bool, email: ?string}>, legal: ?string}>
-   *   Each component with a link or a copyright line: its links, whether
-   *   each is offered as a profile and ticked by default, the address of a
-   *   mailto: link, and the legal name its copyright line names.
+   * @return list<array{source: 'region'|'front_page', links: list<array{url: string, profile: bool, email: ?string}>, legal: ?string}>
+   *   Each component with a profile page, a mailto: link or a copyright
+   *   line: its profile pages and mailto: links (with the address), and the
+   *   legal name its copyright line names.
    */
   public function components(string $langcode): array {
-    return $this->read($langcode, $this->siteHosts(TRUE), new CacheableMetadata());
-  }
-
-  /**
-   * The components that render with the front page, against some hosts.
-   *
-   * @param string $langcode
-   *   The language to read the front page in.
-   * @param list<string> $hosts
-   *   The site's hosts (siteHosts()).
-   * @param \Drupal\Core\Cache\CacheableMetadata $cacheability
-   *   Gets what the components and their links were read from.
-   *
-   * @return list<array>
-   *   As components() gives them.
-   */
-  private function read(string $langcode, array $hosts, CacheableMetadata $cacheability): array {
     $entity = $this->front($langcode);
     if ($entity === NULL) {
       return [];
     }
+    $cacheability = new CacheableMetadata();
     try {
       [$instances] = $this->sources->instances($this->sources->tree($entity, FALSE, $cacheability, chrome: TRUE));
     }
     catch (\Throwable) {
       return [];
     }
+    $hosts = $this->siteHosts();
     $found = [];
     foreach ($instances as $instance) {
       $component = Component::load($instance['component']);
@@ -140,16 +103,10 @@ final class Publisher implements EventSubscriberInterface {
           continue;
         }
         if (in_array($definitions[$prop]['field_type'], self::LINKS, TRUE)) {
-          $offered = self::offered($value, $hosts);
+          $profile = self::offered($value, $hosts) && self::isProfile($value);
           $email = str_starts_with(strtolower($value), 'mailto:') ? self::email($value) : NULL;
-          if ($offered || $email !== NULL) {
-            $links[] = [
-              'prop' => (string) $prop,
-              'url' => $value,
-              'profile' => $offered && self::isProfile($value),
-              'offered' => $offered,
-              'email' => $email,
-            ];
+          if ($profile || $email !== NULL) {
+            $links[] = ['url' => $value, 'profile' => $profile, 'email' => $email];
           }
           continue;
         }
@@ -158,162 +115,12 @@ final class Publisher implements EventSubscriberInterface {
       if ($links !== [] || $legal !== NULL) {
         $found[] = [
           'source' => $instance['owner'] === 'region' ? 'region' : 'front_page',
-          'uuid' => $instance['uuid'],
-          'label' => $instance['label'],
           'links' => $links,
           'legal' => $legal,
         ];
       }
     }
     return $found;
-  }
-
-  /**
-   * The components as an editor who may not change Site reads them.
-   *
-   * Only the components the identity follows, each with only the links it
-   * follows and no legal name: enough to read a followed value as it ships,
-   * nothing to choose from.
-   *
-   * @param list<array> $components
-   *   As components() gives them.
-   * @param array $links
-   *   The identity's links (Values::cleanIdentity()).
-   *
-   * @return list<array>
-   *   The followed components, as components() gives them.
-   */
-  public static function followed(array $components, array $links): array {
-    $out = [];
-    foreach ($components as $component) {
-      $props = [];
-      $follows = FALSE;
-      foreach (['same_as' => 'props', 'email' => 'prop'] as $kind => $key) {
-        $link = $links[$kind] ?? NULL;
-        if (is_array($link) && ($link['source'] ?? NULL) === $component['source'] && ($link['uuid'] ?? NULL) === $component['uuid']) {
-          $follows = TRUE;
-          $props = [...$props, ...(array) ($link[$key] ?? [])];
-        }
-      }
-      if ($follows) {
-        $out[] = [
-          'links' => array_values(array_filter($component['links'], fn (array $one): bool => in_array($one['prop'], $props, TRUE))),
-          'legal' => NULL,
-        ] + $component;
-      }
-    }
-    return $out;
-  }
-
-  /**
-   * What linked identity values give in a language.
-   *
-   * @param array{same_as?: array{source: string, uuid: string, props: list<string>}, email?: array{source: string, uuid: string, prop: string}} $links
-   *   The identity's links (Values::cleanIdentity()).
-   * @param string $langcode
-   *   The page's language.
-   * @param \Drupal\Core\Cache\CacheableMetadata $cacheability
-   *   Gets the tag: the value, not the front page.
-   *
-   * @return array{same_as?: list<string>, email?: string}
-   *   Each linked member, empty when its component or link is gone.
-   */
-  public function linked(array $links, string $langcode, CacheableMetadata $cacheability): array {
-    if ($links === []) {
-      return [];
-    }
-    $cacheability->addCacheTags([self::TAG]);
-    $key = $this->key($links, $langcode);
-    $hit = $this->cache->get($key);
-    if ($hit !== FALSE) {
-      return $hit->data;
-    }
-    $read = new CacheableMetadata();
-    $data = $this->compute($links, $langcode, $read);
-    $this->cache->set($key, $data, Cache::PERMANENT, [self::TAG]);
-    $kept = $this->cache->get(self::DEPENDS);
-    $this->cache->set(self::DEPENDS, Cache::mergeTags($kept ? $kept->data : [], $read->getCacheTags()), Cache::PERMANENT);
-    return $data;
-  }
-
-  /**
-   * After a save of something that renders with the front page.
-   *
-   * Recomputes the linked values in every language and invalidates the tag
-   * only when one of them changed. A value that was not kept (after a cache
-   * rebuild) is stored without invalidating: no head was built from it.
-   */
-  public function refresh(): void {
-    $links = $this->links();
-    if ($links === []) {
-      return;
-    }
-    $fresh = [];
-    $changed = FALSE;
-    $read = new CacheableMetadata();
-    foreach (array_keys($this->languageManager->getLanguages()) as $langcode) {
-      $key = $this->key($links, (string) $langcode);
-      $fresh[$key] = $this->compute($links, (string) $langcode, $read);
-      $kept = $this->cache->get($key);
-      $changed = $changed || ($kept !== FALSE && $kept->data !== $fresh[$key]);
-    }
-    if ($changed) {
-      $this->invalidator->invalidateTags([self::TAG]);
-    }
-    foreach ($fresh as $key => $data) {
-      $this->cache->set($key, $data, Cache::PERMANENT, [self::TAG]);
-    }
-    $this->cache->set(self::DEPENDS, $read->getCacheTags(), Cache::PERMANENT);
-  }
-
-  /**
-   * Whether the linked values were read from an entity.
-   *
-   * A link a component follows from another entity (a referenced one): its
-   * save or unpublishing may change what the values give.
-   */
-  public function readFrom(EntityInterface $entity): bool {
-    $kept = $this->cache->get(self::DEPENDS);
-    return $kept !== FALSE && array_intersect($entity->getCacheTagsToInvalidate(), $kept->data) !== [];
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public static function getSubscribedEvents(): array {
-    return [ConfigEvents::SAVE => 'onConfigSave'];
-  }
-
-  /**
-   * After a switch of what chrome the front page renders with.
-   *
-   * The default theme picks the page regions, Canvas's settings the page
-   * variant: a switch may change what a region-sourced link gives.
-   */
-  public function onConfigSave(ConfigCrudEvent $event): void {
-    if (in_array($event->getConfig()->getName(), ['system.theme', 'canvas.settings'], TRUE) && $this->links() !== []) {
-      $this->refresh();
-    }
-  }
-
-  /**
-   * The identity's stored links; none while nothing follows a component.
-   */
-  public function links(): array {
-    $links = $this->configFactory->get('canvas_metatag.site')->get('identity.links');
-    return is_array($links) ? $links : [];
-  }
-
-  /**
-   * Whether an entity renders as the front page in some language.
-   */
-  public function isFront(ContentEntityInterface $entity): bool {
-    foreach ($this->frontPage->entities() as $front) {
-      if ($front['entity_type'] === $entity->getEntityTypeId() && $front['id'] === (string) $entity->id()) {
-        return TRUE;
-      }
-    }
-    return FALSE;
   }
 
   /**
@@ -436,18 +243,13 @@ final class Publisher implements EventSubscriberInterface {
   }
 
   /**
-   * The site's hosts: its public base, its frontends, its language domains.
-   *
-   * @param bool $asked
-   *   With the host asked: the dialog's menu never offers a link to the
-   *   address it is opened on. The cached values are read without it, so
-   *   they are the same whichever host (or drush) computes them.
+   * The site's hosts: the one asked, its base, frontends, language domains.
    *
    * @return list<string>
    *   Hosts.
    */
-  private function siteHosts(bool $asked): array {
-    $hosts = $asked ? [(string) $this->requestStack->getCurrentRequest()?->getHost()] : [];
+  private function siteHosts(): array {
+    $hosts = [(string) $this->requestStack->getCurrentRequest()?->getHost()];
     $frontends = array_column((array) $this->configFactory->get('canvas_headless.settings')->get('frontends'), 'url');
     foreach ([Settings::get('canvas_metatag_public_base'), ...$frontends] as $base) {
       if (is_string($base) && $base !== '') {
@@ -483,70 +285,17 @@ final class Publisher implements EventSubscriberInterface {
   }
 
   /**
-   * The cache key of the linked values in a language.
-   */
-  private function key(array $links, string $langcode): string {
-    $front = (string) json_encode([$links, $this->frontPage->entities()]);
-    return 'canvas_metatag:publisher:' . $langcode . ':' . hash('xxh64', $front);
-  }
-
-  /**
-   * Whether a ticked link is still one of the publisher's profiles.
-   *
-   * A profile, or a link on a host the administrator ticked by hand. A
-   * ticked link that moved to any other host (a partner's site) is never
-   * the publisher's.
-   *
-   * @param array{url: string, profile: bool} $link
-   *   A link of components().
-   * @param list<string> $hosts
-   *   The hosts ticked by hand (identity.links.same_as.hosts).
-   */
-  public static function ships(array $link, array $hosts): bool {
-    return $link['profile'] || in_array(self::host((string) parse_url($link['url'], PHP_URL_HOST)), array_map(self::host(...), $hosts), TRUE);
-  }
-
-  /**
    * A host as it is compared: lower case, ASCII (punycode), no brackets.
    *
-   * The dialog stores a hand-ticked host as the browser reads it, in
-   * punycode; a link may be written in Unicode.
+   * How a link's host and the site's hosts are compared: either may be
+   * written in Unicode.
    */
-  public static function host(string $host): string {
+  private static function host(string $host): string {
     $host = strtolower(trim($host, '[].'));
     if (preg_match('/[^\x00-\x7f]/', $host) && function_exists('idn_to_ascii')) {
       $host = strtolower((string) (idn_to_ascii($host, IDNA_DEFAULT, INTL_IDNA_VARIANT_UTS46) ?: $host));
     }
     return $host;
-  }
-
-  /**
-   * Reads the linked values from the components.
-   *
-   * @return array{same_as?: list<string>, email?: string}
-   *   As linked() gives them.
-   */
-  private function compute(array $links, string $langcode, CacheableMetadata $read): array {
-    $by = [];
-    foreach ($this->read($langcode, $this->siteHosts(FALSE), $read) as $component) {
-      $by[$component['source'] . ':' . $component['uuid']] = array_column($component['links'], NULL, 'prop');
-    }
-    $out = [];
-    if (isset($links['same_as'])) {
-      $found = $by[$links['same_as']['source'] . ':' . $links['same_as']['uuid']] ?? [];
-      $out['same_as'] = [];
-      foreach ($links['same_as']['props'] as $prop) {
-        if (!empty($found[$prop]['offered']) && self::ships($found[$prop], $links['same_as']['hosts'] ?? [])) {
-          $out['same_as'][] = $found[$prop]['url'];
-        }
-      }
-      $out['same_as'] = array_values(array_unique($out['same_as']));
-    }
-    if (isset($links['email'])) {
-      $found = $by[$links['email']['source'] . ':' . $links['email']['uuid']][$links['email']['prop']] ?? [];
-      $out['email'] = $found['email'] ?? '';
-    }
-    return $out;
   }
 
 }

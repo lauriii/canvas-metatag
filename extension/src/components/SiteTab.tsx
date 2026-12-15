@@ -8,6 +8,7 @@ import { MAX_CODES } from '../tags';
 import { List, NavRow } from './SettingsList';
 import { Btn } from './ui';
 import { identityGaps } from '../checks';
+import { siteProfiles } from '../publisher';
 import { aiOffText, andList, currencyChoices, originNote, ownEndingNote, placesText, siteTexts, writtenRows } from '../model';
 import { detailLabel } from '../custom/project';
 import type { SearchFeatures } from '../types';
@@ -15,7 +16,7 @@ import { Field, useHeld } from './Field';
 import { Thumb } from './MediaPicker';
 import { HomePageRow } from './HomePage';
 import { ProfilesField, PublisherAbout, PublisherContact, PublisherReadback,
-  PublisherVerdicts, PublisherSiteName, useShippedLogo } from './Publisher';
+  PublisherVerdicts, PublisherSiteName, useShippedLogo, useSiteLinks } from './Publisher';
 import { Sharing } from './Sharing';
 import { Stage } from './Previews';
 import { Visibility } from './SearchTab';
@@ -235,7 +236,9 @@ export function SiteView() {
   })();
   const edit = (path: string, value: unknown) =>
     dispatch({ type: 'edit', scope: 'site', path, value });
-  const gaps = identityGaps(state.edits.site, view?.facts.identity?.value ?? '', !!server.share?.theme_logo, server.publisher);
+  // A missing profile is Profiles' to say while it offers the site's.
+  const offered = siteProfiles(useSiteLinks()).length > 0;
+  const gaps = identityGaps(state.edits.site, view?.facts.identity?.value ?? '', !!server.share?.theme_logo).filter((gap) => !(offered && gap.field === 'identity.same_as'));
   const ai = server.capabilities.ai;
   const currencies = currencyChoices(server.ui, [state.edits.site.currency, server.site.currency]);
   const name = identity.name.trim() || view?.facts.identity?.value || '';

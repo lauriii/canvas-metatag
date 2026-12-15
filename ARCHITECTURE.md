@@ -224,11 +224,10 @@ not change when nothing changed.
   any part needs the country and a country needs a street or a city;
   `opening_hours` in the grammar `SchemaGraph::hours()` reads ("Mo-Fr
   09:00-17:00; Sa 10:00-14:00", ranges in order, never overlapping);
-  `subtype` `Organization` or one of `Values::businessKinds()`; `links`
-  `{same_as: {source: region|front_page, uuid, props ≤ 10, hosts? ≤ 10},
-  email: {source, uuid, prop}}`, props of `[A-Za-z0-9_]` and hosts as
-  lower-case host names. All are the same in every language (typed
-  `string`, never translatable).
+  `subtype` `Organization` or one of `Values::businessKinds()`. All are the
+  same in every language (typed `string`, never translatable). A member the
+  identity does not know (a `links` key an earlier build stored) is left out
+  without an error, on read and on save.
 - `schema.type` is a key of `data/schema-types.json` (read mode keeps a type
   the registry no longer has, so the dialog can say so; output is a web
   page); `schema.props` are that type's property keys; `schema.custom` is
@@ -559,8 +558,8 @@ carries `legalName`, `email`, `telephone`, `slogan` (Drupal's, in the page's
 language) and `address` (`SchemaGraph::addressNode()`: a street or a city,
 and a country), a person none of these. The website's `name` is
 `identity.site_name`, else the identity's name, and the Site name fact
-follows it. Profiles and email may follow a component's links (`Publisher`,
-section 13). Only the owned front page falls back to the identity
+follows it. Profiles and email are typed; Site suggests them from the site's
+links (`Publisher`). Only the owned front page falls back to the identity
 description (`Resolver::siteDescription()`, cut as a derived one), and the
 site card's line falls back to its first clause (`ShareCard::siteLine()`),
 both only in the default language: the description is written in it. Page
@@ -737,8 +736,8 @@ renders it nowhere else. Nothing in the head comes from the page's chrome,
 so the head never reads it and never carries its cache tags: only
 `tree(chrome: TRUE)` adds it, the page variant `PageVariantResolver`
 resolves, else the default theme's legacy page regions (owner `region`), as
-published, for `Publisher` (the site's identity links follow a footer
-there). A draft of the chrome changes nothing the dialog shows.
+published, for `Publisher` (Site's suggestions read a footer there). A draft
+of the chrome changes nothing the dialog shows.
 `Sources::instances()` lists what renders: each instance with its component,
 its owner and the version it was placed with; a personalization case other
 than the one Canvas renders for a visitor in no segment (its `segments` hold
@@ -1301,9 +1300,9 @@ loudly.
 | `ComponentTreeItem::getComponentVersion()`, `getInputs()`, `getParentUuid()`; `Component::getSettings($version)` and its `prop_field_definitions` (`field_type`, `expression`, `field_storage_settings`, `field_instance_settings`, `cardinality`) | `Sources::instances()`, `props()` | instances are `error`, or props are read against the wrong version | `SourcesTreeTest::testVersions`, `testErrors`, `ResolverTest::testUnreadableComponents` |
 | `PropSource::parse()` of a whole stored input (static or entity-field), `evaluate($host, FALSE)` and its `EvaluationResult` cacheability | `Sources::props()` | values read nothing (`broken`) | `SourcesTreeTest::testValues`, `testGuards` |
 | The image prop's expression on a media reference, ending in `{src↠src_with_alternate_widths,alt↠alt,width↠width,height↠height}` | `Sources::props()` (rewritten to the file's URI, as a linked image is) | images give nothing | `SourcesTreeTest::testValues` |
-| `hook_ENTITY_TYPE_update()` (through `hook_entity_insert/update/delete`) for the front page entity, `page_region`, `page_variant` and `content_template`, and `ConfigEvents::SAVE` for `system.theme` and `canvas.settings` (which chrome renders): a Canvas publish saves the entity; a link prop is a `link` field type whose `url` property gives the address (`mailto:` included) | `PublisherHooks::save()`, `Publisher::onConfigSave()` → `Publisher::refresh()`; `Publisher::components()` | linked profiles and email go stale until the next save, or read nothing | `IdentityLinkTest::testInvalidation` (a hero edit keeps `/pricing` cached; a footer link edit invalidates it), `IdentityLinkTest::testRegionLinks` (a page variant and a page region save, and a default theme switch alone: the tag moves only when a followed link does), `IdentityLinkTest::testTemplateLinks` (a node front page's content template save), `IdentityLinkTest::testFooterLinks` |
+| A link prop is a `link` field type whose `url` property gives the address (`mailto:` included) | `Publisher::components()` | Site suggests no profile or email, or a wrong one | `SiteLinksTest::testFooterLinks` |
 | `ComponentSourceWithSwitchCasesInterface::isCase()` and a case's input `segments` holding `default`, the case `Personalization::isNegotiatedCase()` renders for a visitor in no segment (highly experimental) | `Sources::instances()` | without the input every case is left out (fails closed) | `SourcesTreeTest::testGuards` |
-| `PageVariantResolver::resolve($entity, $template)`, `PageVariant::getComponentTree()`, `canvas.settings:default_page_variant`, legacy `PageRegion::loadForTheme()` (the site's identity links only); the template's auto-save in previews (`AutoSaveManager::getAutoSaveEntity()`) | `Sources::tree()` | the footer's links are not seen, or a template preview misses its draft | `SourcesTreeTest::testTree`, `testChrome`, `IdentityLinkTest::testRegionLinks` |
+| `PageVariantResolver::resolve($entity, $template)`, `PageVariant::getComponentTree()`, `canvas.settings:default_page_variant`, legacy `PageRegion::loadForTheme()` (Site's suggestions only); the template's auto-save in previews (`AutoSaveManager::getAutoSaveEntity()`) | `Sources::tree()` | the footer's links are not seen, or a template preview misses its draft | `SourcesTreeTest::testTree`, `testChrome`, `SiteLinksTest::testRegionLinks` |
 | The `component_tree` field type's `component_id` column | `Sources::usage()` | usage counts nothing | `SourcesTreeTest::testUsage` |
 | The staged configuration update `canvas_set_homepage` (`StagedConfigUpdate`, loaded through its storage, which reads the auto-save store; its first `simpleConfigUpdate` action's `input['page.front']`), as Canvas's `HomePageHelper` reads it; it updates the stored setting only, so a language's override of `page.front` stays after the publish | `FrontPage::staged()`, `next()`, `state()` | the dialog never says "Becomes the home page"; public output is unaffected | `FrontPageTest::testStaged`, `ApiTest::testHomePage`, `ResolverTest::testFrontPage` |
 | A Views block's component id `block.views_block.{view}-{display}` in a page's or a template's tree, and the Views display option `pager.type` (`full` or `mini`), else the default display's | `Resolver::paged()` | a paged listing's canonical folds its page away again (as before) | `CoupledHeadTest::testPagedListing`, `HeadlessHeadTest::testFrontPage` |
@@ -1523,7 +1522,6 @@ account; both page caches stay effective.
 | the breadcrumb trail | its tags only: built as an anonymous visitor for the entity's own path, so not its `url.path.*` and `user.*` contexts; a trail with a max-age is left out (skipped part `breadcrumb`, `cacheability`), as a component value would be; for each parent address that is an entity's alias, that entity's own tag (access may have hid it); a parent address with no alias adds nothing | `Resolver::breadcrumb()` |
 | share images: the default theme and its settings (logo, favicon), the logo media and file, the bundle (its name is the small line), a page's own text | `config:system.theme`, `config:<theme>.settings`, their tags, the bundle's config, the `PageText` tag of each candidate | `brand()`, `card()`, `icons()`, `PageText::description()` |
 | the identity's logo while it has none: the default theme's own | `config:system.theme`, `config:system.theme.global`, `config:<theme>.settings` | `Resolver::logo()` |
-| profiles and email that follow a component on the front page or a page region | `canvas_metatag:identity` only, never the front page's or a region's tags: the values are kept per language in `cache.default` under that tag, recomputed on a save of the front page, a page region, a page variant or the content template a node front page renders with, and on a switch of the default theme or the default page variant, and the tag is invalidated only when they changed | `Publisher::linked()`, `refresh()` |
 
 The `settings.php` public base carries no tag: changing it needs a cache
 rebuild (README). Install invalidates `rendered`, because core's canonical and
@@ -1772,8 +1770,8 @@ each row names the test that fails when it changes.
 | Playwright `host-contract` | every Canvas internal of section 11 in the real editor | runs first |
 | Playwright `coupled` (`page`, `template`, `site`, `access`, `schema`) |
  the dialog in the real editor end to end: inheritance, draft saves surviving editor saves, closing mid-edit, publish to head, Output catching up, templates linked to fields, title endings, site settings, read-only and conflict states, keyboard, axe scan, 200 % zoom, windows 350 and 420 px tall | |
-| `IdentityLinkTest`, `PublisherTest`, `extension/src/publisher.test.ts` | the publisher (describe-the-publisher): a footer's links read as visitors see the front page (two ticked, a partner unticked, a page of the site and `mailto:` never profiles, the email from `mailto:`, the legal name from the copyright line), linked values on every head under one tag, a hero edit keeping `/pricing` cached and a footer link edit invalidating it, the footer in a page variant or region, or in a node front page's content template, a ticked link moved to a partner dropped (`tests/modules/canvas_metatag_footer_test`); which links are offered and ticked, a network's own home page and an address by number never (`PublisherTest`); the sentence, the verdict lines, the follow menu's ticks and the drift | PHPUnit (kernel, unit), `npm run verify` |
-| Playwright `publisher` | Site's sentence and lines, ticks and "Follow 2 links", the email link, "Use it" for the legal name, "Save and apply" to every page's head, a store's address and hours, a place's "Same as ‹Site›", the drift row's fix; its seed puts a footer on the home page (`CANVAS_METATAG_E2E_PUBLISHER`) | |
+| `SiteLinksTest`, `PublisherTest`, `extension/src/publisher.test.ts` | the publisher (describe-the-publisher, suggest-profiles-instead-of-following): the site's links read as visitors see the front page in the default language (profile pages and the `mailto:` address kept, a partner, a page of the site and a network's own home page left out, the legal name from the copyright line), a footer of two buttons in a page region, the default theme's regions, a site on a subdomain of a listed host, an unpublished front page giving nothing from its regions either, a node front page's content template, the state for administrators only, the state of a Finnish front page read in the default language, typed profiles and email unchanged by a footer edit (`/pricing` still cached) or a page variant save, with a stored follow beside them, a follow stored by an earlier build ignored and dropped on save (`tests/modules/canvas_metatag_footer_test`); which links may be profiles, a network's own home page and an address by number never (`PublisherTest`); the sentence, the verdict lines, the suggested profiles and email, what empty Profiles offer (one, two, more than ten), address comparison, the ten cap and how typed profiles differ, a changed handle replaced in its place | PHPUnit (kernel, unit), `npm run verify` |
+| Playwright `publisher` | Site's sentence and lines, "Site suggests the profiles and email the home page links" (the notes, "Use these profiles" and "Use it" described by their sentence, typing hides the suggestion, a discarded use stores nothing), "Checks offers the site's profiles" (the identity row's fix, "Match the profiles your site links"), "Use it" for the legal name, "Save and apply" to every page's head, a store's address and hours, a place's "Same as ‹Site›"; its seed puts a footer on the home page (`CANVAS_METATAG_E2E_PUBLISHER`) | |
 | Playwright `headless`, `ai` | content API heads and preview tokens; suggestions with a test provider, an edited prompt, and a site guardrail that blocks | |
 | Playwright `complex` | template scope on the complex fixture: type fields and their values, levels and hidden references, link menus in windows 350 and 420 px tall, by keyboard and to assistive technology, previews that follow the editor (at the view's top, without a message or a status change), Checks against a long title, an unpublished preview node and its information button (click, hover then click, click elsewhere), a square small card for a square logo, a header whose Checks text gives way to a long type name, a type without content, text direction | |
 
@@ -1818,6 +1816,13 @@ limitations of the implementation:
   preferred language: Canvas redirects a language-prefixed editor route to
   the route without its prefix (`UPSTREAM(canvas)` ask 10), so a language
   set by the address never reaches the dialog.
+- Site suggests profiles and email only from a front page that is an
+  entity: a Views or otherwise unowned front page gets no suggestion, even
+  when every page's region links the profiles.
+- A typed profile on a network the site links, at another address on
+  purpose (a founder's account beside the company's), is reported by
+  "Match the profiles your site links". The row is to improve, and nothing
+  is changed unless its fix is used.
 - `host.fitFrame()` follows the editor's window, not a drag of the dialog: a
   dialog dragged down keeps the height it had, and a resize keeps the drag
   (the panel's place is measured once, at open). In a window 350 px tall the

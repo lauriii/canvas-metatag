@@ -467,8 +467,8 @@ final class ApiTest extends CanvasKernelTestBase {
     $state = self::decodeResponse($response);
     // Dates in the dialog follow the locale of the server's words.
     self::assertMatchesRegularExpression('/^en(-[A-Z]{2})?$/', $state['date_locale']);
-    // The front page's links and its copyright line are for administrators
-    // only (IdentityLinkTest::testFooterLinks lists them for one).
+    // The site's links and its copyright line are for administrators only
+    // (SiteLinksTest::testState lists them for one).
     self::assertSame([], $state['publisher']);
     self::assertSame([
       'ui',
@@ -536,7 +536,6 @@ final class ApiTest extends CanvasKernelTestBase {
           'address' => ['street' => '', 'postal_code' => '', 'locality' => '', 'region' => '', 'country' => ''],
           'opening_hours' => '',
           'subtype' => 'Organization',
-          'links' => [],
         ],
         'values' => ['robots' => ['max_image_preview' => 'large']],
         'currency' => '',
@@ -1277,19 +1276,21 @@ final class ApiTest extends CanvasKernelTestBase {
       ],
       'opening_hours' => 'Mo-Fr 09:00-17:00',
       'subtype' => 'Store',
-      'links' => [
-        'same_as' => [
-          'source' => 'front_page',
-          'uuid' => '22222222-2222-4222-8222-222222222222',
-          'props' => ['footerProfile'],
-        ],
-      ],
     ];
     $values = ['robots' => ['nofollow' => TRUE], 'title_end' => ['text' => 'Example Co']];
-    // Sent in another order, with empties: the answer is canonical.
+    // Sent in another order, with empties: the answer is canonical. A
+    // follow of an earlier build is no member: dropped, with no error
+    // (site-seo "Settings from an earlier build").
+    $links = [
+      'same_as' => [
+        'source' => 'front_page',
+        'uuid' => '22222222-2222-4222-8222-222222222222',
+        'props' => ['footerProfile'],
+      ],
+    ];
     $response = $this->putSite([
       'values' => ['title_end' => $values['title_end'], 'robots' => ['nofollow' => TRUE]],
-      'identity' => array_reverse($identity, TRUE),
+      'identity' => array_reverse($identity + ['links' => $links], TRUE),
     ]);
     self::assertSame(200, $response->getStatusCode());
     self::assertSame((string) json_encode([
