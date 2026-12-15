@@ -58,6 +58,40 @@ final class ModuleIdsTest extends UnitTestCase {
   }
 
   /**
+   * Items stored with the module's ids are output apart from its own nodes.
+   */
+  public function testStoredReservedIds(): void {
+    $ctx = [
+      'home' => 'https://www.example.com/',
+      'url' => 'https://www.example.com/about',
+      'identity' => ['kind' => 'organization', 'name' => 'Example', 'same_as' => []],
+      'breadcrumb' => [
+        ['name' => 'Home', 'url' => 'https://www.example.com/'],
+        ['name' => 'About', 'url' => ''],
+      ],
+    ];
+    $stored = '[{"@id":"#identity","@type":"Organization","name":"Acme Logistics"},'
+      . '{"@type":"Review","author":{"@id":"#identity"}},'
+      . '{"@id":"#breadcrumb","@type":"BreadcrumbList","name":"Mine"},'
+      . '{"@type":"Thing","subjectOf":{"@id":"#breadcrumb"}}]';
+    // Read as the resolver reads a page.
+    $schema = Values::clean(['schema' => ['custom' => $stored]], 'page', NULL)[0]['schema'];
+    $graph = SchemaGraph::build($ctx, $schema, static fn (): mixed => NULL)['graph']['@graph'];
+    $own = SchemaGraph::build($ctx, [], static fn (): mixed => NULL)['graph']['@graph'];
+    $byId = static fn (array $graph): array => array_column($graph, NULL, '@id');
+
+    // The module's identity and trail are as they are without the items.
+    foreach (['https://www.example.com/#identity', 'https://www.example.com/about#breadcrumb'] as $id) {
+      self::assertSame($byId($own)[$id], $byId($graph)[$id], $id);
+    }
+    self::assertSame('Acme Logistics', $byId($graph)['https://www.example.com/about#identity-2']['name']);
+    self::assertSame('Mine', $byId($graph)['https://www.example.com/about#breadcrumb-2']['name']);
+    $types = array_column($graph, NULL, '@type');
+    self::assertSame(['@id' => 'https://www.example.com/about#identity-2'], $types['Review']['author']);
+    self::assertSame(['@id' => 'https://www.example.com/about#breadcrumb-2'], $types['Thing']['subjectOf']);
+  }
+
+  /**
    * A hand-added item never takes one of the list's ids, nor another's.
    */
   public function testRefused(): void {

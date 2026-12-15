@@ -414,66 +414,6 @@ in a composition. Recreating the field MUST make the link work again.
 - **WHEN** an editor changes " in " to " at " in that title while `field_city` is still deleted
 - **THEN** the write MUST be accepted, and the template MUST keep the link to `field_city` with the new words
 
-### Requirement: Values stored in the earlier form are converted by an update
-
-Running the database updates MUST convert the brace values stored in site
-settings, in every node `full` template and its draft, and in every revision,
-translation and draft of a page. A template's value that can be composed MUST
-become a composition of every part it named that fits text, at most eight
-fields, a `{sep}` that does not split a title as typed text; a part that
-cannot be converted MUST be dropped with the words that go with it.
-
-#### Scenario: The installed site pattern
-
-- **WHEN** the site's title is `{title} {sep} {site}`
-- **THEN** after the update the site MUST store no title ending, and a page "Pricing" on the site "Example" MUST still have the title "Pricing | Example"
-
-#### Scenario: A template ending
-
-- **WHEN** the Article template's title is `{title} {sep} Journal`
-- **THEN** after the update its main part MUST be unset and its ending MUST be "Journal"
-
-#### Scenario: A page title with the site's ending
-
-- **WHEN** a page's title is `Pricing plans for every team {sep} {site}`
-- **THEN** after the update its main part MUST be the text "Pricing plans for every team" and its ending MUST be inherited from the site
-
-#### Scenario: A whole field value
-
-- **WHEN** the Article template's description is `{field.field_summary}`
-- **THEN** after the update the description MUST be linked to Summary
-
-#### Scenario: A composite title
-
-- **WHEN** a template's title is `{title} by {field.field_byline}`
-- **THEN** after the update its main part MUST be the composition Title, " by ", Byline, and nothing MUST be logged as lost
-
-#### Scenario: A composite with a field the type no longer has
-
-- **WHEN** a template's description is `{title} in {field.field_gone} {sep} {site}`, the site's separator is "|", and `field_gone` has no matching source
-- **THEN** after the update the description MUST be Title, " | ", Site name, and the log MUST name `field_gone` without the words
-
-#### Scenario: An old revision
-
-- **WHEN** a page with an old revision in the brace form is reverted to that revision after the update
-- **THEN** the reverted page MUST hold the converted value
-
-### Requirement: A conversion logs what it loses and keeps drafts
-
-A conversion that loses text or a part MUST be logged under `canvas_metatag`
-with the entity, the key and the names it dropped, never the words. A draft
-MUST keep its other changes and its client id.
-
-#### Scenario: A template draft
-
-- **WHEN** the Article template has a draft with layout changes and a brace title
-- **THEN** after the update the draft MUST hold the layout changes and the converted title, under the same client id
-
-#### Scenario: A composite on a page
-
-- **WHEN** a page's title is `Plans for {site} teams`
-- **THEN** after the update its main part MUST be the text "Plans for", and the log MUST say that it kept its first part and dropped `{site}` and typed text, without the words themselves
-
 ### Requirement: A field link is stored as a Canvas field source
 
 A template's field link, alone or as a part of a composition, MUST be stored
@@ -490,8 +430,8 @@ links, in compositions too.
 
 #### Scenario: Links made before sources
 
-- **WHEN** the database is updated on a site whose templates use whole `{field.NAME}` values
-- **THEN** each link MUST become the Canvas source for that field and kind, a link to the type's first formatted text with a summary MUST become the Description fact, and a link with no matching source MUST be dropped and logged
+- **WHEN** the database is updated on a development copy whose templates still use whole `{field.NAME}` values because it never ran `canvas_metatag_post_update_values_as_parts`
+- **THEN** Canvas Metatag's list of removed updates MUST hold that update with 1.0.0-alpha1, so core's update requirements report "Missing updates for: Canvas Metatag" as an error naming that update: update.php refuses to continue, and drush reports it and asks whether to continue (project-health "Updates start at the first release")
 
 #### Scenario: Exporting a composed title
 

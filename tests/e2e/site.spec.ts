@@ -205,9 +205,8 @@ test('Site › Sharing: a stored site image is shown under its choice, and one k
   expect((await saved).identity).toMatchObject({ share_fallback: 'image' });
   await expect(status(frame)).toContainText(UI.footer.siteSaved);
 
-  // As an upgraded site with a default image has it (site-seo "Upgraded
-  // sites keep their site image"): "Use this image", its thumbnail and
-  // Change.
+  // As saved (site-seo "The identity holds the sharing choices"): "Use this
+  // image", its thumbnail and Change.
   frame = await openSite(page);
   const choices = frame.getByRole('radiogroup', { name: 'When a page has no image' });
   await expect(choices.getByRole('radio', { name: 'Use this image' })).toBeChecked();

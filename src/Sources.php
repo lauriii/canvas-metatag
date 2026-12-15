@@ -157,8 +157,6 @@ final class Sources {
    *
    * @param string $bundle
    *   The node type.
-   * @param bool $strict
-   *   Fail when Canvas could not suggest, instead of giving no sources.
    * @param \Drupal\Core\Cache\CacheableMetadata|null $cacheability
    *   What uses the result: while Canvas cannot suggest, it may be kept only
    *   until the next try.
@@ -179,12 +177,8 @@ final class Sources {
    *   the address shape's name of what it fills (`streetAddress`,
    *   `postalCode`, `addressLocality`, `addressRegion`, `addressCountry`) or
    *   `line2`.
-   *
-   * @throws \Throwable
-   *   With $strict, when Canvas could not suggest: an update that converts
-   *   links must fail, so that it can run again, rather than drop them.
    */
-  public function vocabulary(string $bundle, bool $strict = FALSE, ?CacheableMetadata $cacheability = NULL): array {
+  public function vocabulary(string $bundle, ?CacheableMetadata $cacheability = NULL): array {
     $langcode = $this->languageManager->getCurrentLanguage()->getId();
     $cid = "canvas_metatag:sources:node:$bundle:$langcode";
     $tags = [
@@ -197,7 +191,7 @@ final class Sources {
     // row); the memory copy goes with the same tags.
     $cached = $this->memory->get($cid) ?: $this->cache->get($cid);
     // FALSE: Canvas could not suggest a moment ago.
-    if ($cached !== FALSE && !($strict && $cached->data === FALSE)) {
+    if ($cached !== FALSE) {
       $this->memory->set($cid, $cached->data, (int) $cached->expire, $tags);
       return $this->rows($cached->data, (int) $cached->expire, $cacheability);
     }
@@ -206,9 +200,6 @@ final class Sources {
       $rows = $this->build($bundle);
     }
     catch (\Throwable $e) {
-      if ($strict) {
-        throw $e;
-      }
       // Canvas could not suggest (a field it still knows of is gone): every
       // link reads as broken, never a failed page. Said once, and tried again
       // in five minutes or when a field changes.
@@ -288,7 +279,7 @@ final class Sources {
   public function addressDefault(string $bundle, ?CacheableMetadata $cacheability = NULL, array $set = []): array {
     // Adding or removing an Address field changes it.
     $cacheability?->addCacheTags(['entity_field_info']);
-    $rows = $this->vocabulary($bundle, FALSE, $cacheability);
+    $rows = $this->vocabulary($bundle, $cacheability);
     foreach ($set as $value) {
       foreach (is_array($value) ? (is_array($value['parts'] ?? NULL) ? $value['parts'] : [$value]) : [] as $link) {
         // By its row, or by its expression when the field it reads is gone:
@@ -426,7 +417,11 @@ final class Sources {
   }
 
   /**
-   * The source a field gave as a whole value before sources existed.
+   * The best source of a field for a kind.
+   *
+   * One on the host first, then the referenced item's name, then any other
+   * hop; for `words` and `line`, text before a date before a number. Tests
+   * build links through it.
    *
    * @param string $bundle
    *   The node type.
@@ -434,19 +429,14 @@ final class Sources {
    *   The field's machine name.
    * @param string $kind
    *   The kind of value it fills.
-   * @param bool $strict
-   *   See vocabulary().
    *
    * @return array{sourceType: string, expression: string}|null
-   *   The first source of that field and kind, one that stays on the host
-   *   first, else one that ends at the referenced entity's label; NULL when
-   *   the field offers none. For `words`, among those of each standing,
-   *   text before a date before a number.
+   *   The source; NULL when the field offers none of that kind.
    */
-  public function sourceFor(string $bundle, string $field, string $kind, bool $strict = FALSE): ?array {
+  public function sourceFor(string $bundle, string $field, string $kind): ?array {
     $best = NULL;
     $rank = PHP_INT_MAX;
-    foreach ($this->vocabulary($bundle, $strict) as $expression => $row) {
+    foreach ($this->vocabulary($bundle) as $expression => $row) {
       if ($row['field'] !== $field || !self::fits($row, $kind)) {
         continue;
       }
@@ -499,7 +489,7 @@ final class Sources {
    *   label in the host's language). Formatting is the Resolver's (Words).
    */
   public function evaluate(array $source, ContentEntityInterface $host, string $kind, CacheableMetadata $cacheability, bool $list = FALSE, ?string $langcode = NULL): array {
-    $row = self::wellShaped($source) ? $this->vocabulary($host->bundle(), FALSE, $cacheability)[$source['expression']] ?? NULL : NULL;
+    $row = self::wellShaped($source) ? $this->vocabulary($host->bundle(), $cacheability)[$source['expression']] ?? NULL : NULL;
     if ($row === NULL || !self::fits($row, $kind)) {
       return ['broken', NULL];
     }
@@ -653,7 +643,7 @@ final class Sources {
    * The value a list source shows: the label of the stored key.
    */
   public function shown(array $source, ContentEntityInterface $host, CacheableMetadata $cacheability): ?string {
-    $row = $this->vocabulary($host->bundle(), FALSE, $cacheability)[$source['expression'] ?? ''] ?? NULL;
+    $row = $this->vocabulary($host->bundle(), $cacheability)[$source['expression'] ?? ''] ?? NULL;
     if (!isset($row['shown'])) {
       return NULL;
     }

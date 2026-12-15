@@ -339,10 +339,10 @@ final class Values {
       }
     }
 
-    // What pages without an image share. Without a stored choice (a site
-    // from before the choice, until its update runs), the site's image where
-    // one is set. Only the update checks that visitors can still see it:
-    // this function loads nothing, and the gap lasts until the update runs.
+    // What pages without an image share. Without a stored choice
+    // (configuration from before the choice), the site's image where one is
+    // set. This function loads nothing, so it cannot check that visitors can
+    // still see it.
     $fallback = $input['share_fallback'] ?? ($clean['default_image'] !== '' ? 'image' : 'card');
     if ($fallback === 'image' && $clean['default_image'] === '') {
       $errors['identity.share_fallback'] = 'Choose the image to use.';
@@ -2705,8 +2705,9 @@ final class Values {
     if (isset($value['custom'])) {
       $checked = self::checkCustom($value['custom'], ['origin' => $origin]);
       if ($read && $checked['error'] !== NULL && is_string($value['custom'])) {
-        // Stored before a rule: renamed as the update does, and only the
-        // items still refused are left out, each reported.
+        // Stored before a rule: renamed when read (the stored text untouched);
+        // a page id's item and a duplicate stay left out, and items still
+        // refused are dropped, each reported.
         [$checked, $kept_out, $refused] = self::legacy($value['custom'], $checked['error'], $origin);
         if ($kept_out) {
           $clean['skip'] = array_values(array_unique([...$clean['skip'] ?? [], ...$kept_out]));

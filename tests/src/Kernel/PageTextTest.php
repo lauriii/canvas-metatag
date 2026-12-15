@@ -183,39 +183,6 @@ final class PageTextTest extends CanvasKernelTestBase {
   }
 
   /**
-   * Pages saved before the module indexed them are indexed by the update.
-   */
-  public function testPostUpdate(): void {
-    $newsletter = self::hero('Letters', self::NEWSLETTER);
-    $pages = [];
-    foreach (['one', 'two'] as $name) {
-      $pages[$name] = $this->createPage([
-        'title' => $name,
-        'description' => '',
-        'path' => ['alias' => "/$name"],
-        'components' => self::components(['heading', ['text' => $name, 'element' => 'h1']], $newsletter, self::hero('More', self::OWN . " ($name)")),
-      ]);
-    }
-    // A site from before the index.
-    $this->container->get('keyvalue')->get(PageText::COLLECTION . 'en')->deleteAll();
-
-    $this->container->get('module_handler')->loadInclude('canvas_metatag', 'php', 'canvas_metatag.post_update');
-    $sandbox = [];
-    $runs = 0;
-    do {
-      canvas_metatag_post_update_page_text($sandbox);
-      $runs++;
-    } while ($sandbox['#finished'] < 1 && $runs < 10);
-    self::assertSame(1, $sandbox['#finished']);
-
-    // The shared text describes neither page; their own paragraphs do.
-    $this->container->get('entity.memory_cache')->deleteAll();
-    foreach ($pages as $name => $page) {
-      self::assertSame(self::OWN . " ($name)", self::meta($this->resolver()->resolve(Page::load($page->id()))['head'])['description'], $name);
-    }
-  }
-
-  /**
    * Installing indexes the pages there are: up to 500 at once.
    */
   public function testInstall(): void {

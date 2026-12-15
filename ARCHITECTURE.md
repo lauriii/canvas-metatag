@@ -280,13 +280,6 @@ a variant never inherits its base's kind.
 `SchemaGraph::validLiteral()` is the only check of a literal against its
 property; the cleaner, the graph builder and the AI submodule all call it.
 
-`canvas_metatag_post_update_values_as_parts()` converted the token strings of
-earlier releases (`Legacy::convert()`): a title split at its last `{sep}`
-into its main part and ending, a single token into a fact or a link, a
-composite into its first piece, with one log line per loss. Site and
-templates first, then their drafts, then page revisions 50 at a time and
-page drafts.
-
 ## 5. Dynamic values (facts and links)
 
 A value is typed text, a fact, a chosen image or a link to a field. Typed
@@ -340,8 +333,7 @@ A link (templates only) is a Canvas entity-field prop source,
   the request in `cache.memory` with the same tags (typed as any backend:
   while updates run, every bin is an update backend that keeps nothing). A
   build that throws is logged once and gives no rows for five minutes, and a
-  head built meanwhile is cached only until the next try; with `$strict` (the
-  post_update) it throws, so that the update fails and can run again.
+  head built meanwhile is cached only until the next try.
 - `evaluate($source, $host, $kind, $cacheability)`: `[status, value]` with
   status `ok`, `empty`, `hidden` (Canvas denied `view` access on a hop) or
   `broken` (not offered any more, another kind, another bundle, malformed,
@@ -666,14 +658,10 @@ expands them at load; the client receives the expanded registry.
   recipe's author nobody set is the publisher (`page_default`), reported
   under `defaults`; "Someone else" not named yet is stored as `{text: ''}`
   on the reference (kept by `Values::canon()` and the client's `prune()`, as
-  "No ending" is), so the default stops and nothing is emitted. Event
-  templates relied on the site as the organizer before `page_default`:
-  `canvas_metatag_post_update_event_organizer()` stores it on those that
-  never set one. A required group nothing was set for withholds the main
-  node; one set but incomplete is left out and reported, so an event that
-  shipped with only a street keeps its Event, and
-  `canvas_metatag_post_update_country_codes()` stores a venue country
-  written as a name or code as its code.
+  "No ending" is), so the default stops and nothing is emitted. A required
+  group nothing was set for withholds the main node; one set but incomplete
+  is left out and reported, so an event that shipped with only a street
+  keeps its Event.
 - **Enum emission.** `emit` is `url` (`https://schema.org/X`, the default),
   `code` (`FULL_TIME`, `FI`), `type` (the main node's `@type`: a kind of
   place) or `false` (a gate).
@@ -892,14 +880,14 @@ item never takes an id of `SchemaGraph::MODULE_IDS` (`identity`, `logo`,
 `website`, `return-policy` on `{home}`; `webpage`, `primaryimage`, `primary`,
 `group`, `breadcrumb` and the prefix `c-` on `{url}`), and two never share
 one; values stored before that rule are renamed `‹id›-2` when read
-(`Values::renameReserved()`) and by
-`canvas_metatag_post_update_own_jsonld_as_written`, which also writes stored
-text out with two spaces in its own key order. A page id other than the ones
-the module took later (`SchemaGraph::LATER_IDS`: `breadcrumb`) was the
-module's own node, so its renamed item stays left out (`skip`); a hand-added
-`#breadcrumb` was output before, so `#breadcrumb-2` keeps its output and
-references, as `canvas_metatag_post_update_reserve_breadcrumb` stores it. The
-text is stored as written, never re-encoded.
+(`Values::renameReserved()`); reading never rewrites the stored text, but
+the dialog loads the renamed, re-encoded text, so its next save stores that.
+A page id
+other than the ones the module took later (`SchemaGraph::LATER_IDS`:
+`breadcrumb`) was the module's own node, so its renamed item stays left out
+(`skip`); a hand-added `#breadcrumb` was output before, so `#breadcrumb-2`
+keeps its output and references. The text is stored as written, never
+re-encoded.
 
 On output (`SchemaGraph::preparer()`), `#name` ids are put on `{url}` except
 the short ids of the site's own items, which point at `{home}`; fixed names
@@ -1262,7 +1250,7 @@ loudly.
 | Dependency | Where used | If Canvas changes it | Caught by |
 |---|---|---|---|
 | `Controller\AutoSaveValidateTrait::validateAutoSaves()` (`@internal`), property name `autoSaveManager` | `ApiController::putDraft()` | both draft PUTs fail (500); the dialog reports a network error | `PageDraftTest::testConflictRule`, `testWriteUnderAnotherIdConflictsTheEditor` |
-| `AutoSaveManager::getAutoSaveEntity()`, `getAutoSaveEntityForPreview()`, `saveEntity($entity, $clientId)`, static `getAutoSaveKey()`; `AutoSaveEntity` props `entity`, `clientId`, `hash`, `isEmpty()` | `ApiController`, `Resolver::layers()`, `HeadlessContentController`, `canvas_metatag.install` | draft writes, draft previews, uninstall cleanup | `PageDraftTest`, `TemplateDraftTest`, `HeadlessHeadTest::testDrafts`, `InstallTest::testUninstallAndReinstall` |
+| `AutoSaveManager::getAutoSaveEntity()`, `getAutoSaveEntityForPreview()`, `saveEntity($entity, $clientId)`, `getAllAutoSaveList(FALSE, FALSE)`, static `getAutoSaveKey()`; `AutoSaveEntity` props `entity`, `clientId`, `hash`, `isEmpty()` | `ApiController`, `Resolver::layers()`, `HeadlessContentController`, `canvas_metatag.install` | draft writes, draft previews, uninstall cleanup | `PageDraftTest`, `TemplateDraftTest`, `HeadlessHeadTest::testDrafts`, `InstallTest::testUninstallAndReinstall` |
 | The key-value store `AUTO_SAVE_STORE` and its entry key `label`, read for one template's draft (`UPSTREAM(canvas)`: no per-entry getter) | `ApiController::templateContext()` (`canvas_label`) | a template draft's status names the type, not Canvas's label | `TemplateDraftTest::testWriteThenEditorSaves` |
 | Auto-save key format `canvas_page:{id}:{langcode}`, `content_template:{id}` | server via `getAutoSaveKey()`; client re-derives it in `host.ts` | the client finds no entry and goes read-only | `host-contract.spec.ts` (first test), `host.test.ts` |
 | Layout save starts from the auto-saved entity and converts only form fields (`ApiLayoutController::post()`, `ClientDataToEntityConverter`) | the whole draft transport | an editor save would erase the dialog's value | `PageDraftTest::testWriteThenEditorSave`, `testUnchangedLayoutRoundTripCreatesNoDraft`, `TemplateDraftTest::testWriteThenEditorSaves`, `page.spec.ts` |
@@ -1279,10 +1267,9 @@ loudly.
 | `PropSource::parse()`, `EntityFieldPropSource::evaluate($host, FALSE)`, `EvaluationResult` | `Sources::evaluate()` | links read nothing | `SourcesTest::testEvaluate` |
 | The expression grammar's field-item delta (`␝field␞0␟…`): one item of a field of several values; a hop through a multi-value reference fails as a whole when one target is denied | `Sources::words()` reads such a field item by item, so a hidden item is left out and the rest kept | in words a field of several values gives nothing, or every item is hidden | `ComposeTest::testComposedHead` (a hidden performer), `testCacheability` |
 | Evaluator behavior: `view` access per hop for the current user, `CacheableAccessDeniedHttpException`; other exceptions | statuses hidden and broken | caught as broken (`\Throwable`) | `SourcesTest::testEvaluate` (statuses) |
-| `PropSourceSuggester::suggest()` with a synthetic `ComponentMetadata`; its matches kept in `cache.static` for the request | `Sources::vocabulary()` | no fields to link (logged once, kept five minutes, empty menu); the post_update stops instead | `SourcesTest::testVocabulary`, `testSuggesterFailure` |
+| `PropSourceSuggester::suggest()` with a synthetic `ComponentMetadata`; its matches kept in `cache.static` for the request | `Sources::vocabulary()` | no fields to link (logged once, kept five minutes, empty menu) | `SourcesTest::testVocabulary`, `testSuggesterFailure` |
 | `FieldPropExpression` and `ReferenceFieldPropExpression` built by the module for the parts of an Address field (which the suggester never offers: no `StringSemantics` on contributed `string` properties), and their string form | `Sources::addressRows()` | address rows vanish or read nothing | `AddressFieldsTest::testVocabulary` (fails when Canvas starts offering them, so the rows go), `testRead`, `testLinkedEvent` |
 | `PropSourceSuggester`'s constructor parameter `entityDisplayRepository`, and properties named as its parameters | `SourcesTest::testSuggesterFailure` only | that test cannot build its failing suggester | the test itself |
-| `getAllAutoSaveList(FALSE, TRUE)` and its `conflict_id` key (`AUTO_SAVE_CONFLICT_KEY`); `resolveConflict()`; the key-value store `AUTO_SAVE_STORE` and its entry keys `owner` and `updated` | `canvas_metatag_post_update_values_as_parts()` | after the update, drafts of converted pages report a conflict, or name the update as their editor | `PostUpdateTest::testValuesAsParts` |
 | `Labeler::label()`, `Labeler::flatten()` and its separators | row labels and paths | labels change | `SourcesTest::testVocabulary` (paths) |
 | The suggester matches a multi-value formatted text field to an array of HTML strings (`htmls`), and a multi-value field to the shape of its items for a single prop; it offers no array of image objects (a media gallery is linked by its first image only, never as a list) and no `office_hours` or `daterange` fields on the farm site (opening hours are typed) | list rows (`many`), recipe steps | lists give their first item only, or steps vanish from the menu | `SourcesTest::testVocabulary`, `testEvaluate` (list mode), `RefTargetsTest::testTemplates` |
 | A reference field's items are read directly (`$items->referencedEntities` through each item's `entity`), with `view` access for an anonymous visitor per target | `Sources::targets()` | references read nothing | `SourcesTest::testEvaluate` (ref kind), `RefTargetsTest` |
@@ -1745,7 +1732,6 @@ each row names the test that fails when it changes.
 | `ResolverTest` | ownership, layers, facts and access, the form's order, linked values (empty, hidden, deleted field, formatted text), the head, cacheability and drafts, the public base | PHPUnit (kernel) |
 | `SourcesTest` (group `canvas_metatag_canvas_contract`) | the Canvas contract of `src/Sources.php`: vocabulary, exclusions, labels, the image rewrite, a round trip and value per field type, every status and the account rule, `accepts()` | PHPUnit (kernel); also against Canvas 1.x-dev in CI |
 | `BoundaryTest` | only `src/Sources.php` uses Canvas's prop source code | PHPUnit (unit) |
-| `LegacyTest`, `PostUpdateTest` | the conversion of token strings, each loss logged; the post_update on site, templates, drafts, page revisions and page drafts; the site kept as the organizer of event templates; venue countries stored as codes | PHPUnit (unit, kernel) |
 | `PageDraftTest`, `TemplateDraftTest` | the draft transport against real Canvas: editor saves carry our value, the conflict rule, publish, translations (incl. draft-only, the details of a published type, a new translation equal to the default), refusals, duplicate | PHPUnit (kernel) |
 | `CoupledHeadTest` | the HTML head an anonymous visitor gets, with both page caches; non-owned routes untouched; a failing build serves core's head | PHPUnit (kernel) |
 | `HeadlessHeadTest` | the content API head and its `breadcrumb`, preview drafts, routes left alone, the runtime requirement | PHPUnit (kernel) |
@@ -1758,17 +1744,17 @@ each row names the test that fails when it changes.
 | `RegistryTest`, `CoverageContractTest`, `PopulateEveryTypeTest`, `NormaliseTest` | every registry attribute has its reader, shapes and groups are consistent; every property offered on a scope has a way in that is not custom JSON-LD, every required fact is offered with its type, a fixture per offered type and scope; each fixture in `tests/fixtures/graphs/<type>[.<case>].<scope>.json` builds its graph, report and verdicts with no custom JSON-LD and only accepted values; one formatted text's list items | PHPUnit (unit) |
 | `RefTargetsTest` | every type end to end on the complex fixture: venues described as places, events pointing at them and at profiles, hidden references never named, jobs (filtered description, workplace address, pay from a decimal, a closed job), recipes (ingredients and steps from multi-value fields), Canvas pages typing values and picking a venue page, a course list | PHPUnit (kernel) |
 | `ComplexContentTest`, `ComplexTemplateTest` | the complex content fixture (`tests/src/Fixture/ComplexContent.php`) and template scope on it: field discovery in form order, values per node (headings, list items and table rows as sentences), heads and structured data (a square logo's small card), hidden references published and deleted (coupled and headless), drafts, headless | PHPUnit (kernel) |
-| `InstallTest` | install, uninstall (drafts written back), reinstall, container without canvas_headless | PHPUnit (kernel) |
-| `AiControllerTest`, `AssistantTest`, `RequirementsTest`, `PromptsTest` | access, caps, mixed fields, flood, error codes, the failure record, nothing written; provider resolution, prompts from the Prompt Library with the fixed tail, routing and tags, missing prompts, guardrail stops, answer reading, timeout, output cleaning; the status report entry; install, uninstall and reinstall with prompts added in the Prompt Library, default prompts that cannot be deleted | PHPUnit (kernel, submodule) |
+| `InstallTest` | install, uninstall (drafts written back), reinstall, container without canvas_headless, removed updates recorded on install | PHPUnit (kernel) |
+| `AiControllerTest`, `AssistantTest`, `RequirementsTest`, `PromptsTest` | access, caps, mixed fields, flood, error codes, the failure record, nothing written; provider resolution, prompts from the Prompt Library with the fixed tail, routing and tags, missing prompts, guardrail stops, answer reading, timeout, output cleaning; the status report entry; install, uninstall and reinstall with prompts added in the Prompt Library, default prompts that cannot be deleted, removed updates recorded on install | PHPUnit (kernel, submodule) |
 | `ShippedConfigTest` (submodule) | the shipped prompt types, prompts and permission text | PHPUnit (unit) |
 | `SourcesTreeTest` (`canvas_metatag_canvas_contract`), `ComponentBudgetTest` | what renders on a page (template, an item's own slots, each from its own field, a page, the template's draft in previews, its chrome only when asked for (a variant or legacy regions, as published), no disabled template), versions, values by the account rule, images through their file, personalization, a component that throws, a per-user value, usage; 20 instances read warm within the budget | PHPUnit (kernel) |
-| `ExtendMergeTest`, `ModuleIdsTest`, `CustomFillTest`, `VocabularyTest`, `VocabularyRouteTest` | added details merged per leaf with clashes and selectors, the hand-added main thing; the module id list and short ids; whole-value fills and what an empty one leaves out; the trimmed schema.org vocabulary, its command, route and status line; `ValuesTest::testSharedFixtures` and `SearchFeaturesTest::testSharedFixtures` run `tests/fixtures/custom/` and `tests/fixtures/features/` | PHPUnit (unit, kernel) |
+| `ExtendMergeTest`, `ModuleIdsTest`, `CustomFillTest`, `VocabularyTest`, `VocabularyRouteTest` | added details merged per leaf with clashes and selectors, the hand-added main thing; the module id list and short ids, items stored with its ids output apart from its own nodes; whole-value fills and what an empty one leaves out; the trimmed schema.org vocabulary, its command, route and status line; `ValuesTest::testSharedFixtures` and `SearchFeaturesTest::testSharedFixtures` run `tests/fixtures/custom/` and `tests/fixtures/features/` | PHPUnit (unit, kernel) |
 | `extension/src/custom/*.test.ts`, `features.test.ts` (vitest) | the same red set as the server, one text edited by Form without moving other bytes (a property test), paste clean-up, problems with their line, path and fix, the same verdicts as the server; the sheet's pure parts: Back's names and tab memory, type search and its steering, rows (numbers while typed, zone offsets, positions), the reference menu and moving an item to its own, the item list, the caret line, the vocabulary | `npm run verify` |
 | `tests/e2e/custom-form.spec.ts` | an employer rating built with the keyboard only, Form ⇄ JSON with no byte change, the sheet's levels and Back to Output, Undo of a removal, a paste in Form; axe at 600 and 350 px tall and in a narrow frame | Playwright (`coupled`) |
 | `scripts/vocabulary-lint.php` (CI `vocabulary-lint`) | every type and name in the registry, the rules file (its `expects` too) and the graph fixtures is schema.org's, on the pinned release | CI |
 | `extension/src/*.test.ts` (vitest) | model rules mirror PHP (same fixtures), the write loop, pending storage, checks (verdict rows, parity with the page, hand-added items, what a node left out), the read-back, kinds, API client, host adapter parsing; `coverage.test.ts` (every offered detail has a control), `controls.test.ts` (controls by shape, durations, the hours grammar, pickers, group lines) | `npm run verify` |
 | `FontsTest`, `ShareTextTest`, `ShareLayoutTest`, `ShareCardTest`, `ShareImageTest`, `ShareLabelTest` | the bundled fonts and their coverage files; cleaning, Arabic forms, right-to-left order; title steps, breaks and cuts, and `testReferenceLayouts` against `tests/fixtures/share-cards/layout.json`; colour, contrast and marks; photo treatments and encoding; the small line. Drawing tests require `imagettftext` | PHPUnit (unit) |
-| `CardInputTest`, `ShareRouteTest`, `ShareRouteFunctionalTest`, `SharePreviewTest`, `ShareRequirementsTest`, `ShareUpdateTest`, `PageTextTest`, `CanvasPlaceholderTest` | what changes a card's address; the routes (404s, redirects, a forged host, one render, failures), deletion; through the front controller; draft previews and samples; the status report; the upgrade; a page's own text and its index; Canvas's placeholder label (contract group) | PHPUnit (kernel, functional) |
+| `CardInputTest`, `ShareRouteTest`, `ShareRouteFunctionalTest`, `SharePreviewTest`, `ShareRequirementsTest`, `PageTextTest`, `CanvasPlaceholderTest` | what changes a card's address; the routes (404s, redirects, a forged host, one render, failures), deletion; through the front controller; draft previews and samples; the status report; a page's own text and its index; Canvas's placeholder label (contract group) | PHPUnit (kernel, functional) |
 | Playwright `host-contract` | every Canvas internal of section 11 in the real editor | runs first |
 | Playwright `coupled` (`page`, `template`, `site`, `access`, `schema`) |
  the dialog in the real editor end to end: inheritance, draft saves surviving editor saves, closing mid-edit, publish to head, Output catching up, templates linked to fields, title endings, site settings, read-only and conflict states, keyboard, axe scan, 200 % zoom, windows 350 and 420 px tall | |
