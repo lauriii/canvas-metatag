@@ -355,17 +355,18 @@ nothing.
 
 ### Requirement: Stored custom nodes never take the module's ids
 
-When read, a top-level custom item with one of the module's ids, or a second
-item with an id already used, MUST be left out, behind the save's refusal
-and the update's rename. An id the module took later (`#breadcrumb`) is the
-exception: the item was output before, so it MUST NOT be left out; it MUST
-be read as `#breadcrumb-2`, with the references that reached it, and output
-as before.
+When read, a top-level custom item stored before ids were reserved MUST keep
+its output. An item with a page id (`#webpage`) was the page's own node, so
+it MUST be left out, as MUST a second item with an id already used. An item
+with another reserved id (a site id, the components' prefix, `#breadcrumb`)
+MUST be read under an unreserved id (`#identity-2`, `#breadcrumb-2`), with
+the references that reached it. Reading MUST NOT rewrite the stored text;
+the next save stores the new ids.
 
 #### Scenario: A stored item that takes the identity's id
 
-- **WHEN** a value stored before ids were reserved holds a top-level item with the `@id` `#identity`, and two items with the `@id` `#x`
-- **THEN** the item MUST be left out, the module's identity MUST be unchanged, and only the first `#x` MUST be output
+- **WHEN** a value stored before ids were reserved holds a top-level item with the `@id` `#identity` and a review pointing at it, an item with the `@id` `#webpage`, and two items with the `@id` `#x`
+- **THEN** the first item MUST be output as `#identity-2` and the review MUST point at `#identity-2`, the module's identity MUST be unchanged, the `#webpage` item MUST be left out, and only the first `#x` MUST be output
 
 #### Scenario: A stored item that takes the breadcrumb's id
 
@@ -875,10 +876,9 @@ as written.
 The module MUST keep one list of the ids it emits, each anchored on the home
 or the page address. A top-level hand-added item MUST NOT take an id on the
 list, and two top-level hand-added items MUST NOT share an id; such a save
-MUST be refused with the id named. An update MUST rename such ids stored
-before this rule, rewriting references to them, without changing any page's
-output, and MUST leave stored text with nothing to rename exactly as it was
-written.
+MUST be refused with the id named. Text stored before this rule MUST be read
+as "Stored custom nodes never take the module's ids" says, and reading MUST
+NOT rewrite it.
 
 #### Scenario: The page's own id
 
@@ -897,13 +897,13 @@ written.
 
 #### Scenario: An id stored before the rule
 
-- **WHEN** a page stored a hand-added `Organization` with `@id` `#identity` and a review pointing at it before the update
-- **THEN** after the update the item MUST be `#identity-2`, the review MUST point at `#identity-2`, and the update's output MUST list the page
+- **WHEN** a page stored a hand-added `Organization` with `@id` `#identity` and a review pointing at it before the rule, and the page is viewed
+- **THEN** the item MUST be output as `#identity-2`, the review MUST point at `#identity-2`, and the stored text MUST stay as it was
 
 #### Scenario: Text with nothing to rename
 
-- **WHEN** the update that renames `#breadcrumb` runs over a template, a template's draft and a page draft whose hand-added JSON-LD is written compactly and has no `#breadcrumb`
-- **THEN** each text MUST stay byte for byte as it was, and the update MUST say it changed 0 places
+- **WHEN** a page whose hand-added JSON-LD is written compactly with no id on the list is viewed
+- **THEN** the stored text MUST stay byte for byte as it was written
 
 ### Requirement: Short ids point at the site's own items
 

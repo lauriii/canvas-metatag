@@ -622,6 +622,10 @@ final class ValuesTest extends UnitTestCase {
   public function testCustomStoredAsWritten(): void {
     $text = "{\n  \"@type\": \"Rating\",\n  \"ratingValue\": 4.5,\n  \"bestRating\": 5\n}";
     self::assertSame($text, Values::clean(['schema' => ['custom' => $text]], 'page', self::accepts())[0]['schema']['custom']);
+    // Read as a page is viewed: a stored text with nothing to rename is the
+    // text as written, compact too.
+    $compact = '[{"@id":"#rating","@type":"Rating","ratingValue":4.5},{"@type":"Review","reviewRating":{"@id":"#rating"}}]';
+    self::assertSame($compact, Values::clean(['schema' => ['custom' => $compact]], 'page', NULL)[0]['schema']['custom']);
 
     // About 31 KB minified, 40 KB formatted: accepted.
     $items = array_map(static fn (int $n): array => ['@type' => 'Thing', 'name' => str_repeat('x', 3100), 'n' => $n], range(1, 10));

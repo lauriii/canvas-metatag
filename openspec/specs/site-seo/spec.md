@@ -259,20 +259,6 @@ The identity MUST hold what pages without an image share (a card made from the t
 - **WHEN** an administrator chooses "No image" and the colour `#0F8A7E` and exports the configuration
 - **THEN** the export MUST hold `share_fallback: none` and `colour: '#0F8A7E'` under `identity`
 
-### Requirement: Upgraded sites keep their site image
-
-Updating the module on a site that has a default image MUST make pages without an image keep sharing that image; a site without one MUST get the card. The update MUST invalidate rendered output.
-
-#### Scenario: A site with a default image
-
-- **WHEN** a site with a default image is updated
-- **THEN** a page without an image MUST still share that image, as a 1200 × 630 version with the image's own alt text, and Site → Sharing MUST show "Use this image" selected
-
-#### Scenario: A site without one
-
-- **WHEN** a site without a default image is updated
-- **THEN** a page without an image MUST share a card made from its title
-
 ### Requirement: The identity says who runs the site
 
 The identity MUST hold the kind (organization or person), a name, the title

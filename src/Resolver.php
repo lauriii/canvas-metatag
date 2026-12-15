@@ -1450,7 +1450,7 @@ final class Resolver {
     // expected, a date, an image (an image field reached through its media
     // item), formatted text, else text; one on the field itself first.
     $best = NULL;
-    foreach ($this->sources->vocabulary($node->bundle(), FALSE, $cacheability) as $expression => $row) {
+    foreach ($this->sources->vocabulary($node->bundle(), $cacheability) as $expression => $row) {
       if ($row['field'] !== $field || ($next !== NULL && (!$row['hop'] || !str_contains($expression, "\u{241D}$next\u{241E}")))) {
         continue;
       }

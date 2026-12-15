@@ -36,8 +36,8 @@ final class SchemaGraph {
   /**
    * Ids of MODULE_IDS that hand-added items could take before the module.
    *
-   * A hand-added item stored with one was output then: read mode and its
-   * post-update rename it and keep its output (Values::renameReserved()).
+   * A hand-added item stored with one was output then: read mode renames it
+   * and keeps its output (Values::renameReserved()).
    */
   public const LATER_IDS = ['breadcrumb'];
 
