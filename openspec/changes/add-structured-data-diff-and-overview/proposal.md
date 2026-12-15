@@ -1,5 +1,11 @@
 # Proposal
 
+> **Note (decisions.md item 19).** Rows for set-up components (the
+> overview spec's "and set-up components", the proposal's "per set-up
+> component" and the design's `view=components`) are deferred with
+> component mappings. This change is to be reshaped as add-seo-overview,
+> which drops them; until then, read it with those parts left out.
+
 ## Why
 
 The product owner asked for structured data that is "industry leading". Two
@@ -41,8 +47,7 @@ No README non-goal is reopened.
 
 - **Depends on** `rethink-structured-data` (report, verdicts) for the page
   diff; `set-up-types-from-templates` (reach route) for the template diff and
-  the overview's type rows; `derive-structured-data-from-components` for the
-  overview's component rows (they are hidden without it). Archive after
+  the overview's type rows. Archive after
   `set-up-types-from-templates`: the `seo-access` delta here is written on its
   text.
 

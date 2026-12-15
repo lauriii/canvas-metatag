@@ -15,7 +15,7 @@ first. Groups 2–3 need `set-up-types-from-templates`.
 ## 3. Overview
 
 - [ ] 3.1 Submodule `canvas_metatag_overview` with its info file, page extension registration and route; access per the seo-access delta. Verify with a new kernel `OverviewAccessTest` (403 for an editor; restricted rows counted, not opened).
-- [ ] 3.2 Rows for types (reach route), Canvas pages (cached reports, paged) and set-up components (hidden without `derive-structured-data-from-components`), published output by default and a draft per row on demand. Verify with a new kernel `OverviewTest` (fixture counts match the stage's verdicts for the same entities; paging).
+- [ ] 3.2 Rows for types (reach route) and Canvas pages (cached reports, paged; no component rows: component mappings are deferred, decisions.md item 19), published output by default and a draft per row on demand. Verify with a new kernel `OverviewTest` (fixture counts match the stage's verdicts for the same entities; paging).
 - [ ] 3.3 CSV export through the Batch API. Verify with `OverviewTest::testExport` (one row per page on 10,000 fixture pages within the batch budget).
 - [ ] 3.4 The overview app (summary tiles, table, Open). Verify with a new Playwright `overview.spec.ts` (rows, Open lands on the Schema view of the right scope, axe scan).
 
@@ -23,7 +23,7 @@ first. Groups 2–3 need `set-up-types-from-templates`.
 
 - [ ] 4.1 README (the overview; what it does not do: no crawl, no history, no score); ARCHITECTURE.md §7, §13, §17. Verify with the cspell CI job.
 - [ ] 4.2 Run every suite as in `rethink-structured-data` 8.2. Verify all are green.
-- [ ] 4.3 Browser check on the farm site: a product draft that removes its image (notice, restore), a price change, a template change with its reach, the overview's three views and an export. Save a screenshot of each.
+- [ ] 4.3 Browser check on the farm site: a product draft that removes its image (notice, restore), a price change, a template change with its reach, the overview's type and page views and an export. Save a screenshot of each.
 
 ## Workflow follow-up
 

@@ -396,8 +396,7 @@ final class RefTargetsTest extends CanvasKernelTestBase {
   /**
    * Canvas pages: typed values, the venue typed part by part.
    *
-   * A venue page picked by the editor comes with the page picker
-   * (link-groups-and-pick-pages).
+   * A page pick is refused on a Canvas page (decisions.md item 19).
    */
   public function testPages(): void {
     $page = static function (string $title, array $schema): Page {

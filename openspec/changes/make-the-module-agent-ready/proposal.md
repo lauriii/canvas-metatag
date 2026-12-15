@@ -1,5 +1,12 @@
 # Proposal
 
+> **Note (decisions.md item 19).** Component mappings are deferred, so the
+> `component_mapping` entity does not exist. Every `component_mapping`
+> target, validation and `--all` entry in this change (proposal, the
+> command-line and configuration-as-code deltas, tasks 3.2, 3.3 and 4.1,
+> design) is deferred with them and is dropped by this change's trim; until
+> then, read it with those parts left out.
+
 ## Why
 
 The product owner: "We need to make sure that agentic workflows can use this
@@ -139,7 +146,6 @@ landing validation earlier).
   is reused by `check --all` when present.
 - **Coverage only:** `populate-every-schema-type`, `read-page-components`,
   `strengthen-zero-config-defaults`, `set-up-types-from-templates`,
-  `derive-structured-data-from-components` (the `component_mapping` entity),
   `add-advanced-meta-tags`, `add-home-page-defaults`, `describe-the-publisher`.
 
 ## Capabilities

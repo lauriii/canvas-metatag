@@ -87,7 +87,8 @@ test('a venue without a country: the verdict adds it, the picker finds it by its
     await expect(box).toBeFocused();
   }
   // Pressed, it opens on its title, its parts in the shape's order; on a
-  // Canvas page there is no venue page to pick yet.
+  // Canvas page a page pick is refused, so there is no venue page box
+  // (decisions.md item 19).
   await box.press('Enter');
   const opened = sheet(frame, 'Venue');
   await expect(opened.getByRole('heading', { name: 'Venue' })).toBeFocused();
@@ -118,7 +119,8 @@ test('a venue without a country: the verdict adds it, the picker finds it by its
   const venueSheet = sheet(frame, 'Venue');
   const country = venueSheet.getByRole('combobox', { name: 'Country', exact: true });
   await expect(country).toBeFocused();
-  // No page to pick on a Canvas page yet: no box that would take a name.
+  // A page pick is refused on a Canvas page (decisions.md item 19): no box
+  // that would take a name.
   await expect(venueSheet.getByText('Venue page')).toHaveCount(0);
   expect(await serious(page)).toEqual([]);
 

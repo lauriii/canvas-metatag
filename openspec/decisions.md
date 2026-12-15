@@ -46,6 +46,7 @@ The SEO dialog's visual rules (tokens, components, review checklist) are in
    kernel test that component values are read as an anonymous visitor and on
    the budgets: +10 ms warm on page delivery, +300 ms cold on the dialog's
    state route for 20 mapped components, 10,000 nodes for reach.
+   Superseded by item 19.
 8. Phase order as written (rethink first). The human usability gate (4 of 5
    marketers) cannot run here: replace it with a simulated first-time-user
    walkthrough by an independent agent and record that it is a substitute.
@@ -57,6 +58,7 @@ The SEO dialog's visual rules (tokens, components, review checklist) are in
 10. The automatic main-thing choice for components: default "Ask whoever
     edits the page", never automatic for products.
     (derive-structured-data-from-components)
+    Superseded by item 19.
 11. Hand-added JSON-LD can be filled as a form or as JSON (product owner,
     2026-11-13: "make it easier to fill the custom json-ld, you should either
     fill as form or as json (if you want to just copy paste)"; plus "take
@@ -176,6 +178,7 @@ The SEO dialog's visual rules (tokens, components, review checklist) are in
     - A preview pattern match is enough; no preview token required.
     - With several frontends, an unnamed request gets no addresses.
     - Lands last, after make-the-module-agent-ready.
+    - Superseded by item 19.
 15. close-known-limitations (the README's known limitations)
     - An unpublished media translation moves on to the next image and says
       why; it does not fall back to another translation.
@@ -241,3 +244,55 @@ The SEO dialog's visual rules (tokens, components, review checklist) are in
     Drupal's breadcrumb builder, whatever renders on it, and the headless
     content API carries the same crumbs as `breadcrumb`. No detection and no
     setting. Supersedes item 3's "only where a breadcrumb block shows".
+19. close-deferred-proposals (deep review of 2026-12-13; the review plan's
+    decision 18, owner-approved 2026-12-13). Proposals that steer other work
+    but will not land before 1.0 are closed. Each one's full text is in git:
+    `git show <commit>:openspec/changes/<id>/proposal.md` (and design.md,
+    tasks.md, specs/).
+    - describe-product-variants-and-returns (5ba1751): killed. Product
+      variants and a return policy are merchant-feed work, and Canvas pages
+      were left out anyway. `#return-policy` and `#group` are no longer
+      module ids, so hand-added items may use them; this ends item 11's
+      `#return-policy` short id. Reopen: only by an owner decision naming
+      a site that needs it. A return policy would then come back as one
+      optional publisher field, not a node of its own.
+    - derive-structured-data-from-components (bac9cbf): deferred past 1.0.
+      Its payoffs were FAQs (that rich result is retired), plans (no search
+      feature of their own) and video, and it costs a config entity and
+      component selection through Canvas internals. Items 7 and 10 lapse,
+      and so do item 3's "lists from set-up components" and item 6's
+      "for pricing components" (its rule that memberships are not steered
+      to merchant listings stays). The `c-` id prefix stays reserved.
+      Reopen: when video matters, as a Video type on templates linked to
+      fields, through set-up-types-from-templates.
+    - serve-each-frontend-its-own-addresses (0889cb0): deferred. Nothing on
+      a content request names the frontend; that is a canvas_headless gap,
+      and the requests for it (U1-U6) are in the folder's design.md. Item 14
+      lapses. The README's known limitations about language domains and
+      the public-base cache rebuild stay. The README tells a preview
+      deployment to send noindex itself. Reopen: when canvas_headless names
+      the frontend on content requests, or when a site with several
+      frontends or a private CMS asks.
+    - link-groups-and-pick-pages (2df72cc): split. "Link all parts to" for
+      a reference with separate address fields, and "Link to ‹Reference› ›
+      ‹Field›" for a missing part (tasks 1.1-1.3), went to
+      set-up-types-from-templates. The two link menu defects (tasks
+      4.3-4.4) went to make-value-sources-clear task 3.1. Deferred: the
+      page picker on Canvas pages (with its `{node}` value), readings
+      ("raw → reading", stacked pairs), decimal fields one reference away,
+      and leaving references of another kind out of a reference's menu.
+      Reopen: the page picker when an owner decision asks for venue or
+      workplace pages on Canvas pages; the rest with
+      set-up-types-from-templates or on a user's request.
+    - From test-in-every-engine-and-language, deferred: the Firefox and
+      WebKit runs and their triage (tasks 1, 5), the CI tiers (task 2),
+      the language-domain suite (tasks 3.2, 3.4) and the scripted
+      screen-reader pass (task 6). The rest becomes
+      test-a-multilingual-site. Reopen: after 1.0, when an editor reports
+      an engine or screen-reader defect or CI time allows a nightly run.
+    - Frozen for 1.0, reopened by the 1.0 tag:
+      - Checks: no new rule without a seo-checks spec change. The
+        preview-only heuristics (home-page rules, date matching, writing
+        advice) are not extended.
+      - No new schema kinds before 1.0, except through
+        set-up-types-from-templates.

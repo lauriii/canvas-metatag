@@ -55,6 +55,51 @@ final class ModuleIdsTest extends UnitTestCase {
     self::assertSame(['@id' => 'https://www.example.com/#identity'], $review['author']);
     self::assertSame(['@id' => 'https://www.example.com/about#local'], $review['about']);
     self::assertSame('https://www.example.com/about#review', $review['@id']);
+
+    // Ids the module does not emit are the page's own, like any other.
+    $custom = '[{"@type": "MerchantReturnPolicy", "@id": "#return-policy", "name": "Returns"},'
+      . '{"@type": "Offer", "@id": "#offer", "hasMerchantReturnPolicy": {"@id": "#return-policy"}},'
+      . '{"@type": "Organization", "@id": "#group", "name": "Example Group"}]';
+    [$values, $errors] = Values::clean(['schema' => ['custom' => $custom]], 'page', static fn (): bool => TRUE);
+    self::assertSame([], $errors);
+    $graph = SchemaGraph::build([
+      'home' => 'https://www.example.com/',
+      'url' => 'https://www.example.com/shipping',
+      'identity' => ['kind' => 'organization', 'name' => 'Example', 'same_as' => []],
+    ], $values['schema'], static fn (): mixed => NULL)['graph']['@graph'];
+    $byId = array_column($graph, NULL, '@id');
+    self::assertSame('Returns', $byId['https://www.example.com/shipping#return-policy']['name']);
+    self::assertSame(['@id' => 'https://www.example.com/shipping#return-policy'], $byId['https://www.example.com/shipping#offer']['hasMerchantReturnPolicy']);
+    self::assertSame('Example Group', $byId['https://www.example.com/shipping#group']['name']);
+  }
+
+  /**
+   * Every id on the list is one the module emits.
+   */
+  public function testEveryListedIdIsEmitted(): void {
+    $image = ['url' => 'https://cms.example.com/hello.jpg', 'width' => 1200, 'height' => 630, 'alt' => 'A hand'];
+    $graph = SchemaGraph::build([
+      'home' => 'https://www.example.com/',
+      'url' => 'https://www.example.com/blog/hello',
+      'title' => 'Hello',
+      'identity' => ['kind' => 'organization', 'name' => 'Example', 'same_as' => []],
+      'logo' => ['url' => 'https://cms.example.com/logo.png', 'width' => 10, 'height' => 10],
+      'image' => $image,
+      'facts' => ['title' => 'Hello'],
+      'breadcrumb' => [
+        ['name' => 'Home', 'url' => 'https://www.example.com/'],
+        ['name' => 'Hello', 'url' => ''],
+      ],
+    ], ['type' => 'Article'], static fn (array $value, string $kind): mixed => match (TRUE) {
+      $kind === 'image' => $image,
+      ($value['fact'] ?? NULL) === 'title' => 'Hello',
+      default => NULL,
+    })['graph']['@graph'];
+    $names = array_map(static fn (string $id): string => substr($id, strpos($id, '#') + 1), array_column($graph, '@id'));
+    $listed = array_keys(SchemaGraph::MODULE_IDS);
+    sort($listed);
+    sort($names);
+    self::assertSame($listed, $names);
   }
 
   /**
@@ -76,6 +121,9 @@ final class ModuleIdsTest extends UnitTestCase {
     self::assertSame('url', SchemaGraph::MODULE_IDS['breadcrumb']);
     self::assertTrue(Values::reserved('#c-0f9b'));
     self::assertFalse(Values::reserved('#identity-2'));
+    // Ids the module does not emit are free.
+    self::assertFalse(Values::reserved('#return-policy'));
+    self::assertFalse(Values::reserved('#group'));
   }
 
 }
