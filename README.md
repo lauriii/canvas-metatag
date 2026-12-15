@@ -226,14 +226,13 @@ Details merge at any depth; the page's own values always win, per value, and
 each clash is named by its path ("“offers.price” comes from the Price field").
 A list the module makes takes `offers[*]` (every item) or
 `offers[name=Growth]` (one item). The `@id` never changes, and a type can only
-be added to. In hand-added items `#identity`, `#logo`, `#website` and
-`#return-policy` point at the site's own items from any page; a hand-added item
-can never take one of the module's ids. On a content template a whole value
-`"{field.field_score}"` (or one reference hop, `"{field.field_venue.title}"`)
-is filled from the item's field, and `"{media.‹uuid›}"` from a media item; a
-value whose link gives nothing, or text that could not be typed there (such as
-an address starting with `javascript:`), is left out. Inside other text these names stay
-as written.
+be added to. In hand-added items `#identity`, `#logo` and `#website` point at
+the site's own items from any page; a hand-added item can never take one of the
+module's ids. On a content template a whole value `"{field.field_score}"` (or
+one reference hop, `"{field.field_venue.title}"`) is filled from the item's
+field, and `"{media.‹uuid›}"` from a media item; a value whose link gives
+nothing, or text that could not be typed there (such as an address starting with
+`javascript:`), is left out. Inside other text these names stay as written.
 
 **Breadcrumbs.** Every page's structured data carries its place in the site
 as a `BreadcrumbList` (`#breadcrumb` on the page's address), built by
@@ -712,9 +711,9 @@ the response is Canvas's own.
 
 The public address is, in this order: the `canvas_metatag_public_base` setting,
 the first configured headless frontend, else the address of the request. The
-first frontend is where the editor previews; when visitors use another address
-(a preview app on its own host), set it per environment in `settings.php`, so
-that a configuration import cannot move it:
+first frontend is where the editor previews; when editors preview in an app on
+a host of its own and visitors use another address, set it per environment in
+`settings.php`, so that a configuration import cannot move it:
 
 ```php
 $settings['canvas_metatag_public_base'] = 'https://www.example.com';
@@ -722,6 +721,14 @@ $settings['canvas_metatag_public_base'] = 'https://www.example.com';
 
 Rebuild caches after changing it. Site › Identity shows the address in use and
 where it comes from.
+
+A preview deployment of the frontend (a build on an address of its own,
+such as one per branch) gets the same head as the live site, with no
+`noindex`: nothing on the content request tells the module which deployment
+asks. Make the frontend send `noindex` itself there, for example an
+`X-Robots-Tag: noindex` header on every response a preview deployment
+serves. A staging copy of Drupal uses the site setting instead (see
+"Deployment").
 
 The frontend serves `/` with the front page's head (`requestUri=/`) and
 redirects the front page's alias to `/`; it renders `head.script` on the
@@ -967,10 +974,9 @@ the type's name, the values the module works out under "Automatic".
   development copy, and nothing when both are local). Until
   `canvas_metatag_public_base` is set for the environment, pages served on a
   production host leave out what would point there: the canonical,
-  `og:url`, hreflang and JSON-LD. A later release replaces both rules with
-  addresses per frontend. Drupal's host is a development host when it is
-  `localhost`, a loopback address, a name under `.localhost`, `.test` or
-  `.invalid`, or under a known local development suffix (listed in
+  `og:url`, hreflang and JSON-LD. Drupal's host is a development host when
+  it is `localhost`, a loopback address, a name under `.localhost`, `.test`
+  or `.invalid`, or under a known local development suffix (listed in
   `Values::isDevelopmentHost()`). Any other name counts as production, a
   name under `.local` (`mysite.local`) included: a local frontend that
   fetches pages from Drupal at an internal name (`http://web`,

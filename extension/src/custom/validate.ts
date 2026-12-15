@@ -31,7 +31,7 @@ export interface Mode {
 }
 
 /** The ids the module emits (served in /state as `module_ids`). */
-export const MODULE_IDS = ['identity', 'logo', 'website', 'return-policy', 'webpage', 'primaryimage', 'primary', 'group', 'breadcrumb'];
+export const MODULE_IDS = ['identity', 'logo', 'website', 'webpage', 'primaryimage', 'primary', 'breadcrumb'];
 
 export const CUSTOM_MAX = 32768;
 export const CUSTOM_RAW_MAX = 65536;

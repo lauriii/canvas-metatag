@@ -1655,12 +1655,12 @@ final class ValuesTest extends UnitTestCase {
   }
 
   /**
-   * The publisher only where it may be one; a page pick not yet.
+   * The publisher only where it may be one; never a page pick.
    *
-   * Nothing in the dialog picks a page until the page picker ships
-   * (link-groups-and-pick-pages): a `{node}` value is refused.
+   * A page pick is refused (decisions.md item 19): a `{node}` value is not
+   * valid.
    */
-  public function testIdentityFactOnlyOnRefAndNoPagePickYet(): void {
+  public function testIdentityFactOnlyOnRefAndNoPagePick(): void {
     self::assertSame('Choose a value from the list.', self::one('Event', 'name', ['fact' => 'identity'], 'template')[1]);
     self::assertSame('Choose a value from the list.', self::one('Event', 'location', ['fact' => 'identity'])[1]);
     self::assertSame([['fact' => 'identity'], NULL], self::one('Event', 'organizer', ['fact' => 'identity']));

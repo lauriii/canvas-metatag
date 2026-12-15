@@ -28,11 +28,33 @@ Needs `rethink-structured-data`, `read-page-components`,
 
 - [ ] 5.1 `SchemaGraph` author entries from reference fields: one per entity, `@id`, `url`, Person or Organization from the target's stored kind, inline fallback; target cache tags on the head. Verify with `SchemaGraphTest` (two authors, an unpublished one, an organization) and `ResolverTest::testAuthorReference` (tags; no nested resolve of the target).
 
-## 6. Docs and the site
+## 6. Link all parts to
 
-- [ ] 6.1 README (Every ‹Type›: setup, reach, what counts); ARCHITECTURE.md §3, §7, §13 (the reach cache), §17. Verify with the cspell CI job.
-- [ ] 6.2 Run every suite as in `rethink-structured-data` 8.2. Verify all are green.
-- [ ] 6.3 Browser check on the farm site: "Every Article" first visit (band, Review), after Use it (reach lines), Preview one, a hand-linked author the template doesn't show, "Every Product" with a typed name. Save a screenshot of each.
+Moved here from a closed change (decisions.md item 19); its tasks 1.1 to 1.3
+are 6.1 to 6.3 here. The Address field case of 6.1 and 6.2 (the fields of an
+Address field as rows, "Link all parts to ‹Field›" in a part's link menu,
+one write with Undo, a group linked to it reads as linked) is delivered by
+`read-address-fields`. What is left here is a reference whose target keeps
+its address in separate fields, matched by type and label, with the mapping
+shown first. 6.3 also covers the Address field case: where the type offers
+an Address field through the reference, the guidance's fix ("Add the city
+and the country for event listings.") is the whole-address step, "Link to
+Venue › Address", not Add on an empty part (read-address-fields review).
+
+This change's reshape writes the value-links delta for this group: a
+MODIFIED "An address group links to an Address field in one step", extended
+to a reference whose target keeps its address in separate fields, and an
+ADDED requirement for the missing-part offer of 6.3.
+
+- [ ] 6.1 `Sources::fillRows()`: the fields that fill a whole group (an address field; a reference whose target has the parts as separate fields, matched by field type and label). Verify with kernel `SourcesTest` (an address field; the complex fixture's venue: street, postal code, city and country matched; an unmatched part named).
+- [ ] 6.2 For a reference whose target keeps the parts in separate fields, a row "Link all parts to ‹Reference›" at the top of every part's link menu: the mapping shown first, one draft write, the bar "Linked to ‹Reference›" with Undo. Verify with Playwright `schema-kinds.spec.ts` on Every Event (Venue linked in one action; Undo restores).
+- [ ] 6.3 "Link to ‹Reference› › ‹Field›" in a missing part's guidance and its Checks row. Verify with `checks.test.ts` and Playwright `schema-kinds.spec.ts` (Street address linked alone).
+
+## 7. Docs and the site
+
+- [ ] 7.1 README (Every ‹Type›: setup, reach, what counts); ARCHITECTURE.md §3, §7, §13 (the reach cache), §17. Verify with the cspell CI job.
+- [ ] 7.2 Run every suite as in `rethink-structured-data` 8.2. Verify all are green.
+- [ ] 7.3 Browser check on the farm site: "Every Article" first visit (band, Review), after Use it (reach lines), Preview one, a hand-linked author the template doesn't show, "Every Product" with a typed name. Save a screenshot of each.
 
 ## Workflow follow-up
 

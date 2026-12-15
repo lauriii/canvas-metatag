@@ -920,17 +920,14 @@ Found on 2026-11-24:
 | `strengthen-zero-config-defaults` | Social and description source lines: "Same as search title", "Same as description", "From the Image field", "From the page's first image", "Made from the title", "The site's image", "From the page's text", "From each Event's Poster"; reasons under the image line ("The chosen image can't be shown publicly", "The Image field's image is too small to share", "The Image field's image can't be shown publicly"); Site › Sharing; its Checks rows | Source controls: `Search title`, `Search description`, `(link) Image`, `(link) Page's first image`, `Title card`, `Site image`, `(link) Page's text`, `(link) Poster › Image`; the reasons as the control's read-out (task 9.1) |
 | `close-known-limitations` | A locked field's aside "Set in site configuration outside SEO" visible at rest; its design-system edit of the aside (task 5.4) | The `Outside SEO` kind: lock glyph in the control, the sentence as its description, the place as guidance; its §5.2 edit lands on the new §5.2 |
 | `add-advanced-meta-tags` | value-links scenarios with "a link button by its label, named Change the link for Description" and "a date input without a link button" | The source control's words; "a date input with no source control" |
-| `link-groups-and-pick-pages` | Linked pairs stack; "raw → reading" in a box; tags drop a shared parent; box dates in full; a linked group box's tooltip; "First of ‹n›" in a box's tooltip | Read-out and control rules: the pair wraps by the 280 px rule; the reading is the read-out; the control's path gives way from its start; no tooltips on read-outs (the words are in the control's description) |
 | `test-in-every-engine-and-language` | Accessibility snapshots of the link menu "with its named groups", in link and add mode; three link menu defects | Snapshots of the source menu's new groups and names |
 | `describe-the-publisher` | A link menu with ticks for Profiles on Site; the publisher's "This site" | Same menu, new group names; "This site" is the site-as-a-who source |
 | `make-the-module-agent-ready` | `describe` lists rows "in the link menu's order" | The order is unchanged; only group names change, and unfit fields leave the rows |
 | `set-up-types-from-templates` | The link menu with references | The source menu with references |
-| `derive-structured-data-from-components` | Values from components | A component is a source filled from the item: blue, named by the component's label, added to the vocabulary by that change |
 | `add-home-page-defaults` | Checks details "Set for every Article.", "Set on this page." | Unchanged: the sentence form this vocabulary uses everywhere |
 
-`read-page-components`, `add-structured-data-diff-and-overview`,
-`describe-product-variants-and-returns`, `expose-seo-to-canvas-ai` and
-`serve-each-frontend-its-own-addresses` plan no source UI.
+`read-page-components`, `add-structured-data-diff-and-overview` and
+`expose-seo-to-canvas-ai` plan no source UI.
 
 Several open changes modify the same value-links and seo-dialog
 requirements this change modifies. Whichever is archived second rebases

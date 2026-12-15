@@ -1631,9 +1631,8 @@ author)", and More details MUST name it first.
 ### Requirement: A reference to another page is linked on a template
 
 A reference to another page (a venue page, a workplace page) MUST be linked
-to a reference field on a template. It is not offered on a Canvas page until
-the page picker ships (`link-groups-and-pick-pages`); until then a page
-pick is refused at save.
+to a reference field on a template. It MUST NOT be offered on a Canvas page,
+and a page pick MUST be refused at save there.
 
 #### Scenario: A venue on a Canvas page
 

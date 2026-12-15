@@ -42,11 +42,16 @@ describe something visitors cannot see.
 - **Authors as links.** An author linked to a reference field gives one
   author entry per referenced entity, linked to its profile page when that
   page is public and describes a person or an organization.
+- **Link all parts to a reference.** Tasks group 6 "Link all parts to",
+  moved here from a closed change (decisions.md item 19): every part of a
+  group linked in one action to a reference whose target keeps its address
+  in separate fields, and "Link to ‹Reference› › ‹Field›" for a missing
+  part.
 
 ## Out of scope
 
 - Writing to content items from the dialog (no bulk writes).
-- Component mappings (`derive-structured-data-from-components`).
+- Component mappings (deferred; decisions.md item 19).
 - Publishing a template's structured data change with a diff
   (`add-structured-data-diff-and-overview`).
 
