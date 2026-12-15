@@ -322,16 +322,15 @@ Tabs and line breaks before the colon MUST NOT hide a scheme.
 
 Custom nodes MUST be appended after the module's nodes. A `#name` `@id` MUST
 be put on the entity's own URL, except the short ids of the site's own
-items. In strings, the module's fixed names MUST be filled and other brace
-text kept, except whole-value field and media names. A nested object with
-one of the module's `@id`s MUST become a bare reference, or be removed when
-that node is not in the graph. Text that is not a usable node MUST add
-nothing.
+items. A name inside a string MUST NOT be filled, and its braces MUST be
+kept, except in whole-value field and media names. A nested object with one
+of the module's `@id`s MUST become a bare reference, or be removed when that
+node is not in the graph. Text that is not a usable node MUST add nothing.
 
 #### Scenario: A search action
 
-- **WHEN** a custom node has the `@id` `#search` and the target `{url}?q={search_term_string}`
-- **THEN** its `@id` MUST be on the page's URL, `{url}` MUST be filled, and `{search_term_string}` MUST be kept
+- **WHEN** a custom node has the `@id` `#search` and the target `https://www.example.com/search?q={search_term_string}`
+- **THEN** its `@id` MUST be on the page's URL, and the target MUST be kept as written
 
 #### Scenario: Taking over the identity
 
@@ -351,7 +350,7 @@ nothing.
 #### Scenario: The fixed names
 
 - **WHEN** a custom node's strings use `{title}`, `{description}`, `{site}`, `{sep}`, `{url}`, `{author}`, `{published}`, `{modified}` and `{image}`
-- **THEN** each MUST be filled with the page's value, as before this change
+- **THEN** each MUST be emitted as written, braces included, and none MUST be filled with the page's value
 
 ### Requirement: Stored custom nodes never take the module's ids
 
@@ -1288,3 +1287,25 @@ venue's address.
 
 - **WHEN** "Every Venue" is a place that follows its Address field by default, and "Every Event" links its Venue page to the Venue field
 - **THEN** an event's location MUST be the venue's place with its `@id`, name and the PostalAddress from the venue's Address field
+
+### Requirement: Braces in hand-added text are text
+
+In hand-added JSON-LD and in added details, a name inside a string MUST NOT
+be filled, and its braces MUST be output as written. The only exception is
+a string that is a whole field or media name, which "Whole values fill from
+fields and media" governs. Stored text MUST NOT be changed.
+
+#### Scenario: A title name in a hand-added item
+
+- **WHEN** a page titled "Oak desk lamp" has a hand-added item named `{title} reviews`
+- **THEN** the output MUST carry the name `{title} reviews`
+
+#### Scenario: Names in added details
+
+- **WHEN** a product's added details set `"alternateName": "{site} {sep} {title}"`
+- **THEN** the Product node MUST carry the alternate name `{site} {sep} {title}`
+
+#### Scenario: An address name
+
+- **WHEN** a hand-added item has `"url": "{url}"`
+- **THEN** the output MUST carry `"url": "{url}"`, and the item's other values MUST be output as before

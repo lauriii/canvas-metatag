@@ -8,7 +8,7 @@
  * so both give the same verdicts. Verdicts of the module's own nodes stay
  * the server's: they depend on what the page and its site give.
  */
-import type { SearchFeatures, Verdict } from './types';
+import type { ExpectsSpec, SearchFeatures, Verdict } from './types';
 
 type Item = Record<string, unknown>;
 type Spec = string | { is: string; needs?: string[] };
@@ -207,4 +207,37 @@ export function itemVerdicts(item: Item, graph: Item[], rules: SearchFeatures, h
     });
   }
   return verdicts;
+}
+
+/** "ratingValue" as "Rating value". */
+export const words = (name: string): string => {
+  const spaced = name
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .toLowerCase();
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+};
+
+/** Names every item has, said the same way on any item. */
+const GENERIC: Record<string, string> = { name: 'Name', description: 'Description', url: 'URL', image: 'Image', sameAs: 'Same as' };
+
+/** A detail in plain words: the rules file's label, else its name in words. */
+export const detailLabel = (name: string, rules: SearchFeatures): string => GENERIC[name] ?? rules.facts[name]?.label ?? words(name);
+
+/** The item types a shape names. */
+export const itemTypes = (spec: ExpectsSpec | ''): string[] =>
+  spec === '' ? [] : kinds(typeof spec === 'string' ? spec : spec.is).filter(([kind]) => kind === 'item').flatMap(([, names]) => names);
+
+/** "an organization", "a person or organization". */
+function describeShape(spec: ExpectsSpec): string {
+  const words = (itemTypes(spec).length ? itemTypes(spec) : ['item']).map((name) => name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase());
+  return `${/^[aeiou]/.test(words[0]) ? 'an' : 'a'} ${words.length > 1 ? `${words.slice(0, -1).join(', ')} or ${words[words.length - 1]}` : words[0]}`;
+}
+
+/** A need of another shape, in words: "Needs item reviewed as an organization". */
+export function shapeNeed(verdict: Verdict, rules: SearchFeatures): string | null {
+  const first = verdict.missing?.[0];
+  if (verdict.verdict !== 'needs' || !first?.expects) return null;
+  const label = rules.facts[first.path]?.label ?? detailLabel(first.path.split('.').pop()!, rules);
+  return `Needs ${label.toLowerCase()} as ${describeShape(first.expects)}`;
 }

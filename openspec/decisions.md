@@ -241,3 +241,30 @@ The SEO dialog's visual rules (tokens, components, review checklist) are in
     Drupal's breadcrumb builder, whatever renders on it, and the headless
     content API carries the same crumbs as `breadcrumb`. No detection and no
     setting. Supersedes item 3's "only where a breadcrumb block shows".
+22. keep-hand-added-json-ld-literal-and-apart (the review plan's owner
+    decisions 2 and 11, 2026-12-13):
+    - The hand-added JSON-LD editor stays custom and in core. No form or
+      editor library is used: each holds the form data as an object, so an
+      edit rewrites the whole text and loses the bytes it doesn't change
+      (react-jsonschema-form about 131 KB gzipped, JSON Forms about 84 KB),
+      none speaks in plain words that match the server's refusals, and none
+      offers the typed field links. The JSON tab stays a native text box.
+      The move to an optional module is dropped: the editor is its own
+      chunk instead, loaded the first time one of its sheets opens.
+    - Frozen for 1.0: extension/src/custom/, src/Vocabulary.php and the
+      vocabulary command take bug, accessibility and wording fixes only. A
+      new feature, steering rule, check or use of the vocabulary needs an
+      item here first.
+    - Reopen after 1.0 for a CodeMirror 6 JSON tab as its own chunk (about
+      91-121 KB gzipped), after a pass with two screen readers and a
+      seo-dialog spec change; or for a code editor that Canvas shares with
+      extensions, if Canvas offers one.
+    - The nine untyped names (`{title}`, `{description}`, `{site}`,
+      `{sep}`, `{url}`, `{author}`, `{published}`, `{modified}`, `{image}`)
+      are removed: braces in hand-added text are text. Only a whole-value
+      `{field.‹name›}` or `{media.‹uuid›}` is filled.
+    - A candidate when the editor reopens, not built: amber advice for a
+      value that looks like a field name but matches neither the server's
+      pattern nor a field of the template (`{field.Card_line}`,
+      `{field.a.b.c}`). Today it reads and goes out as written with no word
+      in the sheet, while a field name inside other text does get advice.

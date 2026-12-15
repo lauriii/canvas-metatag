@@ -1212,17 +1212,6 @@ final class ValuesTest extends UnitTestCase {
   }
 
   /**
-   * Custom JSON-LD fills the fixed names in one pass, and only those.
-   */
-  public function testFillFacts(): void {
-    $values = ['title' => '{site}', 'site' => 'Example', 'url' => 'https://example.com/a'];
-    self::assertSame('{site} | Example', Values::fillFacts('{title} | {site}', $values));
-    self::assertSame('https://example.com/a?q={search_term_string}', Values::fillFacts('{url}?q={search_term_string}', $values));
-    // A field name is literal text; a fixed name without a value is empty.
-    self::assertSame('{field.field_byline} {Title} {a b} {} .', Values::fillFacts('{field.field_byline} {Title} {a b} {} {author}.', $values));
-  }
-
-  /**
    * Alternate names: ordered, plain, at most five, no repeat.
    */
   public function testAlternateNames(): void {

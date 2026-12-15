@@ -29,7 +29,7 @@ import { durationText, partNoun, plainText } from './controls';
 import { AI_USE_FROM, aiUseContents, aiUseNotYet, dayWords, nowIn, stopDay, stopPassed } from './tags';
 import { dateLocale, dateWords, itemName, trailName } from './readback';
 import { footerProfiles, hostOf, profileDrift, shipped } from './publisher';
-import { emptyWords, linkedField, shapeNeed } from './custom/sheet';
+import { detailLabel, shapeNeed } from './features';
 import type {
   FeatureFact,
   GraphNode,
@@ -114,6 +114,8 @@ export interface ChecksInput {
   home: string;
   /** The previewed entity's own address: its node ids start with it. */
   url: string;
+  /** The ids the module emits: what an item left out is never given. */
+  moduleIds: string[];
   /** The dialog's language, for the prices and dates it names. */
   ui: string;
   facts: PageFacts | null;
@@ -2451,11 +2453,11 @@ function structured(
         detail: `Search engines ask that structured data only describes what visitors can see, and pages that break this can lose their search features.${lost.length > 1 ? ` ${lost.length === 2 ? "One more isn't" : `${lost.length - 1} more aren't`} on the page either.` : ''}`,
         jump: rowJump(entry.item, node, first.text),
         // Only while the JSON-LD still holds the item the report named.
-        ...(leaveOut(effective, entry, input.url) && {
+        ...(leaveOut(effective, entry, input.url, input.moduleIds) && {
           fix: {
             label: "Leave it out until it's on the page",
-            apply: (values) => leaveOut(values, entry, input.url)?.values ?? values,
-            undo: (values) => leftOutText(leaveOut(values, entry, input.url)),
+            apply: (values) => leaveOut(values, entry, input.url, input.moduleIds)?.values ?? values,
+            undo: (values) => leftOutText(leaveOut(values, entry, input.url, input.moduleIds)),
           },
         }),
         recheck: 'Check again',
@@ -2651,6 +2653,38 @@ function handReport(input: ChecksInput, report: Resolved['schema'] | null, label
 /** What the bar says once a hand-added item is left out. */
 export const leftOutText = (done: { id: string; given: boolean } | null) =>
   !done ? '' : done.given ? `Gave the item the id ${done.id} so it can be left out.` : 'Left out until it is on the page';
+
+/** The field a link names: "field.field_score.value" is "field_score". */
+const linkedField = (name: string): string => name.replace(/^field\./, '').split('.')[0];
+
+/**
+ * A hand-added value its link left empty for the item checked: "Byline
+ * is hidden for this book review, so its author is left out." `field` names
+ * a field by its machine name; `node` a node of the module's by its short
+ * id ("the product"), for a reference to one that is not output.
+ */
+export function emptyWords(entry: { path: string; name: string; status: string }, ctx: { field(name: string): string; thing: string; rules: SearchFeatures; node?(short: string): string }): string {
+  const parts = entry.path.split('.').filter((part) => !/^\d+$/.test(part));
+  // What goes: the object the value was in ("its rating"), else the value
+  // itself ("its item reviewed").
+  const what = parts.length > 1 ? detailLabel(parts[parts.length - 2], ctx.rules).toLowerCase().split(' ').pop()! : detailLabel(parts[0] ?? 'value', ctx.rules).toLowerCase();
+  if (entry.status === 'absent') {
+    const short = `#${entry.name.split('#').pop()}`;
+    const named = ctx.node?.(short) ?? 'The item it points to';
+    return `${named.charAt(0).toUpperCase()}${named.slice(1)} isn't output here, so its ${what} is left out.`;
+  }
+  const field = /^media\./.test(entry.name) ? 'The image' : ctx.field(linkedField(entry.name));
+  switch (entry.status) {
+    case 'hidden':
+      return `${field} is hidden for this ${ctx.thing}, so its ${what} is left out.`;
+    case 'gone':
+      return `${field} is gone, so its ${what} is left out.`;
+    case 'broken':
+      return `${field} can't be read for this ${ctx.thing}, so its ${what} is left out.`;
+    default:
+      return `No ${field} for this ${ctx.thing}, so its ${what} is left out.`;
+  }
+}
 
 /**
  * The stage's one line about the page: the most serious issue of a fact

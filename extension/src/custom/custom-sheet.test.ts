@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { RULES } from '../data.test-helper';
+import { MODULE_IDS, RULES } from '../data.test-helper';
+import type { Vocabulary } from '../types';
 import { pageValue } from './CustomSheet';
 import type { Problem } from './doc';
-import { keepTab, readTab } from './drafts';
-import { notSaved, savable, withRefusal } from './problems';
+import { keepTab, readTab } from '../drafts';
+import { notSaved, problems, savable, withRefusal } from './problems';
 import { project } from './project';
-import { backLabel, detailsExample, mergeWords, restorePaste, typeChangeWords, unexpectedKeys } from './sheet';
-import type { Vocabulary } from './vocab';
+import { backLabel, detailsExample, mergeWords, namedProblems, restorePaste, typeChangeWords, unexpectedKeys, withoutClashed } from './sheet';
 
 describe('Back goes up one level at a time', () => {
   it('is named for where it goes', () => {
@@ -114,6 +114,47 @@ describe('added details merge as the server merges them', () => {
     ]);
     // An object given in place of the page's value: a clash, its other details added.
     expect(mergeWords({ '@type': 'Product', brand: 'Acme' }, { brand: { '@type': 'Brand', name: 'Acme' } }, () => 'the page').clashes).toEqual([{ path: 'brand', from: 'the page', leaf: false }]);
+  });
+});
+
+describe('advice on a value the page gives instead', () => {
+  const mode = { ids: MODULE_IDS, extend: ['WebPage'] };
+  const clashesOf = (node: Record<string, unknown>, added: Record<string, unknown>) => mergeWords(node, added, () => 'the page').clashes;
+
+  it('is left out: the note that the page gives it is enough', () => {
+    const page = { '@type': 'WebPage', url: 'https://www.example.com/oak-desk-lamp' };
+    const text = '{\n  "url": "{url}"\n}';
+    const found = problems(text, RULES, null, mode);
+    expect(found.map((one) => one.message)).toEqual(['Line 2 · url: use the full address.']);
+    expect(withoutClashed(found, clashesOf(page, { url: '{url}' }))).toEqual([]);
+  });
+
+  it('is left out on each entry of a list the page gives', () => {
+    const org = { '@type': 'Organization', sameAs: ['https://www.facebook.com/acme'], image: 'https://www.example.com/acme.png' };
+    const added = { sameAs: ['facebook.com/acme'], image: ['photo.jpg'] };
+    const found = problems(JSON.stringify(added, null, 2), RULES, null, { ids: MODULE_IDS, extend: ['Organization'] });
+    expect(found.map((one) => one.path)).toEqual([
+      ['sameAs', 0],
+      ['image', 0],
+    ]);
+    expect(withoutClashed(found, clashesOf(org, added))).toEqual([]);
+  });
+
+  it('stays inside an object the page gives: its other details are added', () => {
+    const product = { '@type': 'Product', brand: 'Acme' };
+    const added = { brand: { '@type': 'Brand', name: 'Acme', logo: 'logo.png' } };
+    const found = problems(JSON.stringify(added, null, 2), RULES, null, { ids: MODULE_IDS, extend: ['Product'] });
+    expect(withoutClashed(found, clashesOf(product, added)).map((one) => one.path)).toEqual([['brand', 'logo']]);
+  });
+});
+
+describe('a problem above a list of several items', () => {
+  it('names its item: by its @id, else by its place', () => {
+    const items = [{ '@type': 'Thing', '@id': '#a', name: 'A' }, { '@type': 'Thing', '@id': '#b', image: 'photo.jpg' }, { '@type': 'Thing', url: 'oak.example' }];
+    const named = namedProblems(problems(JSON.stringify(items, null, 2), RULES, null, { ids: MODULE_IDS }), items);
+    expect(named.map((one) => one.words)).toEqual(['#b · image: use the full address.', 'Item 3 · url: use the full address.']);
+    // One item: nothing to tell apart.
+    expect(namedProblems(problems(JSON.stringify(items[1]), RULES, null, { ids: MODULE_IDS }), items[1])[0].words).toBe('Use the full address.');
   });
 });
 

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { RULES, britishDates } from '../data.test-helper';
 import type { ExpectsSpec, Verdict } from '../types';
 import { sentence } from './project';
-import { appendItem, asItem, emptyWords, limitLine, listTags, shapeNeed, typedPaths } from './sheet';
+import { wholeName } from './Row';
+import { appendItem, asItem, limitLine, listTags, typedPaths } from './sheet';
 
 describe('hand-added items are listed as sentences', () => {
   britishDates();
@@ -14,6 +15,19 @@ describe('hand-added items are listed as sentences', () => {
 
   it('dates read as dates', () => {
     expect(sentence({ '@type': 'Book', name: '2026-12-04T10:00' }, RULES)).toBe('4 December 2026, 10:00, a book.');
+  });
+
+  it('values read as the page outputs them: only a whole field or media name is filled', () => {
+    const fields = [{ name: 'field_byline', label: 'Byline', value: 'Mia Virtanen', kinds: ['text'] }];
+    const say = (name: string) => sentence({ '@type': 'Thing', name }, RULES, undefined, (value) => wholeName(value, fields));
+    expect(say('{title} reviews')).toMatch(/^\{title\} reviews/);
+    expect(say('By {field.field_byline}')).toMatch(/^By \{field\.field_byline\}/);
+    expect(say('{field.field_byline}')).toMatch(/^Mia Virtanen/);
+    expect(say('{field.a.b.c}')).toMatch(/^\{field\.a\.b\.c\}/);
+    expect(say('{field.Byline}')).toMatch(/^\{field\.Byline\}/);
+    // A whole media name gives no text: the sentence skips it.
+    expect(say('{media.0b6e4c1a-6f1e-4f0e-9a51-2a4b8f9d3c10}')).not.toMatch(/media/);
+    expect(wholeName('{media.0b6e4c1a-6f1e-4f0e-9a51-2a4b8f9d3c10}', fields)).toBe('');
   });
 
   it('tags Main, Left out and Not saved', () => {
@@ -39,31 +53,21 @@ describe('hand-added items are listed as sentences', () => {
 describe('a need says what its value must look like', () => {
   const needs = (path: string, expects: ExpectsSpec): Verdict => ({ feature: 'review-snippet', node: null, verdict: 'needs', missing: [{ path, expects }] });
 
-  it('an author given only as a name: one wording, and Make it a person', () => {
+  it('an author given only as a name: Make it a person', () => {
     const verdict = needs('author', 'item:Person|Organization');
-    expect(shapeNeed(verdict, RULES)).toBe('Needs author as a person or organization');
     const fix = asItem(verdict, { '@type': 'Review', author: 'Mia Virtanen' });
     expect(fix).toEqual({ label: 'Make it a person', path: ['author'], value: { '@type': 'Person', name: 'Mia Virtanen' } });
     // The item reviewed as an organization.
     const reviewed = needs('itemReviewed', 'item:Organization');
-    expect(shapeNeed(reviewed, RULES)).toBe('Needs item reviewed as an organization');
     expect(asItem(reviewed, { itemReviewed: 'Acme Logistics' })?.label).toBe('Make it an organization');
     // Nothing to wrap: no fix.
     expect(asItem(verdict, { '@type': 'Review' })).toBeNull();
   });
 });
 
-describe('what a translation copies, and what a link left empty', () => {
+describe('what a translation copies', () => {
   it('marks typed text to translate, never addresses, ids, codes, numbers or links', () => {
     const data = [{ '@type': 'Review', '@id': '#r', name: 'Great desk', url: 'https://example.com', reviewBody: 'Sturdy.', itemCondition: 'NewCondition', ratingValue: '4.5', author: { '@type': 'Person', name: '{field.field_byline}' } }];
     expect(typedPaths(data)).toEqual(['0/name', '0/reviewBody']);
-  });
-
-  it('a review without a score', () => {
-    expect(emptyWords({ path: 'reviewRating.ratingValue', name: 'field_score', status: 'empty' }, { field: () => 'Score', thing: 'book review', rules: RULES })).toBe('No Score for this book review, so its rating is left out.');
-    expect(emptyWords({ path: 'author.name', name: 'field_byline', status: 'hidden' }, { field: () => 'Byline', thing: 'book review', rules: RULES })).toBe('Byline is hidden for this book review, so its author is left out.');
-    // As the server names them: the field with its prefix, a node by its address.
-    expect(emptyWords({ path: 'reviewRating.ratingValue', name: 'field.field_score', status: 'empty' }, { field: (name) => (name === 'field_score' ? 'Score' : name), thing: 'book review', rules: RULES })).toBe('No Score for this book review, so its rating is left out.');
-    expect(emptyWords({ path: 'itemReviewed', name: 'https://site.example/node/92#primary', status: 'absent' }, { field: (name) => name, thing: 'page', rules: RULES, node: () => 'the product' })).toBe("The product isn't output here, so its item reviewed is left out.");
   });
 });

@@ -902,17 +902,17 @@ references, as `canvas_metatag_post_update_reserve_breadcrumb` stores it. The
 text is stored as written, never re-encoded.
 
 On output (`SchemaGraph::preparer()`), `#name` ids are put on `{url}` except
-the short ids of the site's own items, which point at `{home}`; fixed names
-(`{title}` …) are filled anywhere in a text (`Values::fillFacts()`); a whole
-value `{field.‹name›}` or `{field.‹name›.‹name›}` is filled through `Sources`
-for the item being output (`Resolver::fill()`: dates in the site's zone with
-their offset, a number only where the name expects one, an absolute address
-only where the name expects one, text cut at 5,000 characters at a word; filled
-text that starts with a refused scheme is broken, as typed text would be
-refused), and `{media.‹uuid›}` with the file's public address; a
-fill that gives nothing leaves out the value, an object left with only its
-type, id and rating bounds, an emptied list, and an item left with only its
-type and id, each reported in `empty`. A nested reference to one of ours
+the short ids of the site's own items, which point at `{home}`; other brace
+text is output as written; a whole value `{field.‹name›}` or
+`{field.‹name›.‹name›}` is filled through `Sources` for the item being output
+(`Resolver::fill()`: dates in the site's zone with their offset, a number only
+where the name expects one, an absolute address only where the name expects
+one, text cut at 5,000 characters at a word; filled text that starts with a
+refused scheme is broken, as typed text would be refused), and
+`{media.‹uuid›}` with the file's public address; a fill that gives nothing
+leaves out the value, an object left with only its type, id and rating
+bounds, an emptied list, and an item left with only its type and id, each
+reported in `empty`. A nested reference to one of ours
 becomes a bare `{"@id": ...}`, or is removed and reported when that node is
 not in the graph. Added details merge into our nodes per leaf
 (`SchemaGraph::merge()`): objects at any depth, list selectors `offers[*]` and
@@ -1763,10 +1763,10 @@ each row names the test that fails when it changes.
 | `ShippedConfigTest` (submodule) | the shipped prompt types, prompts and permission text | PHPUnit (unit) |
 | `SourcesTreeTest` (`canvas_metatag_canvas_contract`), `ComponentBudgetTest` | what renders on a page (template, an item's own slots, each from its own field, a page, the template's draft in previews, its chrome only when asked for (a variant or legacy regions, as published), no disabled template), versions, values by the account rule, images through their file, personalization, a component that throws, a per-user value, usage; 20 instances read warm within the budget | PHPUnit (kernel) |
 | `ExtendMergeTest`, `ModuleIdsTest`, `CustomFillTest`, `VocabularyTest`, `VocabularyRouteTest` | added details merged per leaf with clashes and selectors, the hand-added main thing; the module id list and short ids; whole-value fills and what an empty one leaves out; the trimmed schema.org vocabulary, its command, route and status line; `ValuesTest::testSharedFixtures` and `SearchFeaturesTest::testSharedFixtures` run `tests/fixtures/custom/` and `tests/fixtures/features/` | PHPUnit (unit, kernel) |
-| `extension/src/custom/*.test.ts`, `features.test.ts` (vitest) | the same red set as the server, one text edited by Form without moving other bytes (a property test), paste clean-up, problems with their line, path and fix, the same verdicts as the server; the sheet's pure parts: Back's names and tab memory, type search and its steering, rows (numbers while typed, zone offsets, positions), the reference menu and moving an item to its own, the item list, the caret line, the vocabulary | `npm run verify` |
-| `tests/e2e/custom-form.spec.ts` | an employer rating built with the keyboard only, Form ⇄ JSON with no byte change, the sheet's levels and Back to Output, Undo of a removal, a paste in Form; axe at 600 and 350 px tall and in a narrow frame | Playwright (`coupled`) |
+| `extension/src/custom/*.test.ts`, `features.test.ts` (vitest) | the same red set as the server, random Form edits that move no other byte (a property test), paste clean-up, problems with their line, path and fix, the same verdicts as the server; the sheet's pure parts: Back's names and tab memory, type search and its steering, rows (numbers while typed, zone offsets, positions), the reference menu and moving an item to its own, the item list, the caret line, the vocabulary | `npm run verify` |
+| `tests/e2e/custom-form.spec.ts` | an employer rating built with the keyboard only, Form ⇄ JSON with no byte change, the sheet's levels and Back to Output, Undo of a removal, a paste in Form; the sheets' code fetched once, on first opening, and a sheet whose code can't load; axe at 600 and 350 px tall and in a narrow frame | Playwright (`coupled`) |
 | `scripts/vocabulary-lint.php` (CI `vocabulary-lint`) | every type and name in the registry, the rules file (its `expects` too) and the graph fixtures is schema.org's, on the pinned release | CI |
-| `extension/src/*.test.ts` (vitest) | model rules mirror PHP (same fixtures), the write loop, pending storage, checks (verdict rows, parity with the page, hand-added items, what a node left out), the read-back, kinds, API client, host adapter parsing; `coverage.test.ts` (every offered detail has a control), `controls.test.ts` (controls by shape, durations, the hours grammar, pickers, group lines) | `npm run verify` |
+| `extension/src/*.test.ts` (vitest) | model rules mirror PHP (same fixtures), the write loop, pending storage, the hand-added sheet's draft store (`drafts.test.ts`), one JSON text set one value at a time without moving other bytes (`json.test.ts`), checks (verdict rows, parity with the page, hand-added items, what a node left out), the read-back, kinds, API client, host adapter parsing; `coverage.test.ts` (every offered detail has a control), `controls.test.ts` (controls by shape, durations, the hours grammar, pickers, group lines) | `npm run verify` |
 | `FontsTest`, `ShareTextTest`, `ShareLayoutTest`, `ShareCardTest`, `ShareImageTest`, `ShareLabelTest` | the bundled fonts and their coverage files; cleaning, Arabic forms, right-to-left order; title steps, breaks and cuts, and `testReferenceLayouts` against `tests/fixtures/share-cards/layout.json`; colour, contrast and marks; photo treatments and encoding; the small line. Drawing tests require `imagettftext` | PHPUnit (unit) |
 | `CardInputTest`, `ShareRouteTest`, `ShareRouteFunctionalTest`, `SharePreviewTest`, `ShareRequirementsTest`, `ShareUpdateTest`, `PageTextTest`, `CanvasPlaceholderTest` | what changes a card's address; the routes (404s, redirects, a forged host, one render, failures), deletion; through the front controller; draft previews and samples; the status report; the upgrade; a page's own text and its index; Canvas's placeholder label (contract group) | PHPUnit (kernel, functional) |
 | Playwright `host-contract` | every Canvas internal of section 11 in the real editor | runs first |
@@ -1909,6 +1909,13 @@ extension/src/checks.ts           the Checks tab's rules
 extension/src/App.tsx             lifecycle: load, follow the editor,
                                   save timer, flush, session storage
 extension/src/components/         one file per tab and shared fields
+extension/src/custom/             the hand-added JSON-LD sheets: their own
+                                  chunk, which App.tsx alone loads; nothing
+                                  outside imports it; frozen for 1.0
+                                  (decisions.md item 22)
+extension/budget.json             what the dialog downloads, gzipped: the
+                                  budgets check-patterns.mjs holds, and why
+                                  each was raised
 modules/canvas_metatag_ai/        suggestions; prompts in config/install
                                   (Prompt Library), fixed tail in
                                   Assistant.php

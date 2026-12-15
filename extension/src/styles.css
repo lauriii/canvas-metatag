@@ -3441,9 +3441,10 @@ button.seo-row > .seo-row-value {
 .seo-sheet-header[data-scrolled] {
   box-shadow: 0 1px 0 var(--seo-line);
 }
+/* Clear of Back's focus ring, which reaches 4 px out. */
 .seo-sheet-header h2 {
   min-width: 0;
-  margin: 0;
+  margin: 0 0 0 4px;
   overflow: hidden;
   font-size: 14px;
   font-weight: 600;

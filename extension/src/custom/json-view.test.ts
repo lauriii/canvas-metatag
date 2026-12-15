@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import rules from '../../../data/search-features.json';
+import { MODULE_IDS } from '../data.test-helper';
 import type { SearchFeatures } from '../types';
 import { caretWords } from './JsonView';
 import { problems } from './problems';
 import { commitOf } from './sheet';
+
+const MODE = { ids: MODULE_IDS };
 
 const R = rules as unknown as SearchFeatures;
 
@@ -39,10 +42,10 @@ describe('the JSON box explains the value under the caret', () => {
 describe('the box commits on blur or Ctrl/Cmd+Enter', () => {
   it('a red problem blocks the commit: the text is kept as a draft, never sent', () => {
     const broken = TEXT.replace('4.2,', '4.2');
-    expect(commitOf(broken, problems(broken, R, null), TEXT)).toBe('draft');
+    expect(commitOf(broken, problems(broken, R, null, MODE), TEXT)).toBe('draft');
     // Advice never blocks; an unchanged text does nothing.
     const advice = TEXT.replace('"Acme Logistics"', '"Acme Logistics", "url": "acme.example"');
-    expect(commitOf(advice, problems(advice, R, null), TEXT)).toBe('store');
-    expect(commitOf(TEXT, problems(TEXT, R, null), TEXT)).toBe('same');
+    expect(commitOf(advice, problems(advice, R, null, MODE), TEXT)).toBe('store');
+    expect(commitOf(TEXT, problems(TEXT, R, null, MODE), TEXT)).toBe('same');
   });
 });

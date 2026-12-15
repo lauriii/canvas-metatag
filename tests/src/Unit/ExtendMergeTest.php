@@ -32,7 +32,6 @@ final class ExtendMergeTest extends UnitTestCase {
       'description' => 'A desk.',
       'timezone' => 'Europe/Helsinki',
       'identity' => ['kind' => 'organization', 'name' => 'Example', 'same_as' => []],
-      'facts' => ['title' => 'Oak desk'],
     ], $schema, static fn (array $value): mixed => $value['text'] ?? ['title' => 'Oak desk'][$value['fact'] ?? ''] ?? NULL);
   }
 
@@ -229,6 +228,23 @@ final class ExtendMergeTest extends UnitTestCase {
     SchemaGraph::merge($node, ['offers' => ['@type' => 'Offer']], '#primary', [], NULL, $report);
     self::assertSame('Offer', $node['offers']['@type']);
     self::assertSame(['#primary offers'], $report['type_added']);
+  }
+
+  /**
+   * Brace text in added details is output as written: all nine old names.
+   */
+  public function testBracesStayText(): void {
+    $names = '{title} {description} {site} {sep} {url} {author} {published} {modified} {image}';
+    $result = self::build([
+      'type' => 'Product',
+      'props' => ['offers_price' => ['text' => '89'], 'offers_priceCurrency' => ['text' => 'EUR']],
+      'extend' => [
+        '#primary' => json_encode(['alternateName' => '{site} {sep} {title}', 'disambiguatingDescription' => $names]),
+      ],
+    ]);
+    $node = self::node($result, self::URL . '#primary');
+    self::assertSame('{site} {sep} {title}', $node['alternateName']);
+    self::assertSame($names, $node['disambiguatingDescription']);
   }
 
   /**

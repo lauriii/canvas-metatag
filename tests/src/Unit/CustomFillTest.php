@@ -38,7 +38,6 @@ final class CustomFillTest extends UnitTestCase {
       'url' => 'https://www.example.com/reviews/orchard',
       'scope' => 'template',
       'identity' => ['kind' => 'organization', 'name' => 'Example', 'same_as' => []],
-      'facts' => ['title' => 'The Quiet Orchard'],
       'fill' => static function (string $name, string $expects) use ($fields, &$asked): array {
         $asked[$name] = $expects;
         return $fields[$name] ?? ['broken', NULL];
@@ -67,7 +66,7 @@ final class CustomFillTest extends UnitTestCase {
     self::assertSame(4.5, $item['reviewRating']['ratingValue']);
     self::assertSame('By {field.field_byline}', $item['name']);
     self::assertSame(['@type' => 'Person', 'name' => 'Mia Virtanen'], $item['author']);
-    self::assertSame('The Quiet Orchard', $item['headline']);
+    self::assertSame('{title}', $item['headline']);
     // "42" from a text field stays text.
     self::assertSame('42', $item['identifier']);
     self::assertSame('https://www.example.com/files/orchard.jpg', $item['image']);

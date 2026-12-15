@@ -2,11 +2,11 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-import { type ChecksInput, QUIET, checks, countIssues, dateOnPage, identityGaps, isOwnNode, normal, normalDates, notYetText, proofWords, rankImages, timeOnPage, verdictText } from './checks';
+import { type ChecksInput, QUIET, checks, countIssues, dateOnPage, emptyWords, identityGaps, isOwnNode, normal, normalDates, notYetText, proofWords, rankImages, timeOnPage, verdictText } from './checks';
 import { setDateLocale } from './readback';
 import policyFile from '../../data/head-tag-policy.json';
 import vagueFile from '../../data/vague-words.json';
-import { EMPTY_SCHEMA, REGISTRY, RULES, britishDates } from './data.test-helper';
+import { EMPTY_SCHEMA, MODULE_IDS, REGISTRY, RULES, britishDates } from './data.test-helper';
 import { cascade, imageSize, merge, source, texts as textsOf } from './model';
 import type {
   BrokenLink,
@@ -165,6 +165,7 @@ function input(setup: Setup = {}): ChecksInput {
     texts: textsOf(effective, textOf(lookup), '|', undefined, setup.home ? { site: facts.site, site_name: setup.home.info?.site_name ?? HOME_INFO.site_name, slogan: setup.home.slogan ?? '', names: [], words: vagueOf(langcode) } : null),
     lookup,
     separator: '|',
+    moduleIds: MODULE_IDS,
     resolved:
       setup.resolved === null
         ? null
@@ -3423,5 +3424,15 @@ describe('profile drift (describe-the-publisher)', () => {
     // A followed link that is gone now ships nothing.
     expect(identityGaps(site, 'Example', true, []).map((gap) => gap.field)).toContain('identity.same_as');
     expect(find({ input: { publisher: [footer], can: { target: true, site: true }, site } }, 'identity-incomplete')?.message ?? '').not.toContain('profile');
+  });
+});
+
+describe('what a link left empty', () => {
+  it('a review without a score', () => {
+    expect(emptyWords({ path: 'reviewRating.ratingValue', name: 'field_score', status: 'empty' }, { field: () => 'Score', thing: 'book review', rules: RULES })).toBe('No Score for this book review, so its rating is left out.');
+    expect(emptyWords({ path: 'author.name', name: 'field_byline', status: 'hidden' }, { field: () => 'Byline', thing: 'book review', rules: RULES })).toBe('Byline is hidden for this book review, so its author is left out.');
+    // As the server names them: the field with its prefix, a node by its address.
+    expect(emptyWords({ path: 'reviewRating.ratingValue', name: 'field.field_score', status: 'empty' }, { field: (name) => (name === 'field_score' ? 'Score' : name), thing: 'book review', rules: RULES })).toBe('No Score for this book review, so its rating is left out.');
+    expect(emptyWords({ path: 'itemReviewed', name: 'https://site.example/node/92#primary', status: 'absent' }, { field: (name) => name, thing: 'page', rules: RULES, node: () => 'the product' })).toBe("The product isn't output here, so its item reviewed is left out.");
   });
 });

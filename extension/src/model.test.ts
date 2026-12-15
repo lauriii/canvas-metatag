@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import textCases from '../../tests/fixtures/text-cases.json';
 import vagueFile from '../../data/vague-words.json';
 import { ApiError } from './api';
-import { EMPTY_SCHEMA, REGISTRY, RULES, britishDates } from './data.test-helper';
+import { EMPTY_SCHEMA, MODULE_ID_ANCHORS, MODULE_IDS, REGISTRY, RULES, britishDates } from './data.test-helper';
 import type { EditorToken } from './host';
 import {
   type HomeTitle,
@@ -35,7 +35,6 @@ import {
   currencyChoices,
   dateText,
   diff,
-  dirOf,
   draftPayload,
   fieldNames,
   footer,
@@ -171,6 +170,7 @@ const target = (over: Partial<Target> = {}): Target => ({
 
 const payload = (over: Partial<StatePayload> = {}): StatePayload => ({
   ui: 'en',
+  module_ids: MODULE_ID_ANCHORS,
   registry: REGISTRY,
   search_features: RULES,
   langcode: 'en',
@@ -615,16 +615,6 @@ describe('measure, truncate and the meter', () => {
     expect(truncate('one two three', 100, 'f', fake)).toBe('one two…');
     expect(truncate('abcdefghijkl', 50, 'f', fake)).toBe('abcd…');
     expect(truncate('one two three', 100, 'f', null)).toBe('one two three');
-  });
-
-  it('dirOf() finds the direction dir="auto" gives', () => {
-    // cspell:ignore مرحبا שלום
-    expect(dirOf('مرحبا')).toBe('rtl');
-    // Digits and punctuation are skipped, as dir="auto" skips them.
-    expect(dirOf('2026: שלום')).toBe('rtl');
-    expect(dirOf('\u{1E900}')).toBe('rtl');
-    expect(dirOf('Hello مرحبا')).toBe('ltr');
-    expect(dirOf('')).toBe('ltr');
   });
 
   it('previewNote(): one "not" in the caption, both in the ⓘ', () => {
@@ -2159,20 +2149,22 @@ describe('footer and strips', () => {
   it('leaves out a hand-added item, giving it an id first', () => {
     const faq = { '@type': 'FAQPage', name: 'Questions' };
     const base = 'https://example.com/plans';
-    const left = leaveOut({ schema: { custom: JSON.stringify([faq, { '@type': 'FAQPage', '@id': '#faqpage' }]) } }, { item: 0, id: null, type: 'FAQPage' }, base)!;
+    const left = leaveOut({ schema: { custom: JSON.stringify([faq, { '@type': 'FAQPage', '@id': '#faqpage' }]) } }, { item: 0, id: null, type: 'FAQPage' }, base, MODULE_IDS)!;
     expect(left).toMatchObject({ id: '#faqpage-2', given: true });
     expect(JSON.parse(left.values.schema!.custom!)[0]).toEqual({ '@id': '#faqpage-2', ...faq });
     expect(left.values.schema!.skip).toEqual(['#faqpage-2']);
     // With an id: listed as written, the JSON-LD unchanged.
     const custom = JSON.stringify({ '@type': 'FAQPage', '@id': '#faq' });
-    expect(leaveOut({ schema: { custom } }, { item: 0, id: `${base}#faq`, type: 'FAQPage' }, base)).toEqual({ values: { schema: { custom, skip: ['#faq'] } }, id: '#faq', given: false });
-    expect(leaveOut({ schema: { custom: 'not json' } }, { item: 0, id: null, type: 'FAQPage' }, base)).toBeNull();
+    expect(leaveOut({ schema: { custom } }, { item: 0, id: `${base}#faq`, type: 'FAQPage' }, base, MODULE_IDS)).toEqual({ values: { schema: { custom, skip: ['#faq'] } }, id: '#faq', given: false });
+    expect(leaveOut({ schema: { custom: 'not json' } }, { item: 0, id: null, type: 'FAQPage' }, base, MODULE_IDS)).toBeNull();
     // An unsent edit moved the items: the one the report named is found by
     // its id, and one without an id is never mistaken for another.
     const moved = JSON.stringify([{ '@type': 'Product', '@id': '#p' }, { '@type': 'FAQPage', '@id': '#faq' }]);
-    expect(leaveOut({ schema: { custom: moved } }, { item: 0, id: `${base}#faq`, type: 'FAQPage' }, base)?.id).toBe('#faq');
-    expect(leaveOut({ schema: { custom: JSON.stringify([{ '@type': 'Product' }, faq]) } }, { item: 0, id: null, type: 'FAQPage' }, base)).toBeNull();
-    expect(leaveOut({ schema: { custom: moved } }, { item: 0, id: `${base}#gone`, type: 'FAQPage' }, base)).toBeNull();
+    expect(leaveOut({ schema: { custom: moved } }, { item: 0, id: `${base}#faq`, type: 'FAQPage' }, base, MODULE_IDS)?.id).toBe('#faq');
+    expect(leaveOut({ schema: { custom: JSON.stringify([{ '@type': 'Product' }, faq]) } }, { item: 0, id: null, type: 'FAQPage' }, base, MODULE_IDS)).toBeNull();
+    expect(leaveOut({ schema: { custom: moved } }, { item: 0, id: `${base}#gone`, type: 'FAQPage' }, base, MODULE_IDS)).toBeNull();
+    // Never one of the module's ids.
+    expect(leaveOut({ schema: { custom: JSON.stringify({ '@type': 'Identity' }) } }, { item: 0, id: null, type: 'Identity' }, base, MODULE_IDS)?.id).toBe('#identity-2');
   });
 });
 

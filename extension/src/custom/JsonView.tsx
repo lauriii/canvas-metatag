@@ -9,10 +9,11 @@
 import { type KeyboardEvent, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Btn } from '../components/ui';
 import { CopyButton } from '../components/Output';
+import { detailLabel } from '../features';
 import type { SearchFeatures } from '../types';
 import { format, lineOf, offsetOfLine, pathAt, shownPath, type Problem } from './doc';
 import { describeExpects, linkOf } from './Row';
-import { detailLabel, expectsOf, typesOf } from './project';
+import { expectsOf, typesOf } from './project';
 import { CUSTOM_MAX } from './validate';
 
 const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);

@@ -1,7 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { syntax } from './doc';
+import { MODULE_IDS } from '../data.test-helper';
 import { check, type Mode } from './validate';
+
+const MODE = { ids: MODULE_IDS };
 
 interface Case {
   name: string;
@@ -13,7 +16,7 @@ interface Case {
   message?: string;
   item?: number;
   path?: string;
-  mode?: Mode;
+  mode?: Partial<Mode>;
 }
 
 const dir = new URL('../../../tests/fixtures/custom/', import.meta.url);
@@ -23,7 +26,7 @@ const cases = readdirSync(dir).flatMap((file) =>
 
 describe('the red set is the server’s (tests/fixtures/custom, ValuesTest::testSharedFixtures)', () => {
   it.each(cases)('%s', (_, one) => {
-    const checked = check(one.input, one.mode ?? {});
+    const checked = check(one.input, { ...MODE, ...one.mode });
     if (one.accepted) {
       expect(checked.error).toBeNull();
       expect(checked.text).toBe(one.stored === false ? null : (one.text ?? one.input.trim()));
@@ -45,15 +48,15 @@ describe('what the server never sees', () => {
     const items = Array.from({ length: 10 }, (_, n) => ({ '@type': 'Thing', name: 'x'.repeat(3100), n }));
     const formatted = JSON.stringify(items, null, 2).replace(/"n"/g, `${' '.repeat(900)}"n"`);
     expect(formatted.length).toBeGreaterThan(40000);
-    const checked = check(formatted);
+    const checked = check(formatted, MODE);
     expect(checked.error).toBeNull();
     expect(checked.size).toBeLessThan(32768);
   });
 
   it('refuses an absolute id of the site’s own items', () => {
-    expect(check('{"@type": "Organization", "@id": "https://example.com/#identity"}', { origin: 'https://example.com' }).error?.message).toBe(
+    expect(check('{"@type": "Organization", "@id": "https://example.com/#identity"}', { ...MODE, origin: 'https://example.com' }).error?.message).toBe(
       '“https://example.com/#identity” is made by this page. Use Add details, or give the item another @id.',
     );
-    expect(check('{"@type": "Organization", "@id": "https://other.example/#identity"}', { origin: 'https://example.com' }).error).toBeNull();
+    expect(check('{"@type": "Organization", "@id": "https://other.example/#identity"}', { ...MODE, origin: 'https://example.com' }).error).toBeNull();
   });
 });

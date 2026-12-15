@@ -1,4 +1,3 @@
-import type { Vocabulary } from './custom/vocab';
 import type { EditorToken, HostContext } from './host';
 import type {
   MediaPage,
@@ -11,6 +10,7 @@ import type {
   StatePayload,
   SuggestRequest,
   TextSuggestions,
+  Vocabulary,
 } from './types';
 
 /** The stable codes of the server, plus `network` for anything without one. */

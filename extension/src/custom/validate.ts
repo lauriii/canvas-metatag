@@ -24,14 +24,13 @@ export interface Checked {
 }
 
 export interface Mode {
+  /** The ids the module emits: the state's `module_ids`. */
+  ids: string[];
   /** Added details to a node of these types. */
   extend?: string[];
   /** The site's public base: an absolute id on it is checked too. */
   origin?: string | null;
 }
-
-/** The ids the module emits (served in /state as `module_ids`). */
-export const MODULE_IDS = ['identity', 'logo', 'website', 'return-policy', 'webpage', 'primaryimage', 'primary', 'group', 'breadcrumb'];
 
 export const CUSTOM_MAX = 32768;
 export const CUSTOM_RAW_MAX = 65536;
@@ -59,7 +58,7 @@ export function isHttpUrl(url: string): boolean {
 }
 
 /** Whether a hand-added item's @id is one of the module's. */
-export function reserved(id: string, origin?: string | null, ids: string[] = MODULE_IDS): boolean {
+export function reserved(id: string, origin: string | null | undefined, ids: string[]): boolean {
   let name: string | null = null;
   if (id.startsWith('#')) {
     name = id.slice(1);
@@ -179,7 +178,7 @@ function walk(value: unknown, depth: number, at: (string | number)[], role: 'ite
 }
 
 /** Checks a hand-added text, or added details, as the server will. */
-export function check(input: string, mode: Mode = {}, ids: string[] = MODULE_IDS): Checked {
+export function check(input: string, mode: Mode): Checked {
   const result: Checked = { text: null, data: undefined, size: 0, error: null };
   const fail = (message: string, item = 0, path = ''): Checked => ({ ...result, text: null, error: { message, item, path } });
   // As the server trims: spaces and byte order marks, not every space.
@@ -234,7 +233,7 @@ export function check(input: string, mode: Mode = {}, ids: string[] = MODULE_IDS
     }
     const id = node['@id'];
     if (!mode.extend && typeof id === 'string') {
-      if (reserved(id, mode.origin, ids)) {
+      if (reserved(id, mode.origin, mode.ids)) {
         // The breadcrumb trail's id is kept on every page, also where the
         // page has no trail (front page, top-level), and has no details to add.
         return fail(

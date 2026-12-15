@@ -8,9 +8,9 @@
  * "What this page is", a type the page already is to Add details, and a
  * page type to making the page itself that type.
  */
-import type { Registry, SearchFeatures } from '../types';
+import type { Registry, SearchFeatures, Vocabulary } from '../types';
 import { aType, typeLabel } from './project';
-import { score, type Vocabulary } from './vocab';
+import { score } from './vocab';
 
 /** Where a choice leads instead of a new item. */
 export type Steer =

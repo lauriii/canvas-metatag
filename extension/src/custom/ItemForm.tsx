@@ -9,14 +9,14 @@
 import { CheckCircledIcon, ChevronDownIcon, DotFilledIcon, ExclamationTriangleIcon, InfoCircledIcon } from '@radix-ui/react-icons';
 import { DropdownMenu, Switch } from '@radix-ui/themes';
 import { Fragment, type ReactNode, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { kinds } from '../features';
-import type { ExpectsSpec, SearchFeatures, Verdict } from '../types';
+import { detailLabel, kinds } from '../features';
+import type { ExpectsSpec, SearchFeatures, Verdict, Vocabulary } from '../types';
 import { Btn as UiBtn } from '../components/ui';
 import type { Path, Problem } from './doc';
 import { Btn, controlOf, describeExpects, type LinkField, linkOf, Row } from './Row';
-import { aType, detailLabel, expectsOf, project, sentence, typeLabel, typeNote, typesOf, type Band, type Item, type RowSpec } from './project';
+import { aType, expectsOf, project, sentence, typeLabel, typeNote, typesOf, type Band, type Item, type RowSpec } from './project';
 import { itemTypeOf, type Target } from './sheet';
-import { detailsOf, score, type Vocabulary } from './vocab';
+import { detailsOf, score } from './vocab';
 
 export type { Target };
 

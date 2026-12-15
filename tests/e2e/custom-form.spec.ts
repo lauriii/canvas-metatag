@@ -575,3 +575,83 @@ test("Output's Add your own JSON-LD opens by keyboard with focus in the sheet", 
   await page.keyboard.press('Enter');
   await expect(sheet(frame, UI.schema.ownJsonLd).getByRole('combobox', { name: 'What is it?' })).toBeFocused();
 });
+
+test("the sheet's code loads when first opened", async ({ page }) => {
+  await writeDraft(page, `canvas_page/${ID}`, `layout/canvas_page/${ID}`, {
+    schema: { custom: JSON.stringify({ '@type': 'Book', '@id': '#book', name: 'The Quiet Orchard' }, null, 2) },
+  });
+  const fetched: string[] = [];
+  page.on('request', (request) => {
+    if (/\/CustomSheet-[^/]*\.js(\?.*)?$/.test(request.url())) fetched.push(request.url());
+  });
+  await openPage(page, ID);
+  const frame = await openSeo(page);
+  // Every view of the dialog, Output included: the sheet's code stays where it is.
+  for (const name of [UI.tab.social, UI.tab.schema, UI.tab.search, UI.tab.schema]) {
+    await tab(frame, name).click();
+    await expect(tab(frame, name)).toHaveAttribute('aria-selected', 'true');
+  }
+  await button(frame, UI.schema.code).click();
+  const output = sheet(frame, 'Output');
+  await expect(output.getByRole('button', { name: UI.schema.ownJsonLd, exact: true })).toBeVisible();
+  expect(fetched).toEqual([]);
+  // Opened: fetched once, and the sheet opens as it always does.
+  await output.getByRole('button', { name: UI.schema.ownJsonLd, exact: true }).click();
+  const own = sheet(frame, UI.schema.ownJsonLd);
+  await expect(own.getByRole('heading', { name: 'Book', level: 3 })).toBeVisible();
+  await expect.poll(() => focusInSheet(frame)).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(own).toHaveCount(0);
+  // The page's details: the same code, never fetched again.
+  await output.getByRole('button', { name: 'Add details to this page', exact: true }).click();
+  await expect(sheet(frame, 'Add details to this page')).toBeVisible();
+  await expect.poll(() => focusInSheet(frame)).toBe(true);
+  expect(fetched).toHaveLength(1);
+  await writeDraft(page, `canvas_page/${ID}`, `layout/canvas_page/${ID}`, {});
+});
+
+test("a sheet that can't load says so", async ({ page }) => {
+  // The sheet's chunk is gone (a module updated while the editor was open,
+  // or the network): every fetch of it fails.
+  await page.route(/\/CustomSheet-[^/]*\.js(\?.*)?$/, (route) => route.abort());
+  await openPage(page, ID);
+  const frame = await openSeo(page);
+  await tab(frame, UI.tab.schema).click();
+  await button(frame, UI.schema.code).click();
+  const opener = sheet(frame, 'Output').getByRole('button', { name: 'Add details to this page', exact: true });
+  await opener.click();
+  // Named as its opener names it, with what to do, and Back to leave it.
+  const failed = sheet(frame, 'Add details to this page');
+  await expect(failed.getByRole('status')).toHaveText("This sheet couldn't load. Reload the editor.");
+  // Back is its one button, and it has focus.
+  await expect(failed.getByRole('button')).toHaveCount(1);
+  await expect(failed.getByRole('button', { name: 'Back to Output', exact: true })).toBeFocused();
+  await test.info().attach('custom-sheet-failed', { body: await page.screenshot(), contentType: 'image/png' });
+  // Escape goes back to Output, on its opener; the rest of the dialog works.
+  await page.keyboard.press('Escape');
+  await expect(failed).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  await page.keyboard.press('Escape');
+  await tab(frame, UI.tab.search).click();
+  await expect(tab(frame, UI.tab.search)).toHaveAttribute('aria-selected', 'true');
+});
+
+test('a sheet slow to load shows its header first', async ({ page }) => {
+  // The sheet's chunk takes a few seconds: long past 150 ms.
+  await page.route(/\/CustomSheet-[^/]*\.js(\?.*)?$/, async (route) => {
+    await new Promise((done) => setTimeout(done, 3000));
+    await route.continue();
+  });
+  await openPage(page, ID);
+  const frame = await openSeo(page);
+  await tab(frame, UI.tab.schema).click();
+  await button(frame, UI.schema.code).click();
+  await sheet(frame, 'Output').getByRole('button', { name: 'Add details to this page', exact: true }).click();
+  // Named as its opener names it, Back focused, and saying it is loading.
+  const details = sheet(frame, 'Add details to this page');
+  await expect(details.getByRole('status')).toHaveText('Loading…');
+  await expect(details.getByRole('button', { name: 'Back to Output', exact: true })).toBeFocused();
+  // Then the sheet itself takes its place.
+  await expect(details.getByText('Values from the page always win.')).toBeVisible();
+  await expect(details.getByText('Loading…')).toHaveCount(0);
+});

@@ -121,6 +121,10 @@ export const REGISTRY: Registry = Object.fromEntries(
 
 export const RULES = rawRules as unknown as SearchFeatures;
 
+/** The ids the module emits and what each is on, as the state route sends them (SchemaGraph::MODULE_IDS). */
+export const MODULE_ID_ANCHORS: Record<string, 'home' | 'url'> = { identity: 'home', logo: 'home', website: 'home', 'return-policy': 'home', webpage: 'url', primaryimage: 'url', primary: 'url', group: 'url', breadcrumb: 'url' };
+export const MODULE_IDS = Object.keys(MODULE_ID_ANCHORS);
+
 /** The report of a web page whose graph has nothing to say. */
 export const EMPTY_SCHEMA: Resolved['schema'] = {
   withheld: null,

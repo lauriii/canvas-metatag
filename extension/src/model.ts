@@ -7,8 +7,7 @@ import type { EditorToken, HostContext } from './host';
 import { durationText, groupLine, hoursLine, parseHours } from './controls';
 import { dateWords } from './readback';
 import { tagIdentity } from './tags';
-import { set as setJson, value as readJson } from './custom/doc';
-import { MODULE_IDS } from './custom/validate';
+import { set as setJson, value as readJson } from './json';
 import {
   type Form,
   inSentence,
@@ -402,6 +401,7 @@ export function leaveOut(
   values: SeoValues,
   entry: { item?: number; id: string | null; type: string },
   base: string,
+  moduleIds: string[],
 ): { values: SeoValues; id: string; given: boolean } | null {
   let data: unknown;
   try {
@@ -421,7 +421,7 @@ export function leaveOut(
     const base = `#${String(node['@type'] ?? 'item').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
     const taken = new Set(list.map((one) => (isObj(one) ? one['@id'] : null)));
     // Never one of the site's own ids, never one another item has.
-    const reserved = MODULE_IDS.map((name) => `#${name}`);
+    const reserved = moduleIds.map((name) => `#${name}`);
     id = base;
     for (let n = 2; taken.has(id) || reserved.includes(id); n++) {
       id = `${base}-${n}`;
@@ -638,17 +638,6 @@ export function clip(text: string, max: number): string {
   }
   return text;
 }
-
-/**
- * A text's direction from its first letter, as `dir="auto"` finds it. Engines
- * have no Bidi_Class escape, so the right-to-left scripts are listed.
- */
-export const dirOf = (text: string): 'rtl' | 'ltr' =>
-  /^\P{L}*[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Samaritan}\p{Script=Mandaic}\p{Script=Adlam}\p{Script=Hanifi_Rohingya}\p{Script=Mende_Kikakui}\p{Script=Imperial_Aramaic}\p{Script=Phoenician}\p{Script=Kharoshthi}\p{Script=Avestan}\p{Script=Old_Hungarian}]/u.test( // cspell:disable-line
-    text,
-  )
-    ? 'rtl'
-    : 'ltr';
 
 export { inSentence };
 

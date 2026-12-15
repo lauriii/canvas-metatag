@@ -7,7 +7,7 @@
  * text is never sent or stored: only the items it gives are.
  */
 import { visit } from 'jsonc-parser';
-import { MODULE_IDS, reserved } from './validate';
+import { reserved } from './validate';
 
 export interface CleanContext {
   /** The site's home address, with its trailing slash. */
@@ -18,7 +18,8 @@ export interface CleanContext {
   langcode: string;
   /** Ids the text already has, so that new ones never repeat them. */
   taken?: string[];
-  moduleIds?: string[];
+  /** The ids the module emits: the state's `module_ids`. */
+  moduleIds: string[];
 }
 
 export interface Cleaned {
@@ -63,7 +64,7 @@ export function slug(text: string): string {
 }
 
 /** A new `#id` for an item, never one of the module's or one already taken. */
-export function mint(item: Record<string, unknown>, taken: Set<string>, ids: string[] = MODULE_IDS): string {
+export function mint(item: Record<string, unknown>, taken: Set<string>, ids: string[]): string {
   const type = Array.isArray(item['@type']) ? item['@type'][0] : item['@type'];
   const name = slug(typeof item.name === 'string' && item.name.length <= 40 ? item.name : String(type ?? 'item'));
   // "c-s-lewis" has the components' prefix, so every "-2" would too.
@@ -190,7 +191,7 @@ export function clean(paste: string, ctx: CleanContext): Cleaned {
   let named = 0;
   const blank = new Map<string, string>();
   const taken = new Set<string>([...(ctx.taken ?? []), ...items.map((item) => item['@id']).filter((id): id is string => typeof id === 'string')]);
-  const moduleIds = ctx.moduleIds ?? MODULE_IDS;
+  const { moduleIds } = ctx;
   const shorten = (name: string) => {
     const next = name.replace(/^schema:/, '').replace(SCHEMA, '');
     if (next !== name) short = true;

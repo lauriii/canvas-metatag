@@ -784,6 +784,40 @@ final class CoupledHeadTest extends CanvasKernelTestBase {
   }
 
   /**
+   * Brace text in hand-added JSON-LD is output as written.
+   *
+   * Structured-data "Braces in hand-added text are text": a title name, an
+   * address name and a search action.
+   */
+  public function testHandAddedBracesAreText(): void {
+    $this->createPage([
+      'title' => 'Oak desk lamp',
+      'path' => ['alias' => '/oak-desk-lamp'],
+      'canvas_metatag' => Values::encode([
+        'schema' => [
+          'custom' => (string) json_encode([
+            ['@type' => 'Thing', '@id' => '#a', 'name' => '{title} reviews', 'url' => '{url}'],
+            [
+              '@type' => 'WebSite',
+              '@id' => '#search',
+              'potentialAction' => [
+                '@type' => 'SearchAction',
+                'target' => 'https://www.example.com/search?q={search_term_string}',
+              ],
+            ],
+          ]),
+        ],
+      ]),
+    ]);
+    $head = self::readHead($this->get('/oak-desk-lamp'));
+    self::assertSame(['Oak desk lamp | Example'], $head['titles']);
+    $nodes = array_column($head['json_ld'][0]['@graph'], NULL, '@id');
+    self::assertSame('{title} reviews', $nodes['http://localhost/oak-desk-lamp#a']['name']);
+    self::assertSame('{url}', $nodes['http://localhost/oak-desk-lamp#a']['url']);
+    self::assertSame('https://www.example.com/search?q={search_term_string}', $nodes['http://localhost/oak-desk-lamp#search']['potentialAction']['target']);
+  }
+
+  /**
    * Rows that share a name are all emitted, in order, with no Link header.
    *
    * Head-output "Repeated tags are all emitted".

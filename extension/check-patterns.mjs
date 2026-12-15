@@ -18,6 +18,9 @@ const RULES = [
   [/\.parent\b/, 'only host.ts touches the parent window', ['host.ts']],
   [/prefers-color-scheme/, 'the theme is forced to light', []],
   [/DOMParser/, 'pasted markup is read in one place, in an inert document', ['paste.ts']],
+  // Static imports, and import() of anything but the sheet, in every file:
+  // App.tsx's import('./custom/CustomSheet') is the one way in.
+  [/(?:\bfrom\s*|\bimport\s*\(?\s*)['"](?:\.\.?\/)+custom\/(?!CustomSheet['"]\s*\))/, "nothing outside custom/ imports it; the sheet is loaded with import('./custom/CustomSheet')", []],
 ];
 
 const files = (dir) =>
@@ -47,54 +50,45 @@ readFileSync('index.html', 'utf8')
       found.push(`index.html:${index + 1}: loads from another origin`);
   });
 
-// The budget of what every opening loads, gzipped: main.js and the chunks it
-// imports. 243,711 bytes before compose-values-from-fields; 256,426 after it
-// (+5.2 %, within design D10's 15 %: the composing rules in values.ts, words
-// in model.ts and checks.ts, and the composer's place in Value.tsx; the
-// editor library is its own chunk below), plus 5 KB; 263,165 after
-// strengthen-zero-config-defaults (Site › Sharing with its colour sheet, the
-// image field's source lines and the sharing checks), plus 3 KB; 266,459 with
-// read-page-components built beside it (the breadcrumb in the Schema view and
-// the search preview, the skipped component rows), plus 3 KB; 280,209 after
-// add-advanced-meta-tags and its review rounds (+5.2 %: the Advanced rows for video, image
-// search, the stop date and AI use, Site › Services, the Other tags sheet
-// with its paste review, the tag policy's mirror and four Checks rules; a
-// chunk of its own saved 2 KB and moved main.js into a shared chunk, so it
-// stays in), plus 3 KB; 283,777 after add-home-page-defaults (+1.3 %: the
-// home page rules in Checks, Site's Home page row and sheet, the home
-// captions and the other names field; the vague words come with the state,
-// one language's, not in the bundle), plus 3 KB; 290,953 after
-// describe-the-publisher (+2.5 %: the publisher's sentence and verdict lines,
-// its kind, contact and address fields, the menu that follows a component's
-// links, the site's opening hours sheet and the profile drift row), plus
-// 3 KB; 294,178 after read-address-fields (the Address fields of the link
-// menu, "Link all parts to" and the linked address's tag), plus
-// 3 KB; 297,490 after build-breadcrumbs-from-the-api (the trail's proof and
-// rows, a hand-added trail beside the page's own as "Not needed" with its
-// one-click removal, the host-only loading address), plus 3 KB. Raise it on
-// purpose, never by accident.
-const BUDGET = 297490 + 3 * 1024;
+// What the dialog downloads, gzipped, against budget.json, which says why
+// each budget is what it is. Every opening loads main.js and the chunks it
+// imports. The composer and the hand-added sheet are each one chunk, loaded
+// with import() where they are needed and never imported statically; each
+// counts the chunks it imports that the opening doesn't.
+const { budgets } = JSON.parse(readFileSync('budget.json', 'utf8'));
+const read = (file) => readFileSync(`dist/${file}`, 'utf8');
 const size = (file) => gzipSync(readFileSync(`dist/${file}`), { level: 9 }).length;
-const main = readFileSync('dist/main.js', 'utf8');
-const imported = [...main.matchAll(/from"\.\/([\w-]+\.js)"/g)].map((match) => match[1]);
-const gzipped = size('main.js') + imported.reduce((sum, file) => sum + size(file), 0);
-if (gzipped > BUDGET) {
-  found.push(`dist/main.js and its chunks: ${gzipped} bytes gzipped, over the budget of ${BUDGET}`);
+const sum = (files) => [...files].reduce((total, file) => total + size(file), 0);
+/** The chunks a file imports statically, and the chunks they import. */
+const statics = (file, seen = new Set()) => {
+  for (const [, chunk] of read(file).matchAll(/(?:from|import)"\.\/([\w-]+\.js)"/g)) {
+    if (!seen.has(chunk)) statics(chunk, seen.add(chunk));
+  }
+  return seen;
+};
+const opening = statics('main.js');
+const measured = { main: size('main.js') + sum(opening), css: size('main.css') };
+for (const [budget, name, why] of [
+  ['composer', 'Composer', 'the composer must be one chunk that main.js loads only when it is needed'],
+  ['custom', 'CustomSheet', 'the hand-added sheet must be one chunk that is loaded only when it is opened'],
+]) {
+  const lazy = ['main.js', ...opening].flatMap((file) => [...read(file).matchAll(new RegExp(`import\\("\\./(${name}-[\\w-]+\\.js)"\\)`, 'g'))].map((match) => match[1]));
+  if (lazy.length !== 1 || [...opening].some((file) => file.startsWith(`${name}-`))) {
+    found.push(`dist: ${why}`);
+    measured[budget] = 0;
+  } else {
+    measured[budget] = sum([...statics(lazy[0], new Set([lazy[0]]))].filter((file) => !opening.has(file)));
+  }
 }
-// The composer and its editor library load only where a value composes, as
-// their own chunk, never with every opening (design D10: at most 45 KB).
-const COMPOSER_BUDGET = 45 * 1024;
-const lazy = [...main.matchAll(/import\("\.\/(Composer-[\w-]+\.js)"\)/g)].map((match) => match[1]);
-if (lazy.length !== 1 || imported.some((file) => file.startsWith('Composer-'))) {
-  found.push('dist/main.js: the composer must be one chunk that main.js loads only when it is needed');
-}
-const composer = lazy.length === 1 ? size(lazy[0]) : 0;
-if (composer > COMPOSER_BUDGET) {
-  found.push(`dist/${lazy[0]}: ${composer} bytes gzipped, over the composer's budget of ${COMPOSER_BUDGET}`);
+// Every measurement has a budget, and every budget a measurement.
+for (const name of new Set([...Object.keys(budgets), ...Object.keys(measured)])) {
+  if (!(name in measured)) found.push(`budget.json: ${name} is no measurement (${Object.keys(measured).join(', ')})`);
+  else if (!(name in budgets)) found.push(`budget.json: no budget for ${name}`);
+  else if (measured[name] > budgets[name].bytes) found.push(`${name}: ${measured[name]} bytes gzipped, over its budget of ${budgets[name].bytes} in budget.json`);
 }
 
 if (found.length) {
   console.error(`Forbidden patterns:\n${found.join('\n')}`);
   process.exit(1);
 }
-console.log(`No forbidden patterns. Every opening loads ${gzipped} bytes gzipped (budget ${BUDGET}); the composer ${composer} (budget ${COMPOSER_BUDGET}).`);
+console.log(`No forbidden patterns. Gzipped bytes against their budgets: ${Object.entries(budgets).map(([name, { bytes }]) => `${name} ${measured[name]} of ${bytes}`).join(', ')}.`);
