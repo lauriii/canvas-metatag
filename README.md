@@ -13,6 +13,8 @@ itself and for sites that deliver through `canvas_headless`.
 - Drupal core 11.3 or later, PHP 8.3.
 - [Drupal Canvas](https://www.drupal.org/project/canvas). The module is
   developed and tested against Canvas 1.x-dev. Earlier releases are untested.
+- The built SEO dialog. A tagged release carries it; a `-dev` release and a
+  git checkout do not, and need `npm ci && npm run build` in `extension/`.
 
 To make share images (see "Sharing"): PHP's GD extension with FreeType, and
 public files on the server's own disk. Without them, pages share their
@@ -799,8 +801,10 @@ export default async function Page(props: Props) {
 ```
 
 The helper is
-[`examples/headless-next/canvas-head.tsx`](examples/headless-next/canvas-head.tsx).
-It is tested with the exact versions in that folder's `package.json`:
+[`examples/headless-next/canvas-head.tsx`](examples/headless-next/canvas-head.tsx)
+in the module's Git repository, quoted in full below; a release leaves
+`examples/` out. It is tested with the exact versions in that folder's
+`package.json`:
 `@drupal-canvas/headless-next` 0.8.0, `@drupal-canvas/headless` 0.11.0, the
 framework 16.4.6 and React 19.3.0.
 
@@ -1072,15 +1076,21 @@ ARCHITECTURE.md ("Known limitations and non-goals") has the technical detail.
 
 ## Development
 
-The extension is a React app in `extension/`. Its build output in
-`extension/dist/` and the asset hashes in `extension/index.html` are committed.
+The extension is a React app in `extension/`. Its build, `extension/dist/`, is
+not committed: a checkout from git needs `npm ci && npm run build` in
+`extension/` before the editor offers the dialog, and the status report says so
+until then. The PHPUnit tests do not need the build.
 
 ```bash
 cd extension
-npm install
+npm ci
 npm run verify   # Type check, unit tests, forbidden-pattern check, build.
 npm run dev      # Rebuild on change.
 ```
+
+A release is made by pushing a tag such as `v1.0.0-alpha1`. CI builds the
+dialog, commits the build on top of the tagged commit and pushes the tag
+without the `v` (`1.0.0-alpha1`), which drupal.org releases from.
 
 Run the PHPUnit tests with Canvas's configuration, from the Drupal root:
 
@@ -1113,3 +1123,16 @@ Node 22.15 or later (the Canvas SDK asks for 22.19); on an older Node those
 tests are skipped locally and fail in CI.
 The environment variables, including the one for running Playwright outside the
 web container, are listed at the top of `tests/e2e/fixture.ts`.
+
+## Licences
+
+- The module is GPL-2.0-or-later.
+- The dialog bundles npm packages, each listed with its version, licence and
+  licence text in `extension/dist/THIRD-PARTY-NOTICES.txt`, which every build
+  writes. The dialog's source is in `extension/src`.
+- The fonts in `fonts/` are under the SIL Open Font License 1.1, with each
+  family's text beside it (`fonts/*-OFL.txt`).
+- The schema.org vocabulary (CC BY-SA 3.0) is downloaded by the site
+  (`drush canvas-metatag:vocabulary`), not shipped with the module. Only the
+  tests quote a few of schema.org's definitions, under that licence
+  (`tests/fixtures/vocabulary/release.jsonld` and `VocabularyTest`).

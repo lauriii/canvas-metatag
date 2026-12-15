@@ -9,7 +9,10 @@ README says what the module does for site builders; this says how.
 
 Canvas Metatag is a Canvas extension of `type: canvas`: a React app that Canvas
 opens in a modal dialog, in a same-origin iframe, from
-`extension/index.html`. The app talks to a small JSON API of this module. Every
+`extension/dist/index.html`, which the build writes from the template
+`extension/src/index.html`. The build is not committed: a release carries it
+(section 17), and without it Canvas is not offered the dialog and the status
+report says so. The app talks to a small JSON API of this module. Every
 head the module emits, in Drupal's own HTML, in the canvas_headless content
 API and in the dialog's previews, comes from one PHP class, `Resolver`.
 
@@ -1296,7 +1299,7 @@ loudly.
 | `CanvasContentRoute::resolve()` (`entity`, `isPreview`, `viewMode`), `PreviewTokenInspector::hasPreviewScope()`, `CanvasContentApiRequest` query constants | decorator | caught; Canvas's head is kept | `HeadlessHeadTest` |
 | Response JSON `head`, `route.entity.{entityType,id,langcode}`; no top-level `breadcrumb` member of Canvas's own (the module adds one after `head`; Canvas's trail is `context.page.breadcrumbs`) | decorator | caught; Canvas's head is kept. A top-level `breadcrumb` Canvas adds clashes with the module's: the key list and crumbs `testPublishedPage` and `testBreadcrumb` assert fail | `HeadlessHeadTest::testPublishedPage`, `testBreadcrumb`, `testLastCrumb`, `headless.spec.ts` |
 | `FrontendUrl::fromConfig()`, `canvas_headless.settings:frontends.0.url` | `Resolver::origin()` | public base falls back to the request host | `ResolverTest::testFrontendBase` |
-| `hook_canvas_extension_info_alter`, extension `type: canvas`, `api_version: 1.0` | `canvasExtensionInfoAlter()`, `canvas_metatag.canvas_extension.yml` | the dialog does not open, or a stale build is served | every Playwright spec |
+| `hook_canvas_extension_info_alter`, extension `type: canvas`, `api_version: 1.0` | `canvasExtensionInfoAlter()`, `canvas_metatag.canvas_extension.yml` | the dialog does not open, or a stale build is served | `DialogBuildTest`, every Playwright spec |
 | `ContentTemplate::getExposedSlots()` keyed by the `component_tree` field that backs each slot; `getMergedComponentTree($entity, $cacheability)` (Canvas 1.x after 1.13.0): a field the entity lacks or the viewer may not `view` keeps the template's default, an empty field too, else the field's own tree (root rows) replaces the slot's default, a slot emptied on purpose by its one `marker.empty_slot` row (read as the node's own instance, no value); its access check runs as the current user, switched to an anonymous visitor on a public page. On releases without it, one guarded branch (`ponytail:`, deleted when composer.json requires the first release that has it): `getComponentTree($entity)`, `ComponentTreeItemList::injectSubTreeItemList()`, `ComponentTreeLoader::load()` | `Sources::tree()` | a slot's content is missed or read from the wrong field, an item's own instances are wrong, or the tree cannot be built (the head is built without component values, one `error`) | `SourcesTreeTest::testTree`, `testExposedSlots` (also: no deprecation raised), `ResolverTest::testUnreadableComponents` |
 | `ComponentTreeItem::getComponentVersion()`, `getInputs()`, `getParentUuid()`; `Component::getSettings($version)` and its `prop_field_definitions` (`field_type`, `expression`, `field_storage_settings`, `field_instance_settings`, `cardinality`) | `Sources::instances()`, `props()` | instances are `error`, or props are read against the wrong version | `SourcesTreeTest::testVersions`, `testErrors`, `ResolverTest::testUnreadableComponents` |
 | `PropSource::parse()` of a whole stored input (static or entity-field), `evaluate($host, FALSE)` and its `EvaluationResult` cacheability | `Sources::props()` | values read nothing (`broken`) | `SourcesTreeTest::testValues`, `testGuards` |
@@ -1636,8 +1639,8 @@ permission.
   adds are checked for their structure (section 8).
 - Frontend: no `innerHTML`, no `dangerouslySetInnerHTML`, no `window.open`,
   no submit handlers (enforced by `check-patterns.mjs`); bridge messages are
-  accepted only from the parent window; `index.html` loads nothing from
-  another origin.
+  accepted only from the parent window; the page's template,
+  `extension/src/index.html`, loads nothing from another origin.
 
 ## 16. The AI submodule
 
@@ -1750,8 +1753,10 @@ each row names the test that fails when it changes.
 | `CoupledHeadTest` | the HTML head an anonymous visitor gets, with both page caches; non-owned routes untouched; a failing build serves core's head | PHPUnit (kernel) |
 | `HeadlessHeadTest` | the content API head and its `breadcrumb`, preview drafts, routes left alone, the runtime requirement | PHPUnit (kernel) |
 | `MetatagCoexistenceTest` | Metatag silent where the head is ours, widgets hidden; its other tags passed through once, its sharing and header-like tags left out, the site's code winning, a per-user default or a failure dropping the layer, its defaults invalidating cached pages | PHPUnit (kernel) |
-| `PageDataFormTest` | Canvas's Page data for an SEO editor: one line and "Open SEO" with the extension list entry, the description hidden and still saved, the image input in sight only while the page has an image and through its removal, a reference to deleted media dropped; unchanged without the permission or the extension | PHPUnit (kernel) |
+| `PageDataFormTest` | Canvas's Page data for an SEO editor: one line and "Open SEO" with the extension list entry, the description hidden and still saved, the image input in sight only while the page has an image and through its removal, a reference to deleted media dropped; unchanged without the permission or on a copy never built | PHPUnit (kernel) |
 | `TagPolicyTest`, `HeadAlterTest` | the tag policy file and the floor it cannot lift; `hook_canvas_metatag_head_alter()` (rows in every consumer, attribution, the structural check and its log, scripts restored, cacheability) | PHPUnit (unit, kernel; `tests/modules/canvas_metatag_head_test`) |
+| `DialogBuildTest`, `extension/scripts/notices.test.ts`, `version-assets.test.ts` (vitest) | the dialog offered only when built, with its version, else the status row "SEO dialog: Not built", which stays until Canvas lists the extension; the notices per package folder, a licence file and not a folder, the MIT text from the author, the licence allowlist, the banner, the metafile required and deleted; the page's two versioned addresses, and a template the build cannot version refused | PHPUnit (kernel), `npm run verify` |
+| `CheckPackageTest` | `scripts/check-package.sh` on throwaway repositories (left-out paths, among them `examples/`, images and large files, a build tracked on a branch, a partial release build, the size); `.gitlab-ci.yml`'s stages, the release job's tag rule, a tag never forced, the build without the token, and `playwright` on the `frontend` build with no `build-assets` | PHPUnit (unit) |
 | `extension/src/tags.test.ts`, `paste.test.ts` (vitest) | the dialog's side of the tag policy, AI use, the stop date, the Advanced summary, Output's source words; a paste's verdicts and the Services input | `npm run verify` |
 | Playwright `tags.spec.ts` (`coupled`) | Advanced's new rows to the published head, site AI use and a page's override, Services, Other tags (a site row turned off on a page, paste, refusals with Show), keyboard and axe on the sheet, 200 % zoom, a type's stop date menu and rows | |
 | `ApiTest` | route requirements, state (facts, separator, sources, broken links, the report's verdicts and rules; incl. a template without a node to preview), site (stored links ignored, the currency, what a save changes elsewhere), the registry in the dialog's language, media, writes follow shown values, refused links | PHPUnit (kernel) |
@@ -1782,10 +1787,18 @@ Commands are in the README ("Development"). Kernel tests use Canvas's
 file with `tests/src/TestSite/CanvasMetatagTestSetup.php`; its environment
 variables are listed at the top of `tests/e2e/fixture.ts`. CI
 (`.gitlab-ci.yml`) runs the drupal.org template jobs (PHPUnit, PHPCS, PHPStan,
-cspell) plus `frontend` (`npm ci && npm run verify`), `build-assets` (fails
-when the committed `extension/dist` differs from a fresh build) and
-`playwright` (all projects, one worker), and `phpunit (canvas dev)` (the
-`canvas_metatag_canvas_contract` group against `drupal/canvas:1.x-dev`).
+cspell) plus `frontend` (`npm ci && npm run verify`, whose build of
+`extension/dist` is an artifact for the jobs after it), `repo-hygiene`
+(`scripts/check-package.sh`: what a release of the commit would hold),
+`playwright` (all projects, one worker, on the `frontend` build), and
+`phpunit (canvas dev)` (the `canvas_metatag_canvas_contract` group against
+`drupal/canvas:1.x-dev`). `release` runs only for a `v` tag: it builds the
+dialog, commits the build on top and pushes the tag without the `v`, which
+drupal.org releases from; it builds without the release token and without
+install scripts, and gives the remote the token only to push the tag.
+PHPUnit needs no build: the two tests that read the extension
+(`DialogBuildTest`, `PageDataFormTest`) point the parameter
+`canvas_metatag.dialog` at the template.
 
 ## 18. Known limitations and non-goals
 
@@ -1867,7 +1880,8 @@ limitations of the implementation:
 ```
 canvas_metatag.routing.yml        the API routes, the made-image routes,
                                   and their access
-canvas_metatag.services.yml       Resolver; the headless decorator
+canvas_metatag.services.yml       Resolver; the headless decorator; the
+                                  built dialog's page (canvas_metatag.dialog)
 canvas_metatag.install            install (cache, the page text index),
                                   uninstall (drafts)
 config/schema/*.yml               stored shape of site and template values
@@ -1900,6 +1914,13 @@ src/Controller/
 src/Hook/CanvasMetatagHooks.php   coupled head, field, Metatag, forms,
                                   field access, status report, extension
 extension/src/host.ts             EVERY editor dependency of the dialog (JS)
+extension/src/index.html          the dialog's page; the build writes it into
+                                  extension/dist/ with its assets' hashes
+extension/dist/                   the build: untracked, made by
+                                  npm run build, with THIRD-PARTY-NOTICES.txt
+                                  (extension/scripts/notices.ts) and the
+                                  page (extension/scripts/version-assets.ts)
+scripts/check-package.sh          what a release holds (CI's repo-hygiene)
 js/open-seo.js, css/open-seo.css  "Open SEO" in Page data: opens the dialog
                                   (canvas_metatag.libraries.yml)
 extension/src/api.ts              HTTP client, CSRF, error codes

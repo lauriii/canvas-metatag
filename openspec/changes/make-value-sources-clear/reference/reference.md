@@ -101,6 +101,7 @@ section has its own PNG, rendered from that section alone: `01-author.png`, `02-
 `03-vocabulary.png`, `04-long-schema-tab.png`, then `05-kept-typed.png` to `25-narrow.png` for K1
 to Z. Each one holds the section's before and after frames together. `render-full.png` stacks the
 page's introduction and every section in page order. Render again after any change to the HTML.
+The images are on the `pr-screenshots` branch of the development mirror, at the same paths.
 
 Seen and left alone, because they are design or content, not rendering:
 

@@ -1,5 +1,6 @@
 // The sandbox and safety rules of the extension, as a grep. Part of `verify`.
-// Test files are not shipped and are skipped.
+// Test files are not shipped and are skipped; the page template,
+// src/index.html, gets only its own check below.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -29,7 +30,7 @@ const files = (dir) =>
 
 const found = [];
 for (const file of files('src')) {
-  if (/\.test\.tsx?$/.test(file)) continue;
+  if (/\.test\.tsx?$|\.html$/.test(file)) continue;
   readFileSync(file, 'utf8')
     .split('\n')
     .forEach((line, index) => {
@@ -39,12 +40,12 @@ for (const file of files('src')) {
       }
     });
 }
-// index.html loads nothing from another origin.
-readFileSync('index.html', 'utf8')
+// The page loads nothing from another origin.
+readFileSync('src/index.html', 'utf8')
   .split('\n')
   .forEach((line, index) => {
     if (/(?:src|href)\s*=\s*["']?(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(line))
-      found.push(`index.html:${index + 1}: loads from another origin`);
+      found.push(`src/index.html:${index + 1}: loads from another origin`);
   });
 
 // The budget of what every opening loads, gzipped: main.js and the chunks it
@@ -91,6 +92,17 @@ if (lazy.length !== 1 || imported.some((file) => file.startsWith('Composer-'))) 
 const composer = lazy.length === 1 ? size(lazy[0]) : 0;
 if (composer > COMPOSER_BUDGET) {
   found.push(`dist/${lazy[0]}: ${composer} bytes gzipped, over the composer's budget of ${COMPOSER_BUDGET}`);
+}
+
+// The notices name the dialog's own dependencies and the packages they bring
+// (project-health "The notices of today's dialog"). notices() itself refuses
+// a bundled package without an allowed licence and its text.
+const notices = readFileSync('dist/THIRD-PARTY-NOTICES.txt', 'utf8');
+const NAMED = ['react', 'react-dom', 'scheduler', 'classnames', '@radix-ui/themes', 'lexical', '@lexical/history', '@lexical/plain-text', '@lexical/utils', 'jsonc-parser'];
+for (const [name, licence] of [...NAMED.map((name) => [name, 'MIT']), ['tslib', '0BSD']]) {
+  if (!notices.split('\n').some((line) => line.startsWith(`${name} `) && line.includes(`, ${licence}, in `))) {
+    found.push(`dist/THIRD-PARTY-NOTICES.txt: no ${licence} entry for ${name}`);
+  }
 }
 
 if (found.length) {
