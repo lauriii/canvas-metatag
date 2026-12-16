@@ -1640,11 +1640,9 @@ final class ApiTest extends CanvasKernelTestBase {
       'identity' => 'home',
       'logo' => 'home',
       'website' => 'home',
-      'return-policy' => 'home',
       'webpage' => 'url',
       'primaryimage' => 'url',
       'primary' => 'url',
-      'group' => 'url',
       'breadcrumb' => 'url',
     ], $state['module_ids']);
 

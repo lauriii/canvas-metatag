@@ -889,10 +889,9 @@ starting with `javascript:` or `vbscript:`, or with `data:` or `file:` followed
 by more text, and a re-encode probe with the output's flags. A refusal keeps
 its sentence in `errors` and adds `error_paths` ({item, path}). A hand-added
 item never takes an id of `SchemaGraph::MODULE_IDS` (`identity`, `logo`,
-`website`, `return-policy` on `{home}`; `webpage`, `primaryimage`, `primary`,
-`group`, `breadcrumb` and the prefix `c-` on `{url}`), and two never share
-one; values stored before that rule are renamed `‹id›-2` when read
-(`Values::renameReserved()`) and by
+`website` on `{home}`; `webpage`, `primaryimage`, `primary`, `breadcrumb` and
+the prefix `c-` on `{url}`), and two never share one; values stored before
+that rule are renamed `‹id›-2` when read (`Values::renameReserved()`) and by
 `canvas_metatag_post_update_own_jsonld_as_written`, which also writes stored
 text out with two spaces in its own key order. A page id other than the ones
 the module took later (`SchemaGraph::LATER_IDS`: `breadcrumb`) was the
@@ -1762,7 +1761,7 @@ each row names the test that fails when it changes.
 | `AiControllerTest`, `AssistantTest`, `RequirementsTest`, `PromptsTest` | access, caps, mixed fields, flood, error codes, the failure record, nothing written; provider resolution, prompts from the Prompt Library with the fixed tail, routing and tags, missing prompts, guardrail stops, answer reading, timeout, output cleaning; the status report entry; install, uninstall and reinstall with prompts added in the Prompt Library, default prompts that cannot be deleted | PHPUnit (kernel, submodule) |
 | `ShippedConfigTest` (submodule) | the shipped prompt types, prompts and permission text | PHPUnit (unit) |
 | `SourcesTreeTest` (`canvas_metatag_canvas_contract`), `ComponentBudgetTest` | what renders on a page (template, an item's own slots, each from its own field, a page, the template's draft in previews, its chrome only when asked for (a variant or legacy regions, as published), no disabled template), versions, values by the account rule, images through their file, personalization, a component that throws, a per-user value, usage; 20 instances read warm within the budget | PHPUnit (kernel) |
-| `ExtendMergeTest`, `ModuleIdsTest`, `CustomFillTest`, `VocabularyTest`, `VocabularyRouteTest` | added details merged per leaf with clashes and selectors, the hand-added main thing; the module id list and short ids; whole-value fills and what an empty one leaves out; the trimmed schema.org vocabulary, its command, route and status line; `ValuesTest::testSharedFixtures` and `SearchFeaturesTest::testSharedFixtures` run `tests/fixtures/custom/` and `tests/fixtures/features/` | PHPUnit (unit, kernel) |
+| `ExtendMergeTest`, `ModuleIdsTest`, `CustomFillTest`, `VocabularyTest`, `VocabularyRouteTest` | added details merged per leaf with clashes and selectors, the hand-added main thing; the module id list and short ids, every listed id is one the builder emits; whole-value fills and what an empty one leaves out; the trimmed schema.org vocabulary, its command, route and status line; `ValuesTest::testSharedFixtures` and `SearchFeaturesTest::testSharedFixtures` run `tests/fixtures/custom/` and `tests/fixtures/features/` | PHPUnit (unit, kernel) |
 | `extension/src/custom/*.test.ts`, `features.test.ts` (vitest) | the same red set as the server, one text edited by Form without moving other bytes (a property test), paste clean-up, problems with their line, path and fix, the same verdicts as the server; the sheet's pure parts: Back's names and tab memory, type search and its steering, rows (numbers while typed, zone offsets, positions), the reference menu and moving an item to its own, the item list, the caret line, the vocabulary | `npm run verify` |
 | `tests/e2e/custom-form.spec.ts` | an employer rating built with the keyboard only, Form ⇄ JSON with no byte change, the sheet's levels and Back to Output, Undo of a removal, a paste in Form; axe at 600 and 350 px tall and in a narrow frame | Playwright (`coupled`) |
 | `scripts/vocabulary-lint.php` (CI `vocabulary-lint`) | every type and name in the registry, the rules file (its `expects` too) and the graph fixtures is schema.org's, on the pinned release | CI |

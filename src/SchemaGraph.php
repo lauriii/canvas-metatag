@@ -25,11 +25,9 @@ final class SchemaGraph {
     'identity' => 'home',
     'logo' => 'home',
     'website' => 'home',
-    'return-policy' => 'home',
     'webpage' => 'url',
     'primaryimage' => 'url',
     'primary' => 'url',
-    'group' => 'url',
     'breadcrumb' => 'url',
   ];
 

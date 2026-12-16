@@ -859,7 +859,7 @@ function useLeadsToWhole(type: SchemaType, key: string | undefined): boolean {
   return addressSteps(address.group, keys, reads, addressFields(app.view!.lookup)).length > 0;
 }
 
-/** The parts of a group a scope offers: a page has no page picker yet, so no page reference. */
+/** The parts of a group a scope offers: a page pick is refused on a page, so no page reference (decisions.md item 19). */
 function useParts(typeId: string, type: SchemaType, key: string): SchemaProp[] {
   const { state } = useApp();
   const page = state.server!.target!.scope === 'page';

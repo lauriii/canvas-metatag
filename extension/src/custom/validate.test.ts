@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { syntax } from './doc';
-import { check, type Mode } from './validate';
+import { check, reserved, type Mode } from './validate';
 
 interface Case {
   name: string;
@@ -55,5 +55,13 @@ describe('what the server never sees', () => {
       '“https://example.com/#identity” is made by this page. Use Add details, or give the item another @id.',
     );
     expect(check('{"@type": "Organization", "@id": "https://other.example/#identity"}', { origin: 'https://example.com' }).error).toBeNull();
+  });
+
+  it('leaves ids the module does not emit to hand-added items', () => {
+    expect(reserved('#group')).toBe(false);
+    expect(reserved('#return-policy')).toBe(false);
+    expect(reserved('#identity')).toBe(true);
+    expect(check('{"@type": "MerchantReturnPolicy", "@id": "#return-policy"}').error).toBeNull();
+    expect(check('{"@type": "ProductGroup", "@id": "https://example.com/shirt#group"}', { origin: 'https://example.com' }).error).toBeNull();
   });
 });

@@ -1,5 +1,11 @@
 # Proposal
 
+> **Note (decisions.md item 19).** The Firefox and WebKit runs and their
+> triage (tasks 1 and 5), the CI tiers (task 2), the language-domain suite
+> (tasks 3.2 and 3.4) and the scripted screen-reader pass (task 6) are
+> deferred past 1.0. This change is to be reshaped as
+> test-a-multilingual-site; until then, read it with those parts left out.
+
 ## Why
 
 The README's last known limitation reads: "Tested in Chromium on a

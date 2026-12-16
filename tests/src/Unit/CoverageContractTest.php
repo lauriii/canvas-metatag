@@ -46,8 +46,8 @@ final class CoverageContractTest extends UnitTestCase {
    * `default`: a fact, the publisher or an automatic value; `typed`: a
    * control accepts a literal; `media`: an image is chosen; `parts`: a
    * group's reference whose group is filled by its parts (a venue page on a
-   * Canvas page, until the page picker ships); `link`: a field is linked,
-   * by a kind of value a source row can give.
+   * Canvas page; a page pick is refused, decisions.md item 19); `link`: a
+   * field is linked, by a kind of value a source row can give.
    */
   public static function route(array $prop, string $scope, string $type = ''): ?string {
     if (isset($prop['default']) || !empty($prop['site'])) {
