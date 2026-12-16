@@ -10,6 +10,7 @@ use Drupal\canvas\Extension\CanvasExtensionInterface;
 use Drupal\canvas\Extension\CanvasExtensionPluginManager;
 use Drupal\canvas_headless\Controller\CanvasContentController;
 use Drupal\canvas_metatag\Controller\HeadlessContentController;
+use Drupal\canvas_metatag\HeadFailures;
 use Drupal\canvas_metatag\Resolver;
 use Drupal\canvas_metatag\Values;
 use Drupal\canvas_metatag\Vocabulary;
@@ -53,6 +54,16 @@ final class CanvasMetatagHooks {
    */
   public const JSON_FLAGS = Values::OUTPUT_FLAGS;
 
+  /**
+   * What head() found for the request it last answered.
+   *
+   * The head, or "none" (not ours), "failed" or, while it is being built,
+   * "pending".
+   *
+   * @var array{0: ?\Symfony\Component\HttpFoundation\Request, 1: array|string}|null
+   */
+  private ?array $outcome = NULL;
+
   public function __construct(
     private readonly Resolver $resolver,
     private readonly RouteMatchInterface $routeMatch,
@@ -69,6 +80,9 @@ final class CanvasMetatagHooks {
     private readonly \Closure $vocabulary,
     #[AutowireServiceClosure(ShareHooks::class)]
     private readonly \Closure $share,
+    // Only a failure, the status report and a cache rebuild use it.
+    #[AutowireServiceClosure(HeadFailures::class)]
+    private readonly \Closure $headFailures,
   ) {}
 
   /**
@@ -170,6 +184,11 @@ final class CanvasMetatagHooks {
           ...$this->entityTypeManager->getDefinition(ContentTemplate::ENTITY_TYPE_ID)->getListCacheTags(),
         ];
       }
+      if ($this->failed()) {
+        // Never cached while it fails (HeadFailures::record() keeps the page
+        // caches, browsers and proxies off it too).
+        $attachments['#cache']['max-age'] = 0;
+      }
       return;
     }
     $resolved = $head['resolved'];
@@ -225,19 +244,23 @@ final class CanvasMetatagHooks {
   /**
    * Implements hook_entity_view_alter().
    *
-   * Core's entity view controller adds a canonical link and a shortlink.
+   * Core's entity view controller adds a canonical link and a shortlink. They
+   * stay while the head fails, in a build that is then never render cached,
+   * so the first build after it works again has one canonical.
    */
   #[Hook('entity_view_alter')]
   public function entityViewAlter(array &$build, EntityInterface $entity): void {
-    if (!isset($build['#attached']['html_head_link'])) {
+    if (!isset($build['#attached']['html_head_link']) || !$this->isRouteEntity($entity)) {
       return;
     }
-    $owned = $this->head()['entity'] ?? NULL;
-    if ($owned !== NULL && $owned->getEntityTypeId() === $entity->getEntityTypeId() && $owned->id() === $entity->id()) {
+    if ($this->head() !== NULL) {
       $build['#attached']['html_head_link'] = array_values(array_filter(
         $build['#attached']['html_head_link'],
         static fn (array $link): bool => !in_array($link[0]['rel'] ?? NULL, ['canonical', 'shortlink'], TRUE),
       ));
+    }
+    elseif ($this->failed()) {
+      $build['#cache']['max-age'] = 0;
     }
   }
 
@@ -259,18 +282,32 @@ final class CanvasMetatagHooks {
    * Implements hook_metatags_alter().
    *
    * One hook silences every output path of the Metatag module for an entity
-   * whose head is ours, including the headless head builder.
+   * whose head is ours, including the headless head builder. The entity a
+   * Canvas page or node page shows as HTML is ours only when its head was
+   * built: where it failed, Metatag stays the fallback, whichever hook asks
+   * first. A content API response has no such fallback (routeEntity()).
+   * While that head is being built, Metatag's tokens may ask for the same
+   * entity (a default whose token reads Metatag's values of the page):
+   * ownership answers then, so the tokens find nothing to expand.
    */
   #[Hook('metatags_alter', order: Order::Last)]
   public function metatagsAlter(array &$metatags, array &$context): void {
     $entity = $context['entity'] ?? NULL;
-    try {
-      $owned = $entity instanceof EntityInterface && $this->resolver->owns($entity);
-    }
-    catch (\Throwable $e) {
-      // Metatag stays the fallback when ownership cannot be decided.
-      Error::logException($this->loggerFactory->get('canvas_metatag'), $e);
+    if (!$entity instanceof EntityInterface) {
       return;
+    }
+    if ($this->isRouteEntity($entity) && $this->kept() !== 'pending') {
+      $owned = $this->head() !== NULL;
+    }
+    else {
+      try {
+        $owned = $this->resolver->owns($entity);
+      }
+      catch (\Throwable $e) {
+        // Metatag stays the fallback when ownership cannot be decided.
+        Error::logException($this->loggerFactory->get('canvas_metatag'), $e);
+        return;
+      }
     }
     if ($owned) {
       // Every tag kept, with no value: an empty tag outputs nothing, and the
@@ -420,8 +457,9 @@ final class CanvasMetatagHooks {
    * head is ours only while the controller canvas_headless
    * resolves is our decorator, and nothing else would tell that it stopped
    * being: the controller resolver makes this same call. Whether visitors
-   * can use the public base (publicAddresses()), and whether the site makes
-   * share images (ShareHooks::requirements()).
+   * can use the public base (publicAddresses()), whether the site makes
+   * share images (ShareHooks::requirements()), and whether page heads could
+   * not be built (HeadFailures::requirements()).
    */
   #[Hook('runtime_requirements')]
   public function runtimeRequirements(): array {
@@ -456,6 +494,7 @@ final class CanvasMetatagHooks {
       }
     }
     $requirements += ($this->share)()->requirements();
+    $requirements += ($this->headFailures)()->requirements();
     $addresses = $this->publicAddresses();
     if ($addresses !== NULL) {
       $requirements['canvas_metatag_public_base'] = ['title' => new TranslatableMarkup('SEO public addresses')] + $addresses;
@@ -523,6 +562,17 @@ final class CanvasMetatagHooks {
   }
 
   /**
+   * Implements hook_rebuild().
+   *
+   * A rebuild usually follows the fix. A page that still fails is not cached,
+   * so its next visit counts it again.
+   */
+  #[Hook('rebuild')]
+  public function rebuild(): void {
+    ($this->headFailures)()->clear();
+  }
+
+  /**
    * Implements hook_canvas_extension_info_alter().
    *
    * Static files are cached for a year, and index.html carries the hashes of
@@ -540,39 +590,91 @@ final class CanvasMetatagHooks {
    * The head of the current route, when it is ours.
    *
    * Only canonical routes; the route entity is already the negotiated
-   * translation. Editor preview routes are left alone. A failure costs the
-   * page its SEO head, never the page: it is logged, and the route keeps
+   * translation. Editor preview routes are left alone. Built once for the
+   * request, which every hook then shares: a failure resolves and logs once.
+   * A failure costs the page its SEO head, never the page: it is recorded
+   * (HeadFailures::record(): logged, uncached, counted), and the route keeps
    * core's head and the Metatag module's.
    *
    * @return array{entity: \Drupal\Core\Entity\ContentEntityInterface, resolved: array, json_ld: string}|null
    *   The entity, what the resolver made of it and the encoded JSON-LD.
    */
   private function head(): ?array {
+    $entity = $this->routeEntity();
+    if ($entity === NULL) {
+      return NULL;
+    }
+    $kept = $this->kept();
+    if ($kept === NULL) {
+      $request = $this->requestStack->getCurrentRequest();
+      $this->outcome = [$request, 'pending'];
+      try {
+        $kept = 'none';
+        if ($this->resolver->owns($entity)) {
+          $resolved = $this->resolver->resolve($entity);
+          $kept = [
+            'entity' => $entity,
+            'resolved' => $resolved,
+            // Left out by the resolver when it cannot be written out.
+            'json_ld' => isset($resolved['head']['script'][0]) ? json_encode($resolved['head']['script'][0]['textContent'], self::JSON_FLAGS) : NULL,
+          ];
+        }
+        $this->outcome = [$request, $kept];
+      }
+      catch (\Throwable $e) {
+        $this->outcome = [$request, 'failed'];
+        ($this->headFailures)()->record($e, $entity);
+      }
+    }
+    return is_array($kept) ? $kept : NULL;
+  }
+
+  /**
+   * Whether the head of the current route failed in this request.
+   */
+  private function failed(): bool {
+    return $this->kept() === 'failed';
+  }
+
+  /**
+   * What head() found for the current request, if it was asked.
+   *
+   * @return array|string|null
+   *   The head, "none", "failed" or "pending"; NULL when not asked yet.
+   */
+  private function kept(): array|string|null {
+    $request = $this->requestStack->getCurrentRequest();
+    return $request !== NULL && $this->outcome !== NULL && $this->outcome[0] === $request ? $this->outcome[1] : NULL;
+  }
+
+  /**
+   * The entity the current Canvas page or node page shows.
+   *
+   * None on a content API request: its route is the page's own, but
+   * canvas_headless's controller answers it, and our decorator builds that
+   * head (HeadlessContentController).
+   */
+  private function routeEntity(): ?ContentEntityInterface {
+    if ($this->requestStack->getCurrentRequest()?->attributes->get('_controller') === CanvasContentController::class . '::get') {
+      return NULL;
+    }
     $entity = match ($this->routeMatch->getRouteName()) {
       'entity.canvas_page.canonical' => $this->routeMatch->getParameter('canvas_page'),
       'entity.node.canonical' => $this->routeMatch->getParameter('node'),
       default => NULL,
     };
-    if (!$entity instanceof ContentEntityInterface) {
-      return NULL;
-    }
-    try {
-      if (!$this->resolver->owns($entity)) {
-        return NULL;
-      }
-      // The resolver keeps its result for the request; each hook asks again.
-      $resolved = $this->resolver->resolve($entity);
-      return [
-        'entity' => $entity,
-        'resolved' => $resolved,
-        // Left out by the resolver when it cannot be written out.
-        'json_ld' => isset($resolved['head']['script'][0]) ? json_encode($resolved['head']['script'][0]['textContent'], self::JSON_FLAGS) : NULL,
-      ];
-    }
-    catch (\Throwable $e) {
-      Error::logException($this->loggerFactory->get('canvas_metatag'), $e);
-      return NULL;
-    }
+    return $entity instanceof ContentEntityInterface ? $entity : NULL;
+  }
+
+  /**
+   * Whether an entity is the one the current route shows, in its language.
+   */
+  private function isRouteEntity(EntityInterface $entity): bool {
+    $shown = $this->routeEntity();
+    return $shown !== NULL
+      && $shown->getEntityTypeId() === $entity->getEntityTypeId()
+      && $shown->id() === $entity->id()
+      && $shown->language()->getId() === $entity->language()->getId();
   }
 
 }

@@ -51,6 +51,8 @@ final class MetatagCoexistenceTest extends CanvasKernelTestBase {
     'page_cache',
     'dynamic_page_cache',
     'canvas_metatag',
+    // Makes the head of the page its state names throw; nothing otherwise.
+    'canvas_metatag_head_test',
   ];
 
   /**
@@ -382,6 +384,76 @@ final class MetatagCoexistenceTest extends CanvasKernelTestBase {
     self::assertStringContainsString('name="robots"', $html);
     self::assertCount(1, $this->log->records);
     self::assertStringContainsString('The tags of the Metatag module were left out', $this->log->records[0]);
+  }
+
+  /**
+   * Metatag stays the fallback on a page whose head fails, and only there.
+   *
+   * Head-output "The Metatag module stays silent where the head is ours": "A
+   * page whose head fails" and "The failing page recovers". Design D3, D4.
+   */
+  public function testResolverFailureKeepsMetatag(): void {
+    // Canvas gives a page's Metatag values its own description: both pages
+    // carry a Metatag value of their own, so that Metatag's output shows.
+    $metatags = (string) json_encode(['description' => self::FROM_METATAG]);
+    $pricing = $this->createPage(['metatags' => $metatags]);
+    $this->createPage([
+      'title' => 'About',
+      'description' => 'Who we are.',
+      'path' => ['alias' => '/about'],
+      'metatags' => $metatags,
+    ]);
+    $from = '<meta name="description" content="' . self::FROM_METATAG . '" />';
+    // Installing Metatag rebuilt the container, and its logger factory.
+    $this->container->get('logger.factory')->addLogger($this->log);
+    $state = \Drupal::state();
+    $state->set('canvas_metatag_head_test', ['throw' => 'canvas_page:' . $pricing->id()]);
+
+    $html = $this->html('/pricing');
+    self::assertStringContainsString($from, $html);
+    self::assertStringNotContainsString('property="og:title"', $html);
+    self::assertStringNotContainsString('application/ld+json', $html);
+    self::assertCount(1, $this->log->records);
+    $html = $this->html('/about');
+    self::assertStringContainsString('<meta name="description" content="Who we are." />', $html);
+    self::assertStringContainsString('property="og:title"', $html);
+    self::assertStringNotContainsString(self::FROM_METATAG, $html);
+    self::assertSame(1, substr_count($html, 'rel="canonical"'));
+
+    // The cause goes away, and no cache is cleared.
+    $state->delete('canvas_metatag_head_test');
+    $html = $this->html('/pricing');
+    self::assertStringContainsString('<meta name="description" content="Plans and prices for Example." />', $html);
+    self::assertStringNotContainsString(self::FROM_METATAG, $html);
+    self::assertSame('HIT', $this->request(Request::create('/pricing'))->headers->get('X-Drupal-Cache'));
+
+    // The page's entity build is in the render cache from that success; only
+    // the two page caches are emptied. The page is served, and not cached.
+    $state->set('canvas_metatag_head_test', ['throw' => 'canvas_page:' . $pricing->id()]);
+    \Drupal::cache('page')->deleteAll();
+    \Drupal::cache('dynamic_page_cache')->deleteAll();
+    foreach ([1, 2] as $visit) {
+      drupal_static_reset();
+      $response = $this->request(Request::create('/pricing'));
+      self::assertSame(200, $response->getStatusCode(), (string) $visit);
+      self::assertSame('UNCACHEABLE (response policy)', $response->headers->get('X-Drupal-Cache'), (string) $visit);
+      self::assertSame('UNCACHEABLE (poor cacheability)', $response->headers->get('X-Drupal-Dynamic-Cache'), (string) $visit);
+      self::assertStringContainsString($from, (string) $response->getContent());
+    }
+    $state->delete('canvas_metatag_head_test');
+
+    // Re-entry (design D3): a default that passes into the head reads
+    // Metatag's own value for the same page while that head is built. The
+    // pending outcome keeps head() from building it again.
+    self::assertArrayHasKey('metatags', $this->container->get('token')->getInfo()['tokens']['canvas_page']);
+    $this->setGlobalDefaults(['abstract' => '[canvas_page:metatags:description]']);
+    $this->log->records = [];
+    $html = $this->html('/about');
+    self::assertStringContainsString('<meta name="description" content="Who we are." />', $html);
+    self::assertStringContainsString('property="og:title"', $html);
+    // The token read Metatag's values for an owned page: none.
+    self::assertStringNotContainsString(self::FROM_METATAG, $html);
+    self::assertSame([], $this->log->records);
   }
 
   /**

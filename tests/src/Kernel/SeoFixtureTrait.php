@@ -101,10 +101,15 @@ trait SeoFixtureTrait {
    * line, which is where kernel tests run. What is left is the rest of core's
    * page cache policy: no session open. Call from register(); the test may
    * send GET requests only, because unsafe methods are no longer refused.
+   * The page cache middleware and the kill switch start each request afresh,
+   * as they do when one process serves one request.
    */
   protected static function allowPageCaches(ContainerBuilder $container): void {
     if ($container->hasDefinition('http_middleware.page_cache')) {
       $container->getDefinition('http_middleware.page_cache')->setClass(PerRequestPageCache::class);
+    }
+    if ($container->hasDefinition('page_cache_kill_switch')) {
+      $container->getDefinition('page_cache_kill_switch')->setClass(PerRequestKillSwitch::class);
     }
     if ($container->hasDefinition('page_cache_request_policy')) {
       $container->getDefinition('page_cache_request_policy')

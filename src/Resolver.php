@@ -944,7 +944,8 @@ final class Resolver {
    *   computed here: see report().
    */
   public function resolve(ContentEntityInterface $entity, bool $draft = FALSE): array {
-    // Kept for the rest of the request: the coupled adapter asks twice.
+    // Kept for the rest of the request: share(), shareUrl(), cardInput() and
+    // report() ask again for the head they build on.
     $request = $this->requestStack->getCurrentRequest();
     $kept = $this->resolved[$entity] ?? NULL;
     if ($kept !== NULL && $kept['request'] === $request && $kept['draft'] === $draft) {

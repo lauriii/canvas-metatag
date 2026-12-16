@@ -1,6 +1,6 @@
 name: 'Canvas Metatag head test'
 type: module
-description: 'Adds the head rows named in the state to every head of Canvas Metatag.'
+description: 'Changes every head of Canvas Metatag, or makes one throw, as the state says.'
 package: Testing
 core_version_requirement: ^11
 hidden: true
