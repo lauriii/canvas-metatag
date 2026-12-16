@@ -22,6 +22,8 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  * Tells the SEO dialog and the status report whether suggestions work.
  *
  * Also keeps the prompts of our prompt types tied to this module.
+ *
+ * @internal
  */
 final class AiHooks {
 

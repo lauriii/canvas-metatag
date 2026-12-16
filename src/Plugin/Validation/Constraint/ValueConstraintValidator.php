@@ -10,6 +10,8 @@ use Symfony\Component\Validator\ConstraintValidator;
 
 /**
  * Validates the CanvasMetatagValue constraint.
+ *
+ * @internal
  */
 final class ValueConstraintValidator extends ConstraintValidator {
 

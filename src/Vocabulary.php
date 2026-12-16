@@ -19,6 +19,8 @@ use GuzzleHttp\RequestOptions;
  * form needs, with its source, release, licence and attribution, in the
  * site's private files (public ones without a private path). The dialog
  * reads it from the module's route, and works without it.
+ *
+ * @internal
  */
 final class Vocabulary {
 

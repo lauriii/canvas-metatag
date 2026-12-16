@@ -241,3 +241,25 @@ The SEO dialog's visual rules (tokens, components, review checklist) are in
     Drupal's breadcrumb builder, whatever renders on it, and the headless
     content API carries the same crumbs as `breadcrumb`. No detection and no
     setting. Supersedes item 3's "only where a breadcrumb block shows".
+24. ready-the-first-release (the review plan's owner decisions 8, 9 and 10,
+    2026-12-13):
+    - The module keeps the name `canvas_metatag` (decision 9). Its first
+      line says it replaces the Metatag module on Canvas pages and on
+      content shown through a Canvas content template. The change that
+      ships the import from Metatag adds "and imports from it" to that line,
+      in the README and in RELEASING.md's project page summary, in the same
+      pull request.
+    - One configure page, `/admin/config/search/seo`, which opens the site
+      settings in Canvas and never edits a value itself (decision 8). The
+      SEO dialog stays the one place to edit them.
+    - Writing the `canvas_metatag` field through JSON:API or core REST needs
+      `edit canvas metatag`; Canvas's publish and every other write stay
+      open, so that a publisher without the permission can publish an SEO
+      editor's change (decision 10).
+    - Every PHP class is `@internal`. The public PHP surface is the two
+      hooks; `canvas_metatag.api.php` lists the stable surface (the review
+      plan's decision 24).
+    - AI use stays a page-level tag: the module writes no `robots.txt` and
+      no `llms.txt`. Reopen `robots.txt` choices when the owner asks for
+      site-wide crawler choices in the dialog. Reopen `llms.txt` when a
+      major search or answer engine documents reading it.

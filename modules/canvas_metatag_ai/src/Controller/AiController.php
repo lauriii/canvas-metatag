@@ -30,6 +30,8 @@ use Symfony\Component\HttpFoundation\Request;
  *
  * Suggestions only: this controller stores nothing. The editor applies a
  * suggestion in the dialog, where it is saved like anything typed.
+ *
+ * @internal
  */
 final class AiController implements ContainerInjectionInterface {
 

@@ -17,6 +17,8 @@ use Symfony\Component\Validator\Constraint as SymfonyConstraint;
  * part and at most Values::MAX_PARTS fields and facts. Configuration import,
  * recipes and Canvas's validation of a template refuse anything else. Which
  * fields a type offers is checked on write (Values::clean()).
+ *
+ * @internal
  */
 #[Constraint(
   id: 'CanvasMetatagValue',

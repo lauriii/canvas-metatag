@@ -157,11 +157,11 @@ test('a template previewing an item without a description says so on the focused
   await expect(frame.getByText(/search engines (will )?pick text from the page/i)).toHaveCount(0);
 });
 
-test("the README's example scripts the dialog by roles and names", async ({ drupal, page }) => {
+test("the developer guide's example scripts the dialog by roles and names", async ({ drupal, page }) => {
   await drupal.login(USERS.editor);
   await openTemplate(page, NODES.article.id);
   await openSeo(page);
-  // Copied from the README's "Scripting the dialog".
+  // Copied from the developer guide's "Scripting the dialog".
   const seo = page.frameLocator('iframe[title="SEO"]');
   await seo.getByRole('button', { name: 'Change the link for Description' }).click();
   const menu = seo.getByRole('dialog', { name: 'Link Description' });

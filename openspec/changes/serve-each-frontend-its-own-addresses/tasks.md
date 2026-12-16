@@ -88,7 +88,7 @@ request.
 
 ## 9. Documentation
 
-- [ ] 9.1 Rewrite the README's address section. Cover:
+- [ ] 9.1 Rewrite the README's address section (now in `docs/developers.md`). Cover:
   - the model, the default frontend, and what a request that names nothing gets;
   - naming a frontend: the request URI that the headless recipe's `fetchPage()` sends names the frontend; the one-line path helper, verified against the core SDK and two framework adapters; one explicit per-environment variable, never a platform's deployment-address variable; the per-request form for an app that serves several hosts;
   - the address settings with per-environment overrides (staging through preview patterns);
@@ -99,7 +99,7 @@ request.
 
   - deployment: a `settings.php` change reaches cached heads at the next cron run or the first request the page cache does not answer, with no cache rebuild.
 
-  Replace ARCHITECTURE.md's "Image URLs always stay on Drupal" and three-source list. Add the cache table to §13/§14. Remove the language-domain and cache-rebuild lines from the README's "Known limitations" and ARCHITECTURE.md's. Verify that `README.md` examples match the `AddressSettingsTest` fixtures and that cspell passes.
+  Replace ARCHITECTURE.md's "Image URLs always stay on Drupal" and three-source list. Add the cache table to §13/§14. Remove the language-domain and cache-rebuild lines from the README's "Known limitations" (now in `docs/editors.md`) and ARCHITECTURE.md's. Verify that `README.md` examples match the `AddressSettingsTest` fixtures and that cspell passes.
 - [ ] 9.2 Add the upstream requests U1-U6 from design.md to `ARCHITECTURE.md` "Upstream" as drafts for the human to file. Do not file them.
 - [ ] 9.3 Run `openspec validate --all --strict` and the full PHPUnit, vitest and Playwright suites (one browser suite at a time).
 

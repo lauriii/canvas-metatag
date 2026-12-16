@@ -6,8 +6,29 @@
  * after each that Canvas did it. When it did not (Canvas renamed an action or
  * a state key), the section says where SEO is and shows Canvas's description
  * input again, until Page data is built again. ARCHITECTURE.md §11.
+ *
+ * The configure page (/admin/config/search/seo) opens the editor with
+ * `?seo=site`: then the dialog opens by itself, once per editor load, and
+ * shows Site first. Only when the editor came from that page: Canvas's router
+ * puts the query back into the addresses it moves to (a selected component),
+ * so a copied or reloaded editor address may still hold it.
  */
 ((Drupal, once, drupalSettings) => {
+  // Cleared once used: a Page data form built again after a publish does not
+  // open the dialog again. A copied address has no referrer; a reload keeps
+  // it, so reloads are ruled out on their own.
+  let arriving = false;
+  try {
+    const referrer = new URL(document.referrer);
+    arriving =
+      new URLSearchParams(window.location.search).get('seo') === 'site' &&
+      performance.getEntriesByType('navigation')[0]?.type === 'navigate' &&
+      referrer.origin === window.location.origin &&
+      referrer.pathname.endsWith('/admin/config/search/seo');
+  } catch {
+    // No referrer.
+  }
+
   /**
    * Opens the dialog; true when Canvas's state says it is open on SEO.
    *
@@ -56,10 +77,13 @@
     }
   }
 
-  function press(button) {
-    if (open(button)) {
-      return;
-    }
+  /**
+   * Says where SEO is and shows the description input again.
+   *
+   * Focus moves to the input only after a press: on arrival nobody pressed
+   * anything.
+   */
+  function broken(button, focus) {
     const section = button.closest('.canvas-metatag-page-seo');
     section.classList.add('is-broken');
     const description = section.querySelector(
@@ -73,7 +97,15 @@
         'aria-describedby',
         `canvas-metatag-page-seo-where ${describedBy ?? ''}`.trim(),
       );
-      description.focus();
+      if (focus) {
+        description.focus();
+      }
+    }
+  }
+
+  function press(button) {
+    if (!open(button)) {
+      broken(button, true);
     }
   }
 
@@ -92,6 +124,23 @@
             press(button);
           }
         });
+        if (arriving) {
+          arriving = false;
+          // The dialog reads it once (extension/src/host.ts, opensOn()). Set
+          // first: the dialog's frame loads after the store opens it.
+          window.canvasMetatagOpensOn = 'site';
+          if (!open(button)) {
+            delete window.canvasMetatagOpensOn;
+            broken(button, false);
+            return;
+          }
+          // Past the router, with its state kept, as Canvas's ExtensionPage
+          // does: Canvas needed the query only until Page data had loaded.
+          // The router still holds it and may put it back.
+          const url = new URL(window.location.href);
+          url.searchParams.delete('seo');
+          window.history.replaceState(window.history.state, '', url);
+        }
       });
     },
   };

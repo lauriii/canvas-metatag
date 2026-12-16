@@ -905,6 +905,8 @@ export interface State {
   /** Last server truth. */
   server: StatePayload | null;
   scope: Scope;
+  /** The configure page opened the dialog: its first load shows Site first. */
+  opensOnSite: boolean;
   /** Always tabs[scope]. */
   tab: Tab;
   /** Each scope remembers its tab. */

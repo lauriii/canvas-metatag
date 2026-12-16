@@ -232,7 +232,7 @@ export default function App() {
   // Short editor windows: the frame takes the height there is.
   useEffect(() => host.fitFrame(), [host]);
   const [state, rawDispatch] = useReducer(reducer, undefined, () =>
-    initialState(host.context()),
+    initialState(host.context(), host.opensOn()),
   );
   // Dates read as the server's words for the item do, before anything renders.
   setDateLocale(state.server?.date_locale);

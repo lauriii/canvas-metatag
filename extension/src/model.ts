@@ -1051,11 +1051,12 @@ const EMPTY_IDENTITY: Identity = {
   same_as: [],
 };
 
-export const initialState = (ctx: HostContext): State => ({
+export const initialState = (ctx: HostContext, opensOn: 'site' | null = null): State => ({
   phase: 'loading',
   ctx,
   server: null,
   scope: 'target',
+  opensOnSite: opensOn === 'site',
   tab: 'search',
   tabs: { target: 'search', site: 'identity' },
   edits: { target: {}, site: { identity: EMPTY_IDENTITY, values: {}, currency: '' } },
@@ -1242,12 +1243,16 @@ export function reducer(state: State, action: Action): State {
 
     case 'loaded': {
       const { payload } = action;
-      // The target is selected first, also when arriving from a route without one.
+      // The target is selected first, also when arriving from a route without
+      // one; Site, when the configure page opened the dialog, on its first
+      // load only.
       const scope: Scope = !payload.target
         ? 'site'
         : state.server?.target
           ? state.scope
-          : 'target';
+          : state.opensOnSite
+            ? 'site'
+            : 'target';
       // A change typed while another preview loaded is still to be sent.
       const kept = state.phase === 'refreshing' && unsent(state);
       return {
@@ -1256,6 +1261,7 @@ export function reducer(state: State, action: Action): State {
         ctx: action.ctx,
         server: payload,
         scope,
+        opensOnSite: false,
         tab: state.tabs[scope],
         edits: {
           target: kept ? state.edits.target : (payload.target?.values ?? {}),

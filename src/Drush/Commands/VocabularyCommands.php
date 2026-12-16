@@ -11,6 +11,8 @@ use Drush\Commands\DrushCommands;
 
 /**
  * Downloads the schema.org vocabulary for the hand-added JSON-LD form.
+ *
+ * @internal
  */
 final class VocabularyCommands extends DrushCommands {
 

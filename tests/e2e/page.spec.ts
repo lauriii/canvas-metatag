@@ -774,7 +774,7 @@ test('when Canvas does not open the dialog, the section says where SEO is and th
   await expect(page.locator(canvasDescription)).toBeVisible();
   await expect(page.locator(canvasDescription)).toBeFocused();
   // Said to a screen reader too: why the input appeared.
-  await expect(page.locator(canvasDescription)).toHaveAccessibleDescription(new RegExp(UI.pageData.where.replace('.', '\\.')));
+  await expect(page.locator(canvasDescription)).toHaveAccessibleDescription(UI.pageData.where);
   await expect(page.locator(SEO_IFRAME)).toHaveCount(0);
 });
 

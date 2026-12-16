@@ -9,6 +9,8 @@ namespace Drupal\canvas_metatag;
  *
  * Static and pure. data/schema-types.json is the only description of a type,
  * data/search-features.json the only description of a search feature.
+ *
+ * @internal
  */
 final class SchemaGraph {
 

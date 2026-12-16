@@ -242,6 +242,43 @@ final class PageTextTest extends CanvasKernelTestBase {
   }
 
   /**
+   * During a configuration import, install only queues the indexing.
+   *
+   * Dynamic-values "Pages saved before the module are indexed for their own
+   * text".
+   */
+  public function testInstallDuringSync(): void {
+    $newsletter = self::hero('Letters', self::NEWSLETTER);
+    $pages = [];
+    foreach (['one', 'two'] as $name) {
+      $pages[$name] = $this->createPage([
+        'title' => $name,
+        'description' => '',
+        'path' => ['alias' => "/$name"],
+        'components' => self::components(['heading', ['text' => $name, 'element' => 'h1']], $newsletter, self::hero('More', self::OWN . " ($name)")),
+      ]);
+    }
+    $index = $this->container->get('keyvalue')->get(PageText::COLLECTION . 'en');
+    $index->deleteAll();
+
+    $this->container->get('module_handler')->loadInclude('canvas_metatag', 'install');
+    canvas_metatag_install(TRUE);
+    $queue = $this->container->get('queue')->get(PageTextIndex::QUEUE);
+    self::assertSame(1, $queue->numberOfItems());
+    self::assertSame([], $index->getAll());
+    $item = $queue->claimItem();
+    self::assertSame(0, $item->data);
+    $queue->releaseItem($item);
+
+    $this->container->get('cron')->run();
+    self::assertSame(0, $queue->numberOfItems());
+    $this->container->get('entity.memory_cache')->deleteAll();
+    foreach ($pages as $name => $page) {
+      self::assertSame(self::OWN . " ($name)", self::meta($this->resolver()->resolve(Page::load($page->id()))['head'])['description'], $name);
+    }
+  }
+
+  /**
    * A deleted language takes its candidates with it.
    *
    * Uninstalling deletes the collections of the languages there are then.

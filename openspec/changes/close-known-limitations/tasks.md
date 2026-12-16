@@ -154,7 +154,7 @@ failure in the merge request.
 
 ## 5. Documents
 
-- [ ] 5.1 Rewrite README "Known limitations". The proof is the README diff in the merge request, read against this list.
+- [ ] 5.1 Rewrite README "Known limitations" (now in `docs/editors.md`). The proof is the README diff in the merge request, read against this list.
   - G1 becomes: "A change that reaches the server while Canvas is publishing or discarding the same page is not published. The dialog writes it again into a new draft; a command-line write reports it. Canvas has no way yet to make the two one step."
   - G2 becomes: "The headless head reads a few Canvas internals (see "Headless delivery"). After a Canvas update, the status report and the log say when one is gone, and the content API then answers with Canvas's own head, without SEO values."
   - G3 and G5 are deleted.
@@ -163,10 +163,10 @@ failure in the merge request.
   - The "no content yet" line stays.
   - G8 stays as it is until `test-in-every-engine-and-language` lands; add the probe's sentence if the browser edits only the default language.
 - [ ] 5.2 Update the rest of the README:
-  - Deployment: declaring a file system public and its cache rebuild; protocol-relative file addresses; overrides shown locked; the null-member recipe; module overrides that vary by host; language overrides of the module's settings are not supported; lists merged item by item; "run database updates" after each update.
-  - Translations: media text follows the page language; how an editor edits a translation's SEO, from 4.1.
+  - Deployment (now in `docs/developers.md`): declaring a file system public and its cache rebuild; protocol-relative file addresses; overrides shown locked; the null-member recipe; module overrides that vary by host; language overrides of the module's settings are not supported; lists merged item by item; "run database updates" after each update.
+  - Translations (now in `docs/editors.md`): media text follows the page language; how an editor edits a translation's SEO, from 4.1.
   - Developer notes: write the SEO value into a draft only through `Drafts`.
-  - Notes for Canvas: the response subscriber.
+  - Notes for Canvas (now in `docs/developers.md`): the response subscriber.
 - [ ] 5.3 Update ARCHITECTURE:
   - section 9: the race direction, "Canvas's saves keep the value", the lock and its depth counter, `asGiven()`, the two draft starting points, configuration overrides;
   - section 11:

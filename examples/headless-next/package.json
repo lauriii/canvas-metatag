@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "The README's recipe for @drupal-canvas/headless-next, with the exact versions it is tested with.",
+  "description": "The developer guide's recipe for @drupal-canvas/headless-next, with the exact versions it is tested with.",
   "scripts": {
     "typecheck": "tsc --noEmit"
   },

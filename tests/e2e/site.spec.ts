@@ -429,3 +429,25 @@ test('opening a page from the start screen never shows Site settings while the p
     waiting.filter(({ scope, status }) => scope.includes('Site settings') || status.includes(UI.footer.siteLive)),
   ).toEqual([]);
 });
+
+test('the configure page opens the site settings in Canvas', async ({ page }) => {
+  // The seeded front page is the Canvas page Home.
+  await page.goto('./admin/config/search/seo');
+  await expect(page.getByText(UI.pageData.where, { exact: true })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Open site settings in Canvas', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/canvas/editor/canvas_page/${PAGES.home.id}(\\?seo=site)?$`));
+  await expect(page.locator(SEO_IFRAME)).toBeAttached({ timeout: 60_000 });
+  // Opened once: the query has left the address.
+  await expect(page).toHaveURL(new RegExp(`/canvas/editor/canvas_page/${PAGES.home.id}$`));
+  const frame = page.frameLocator(SEO_IFRAME);
+  await expect(button(frame, UI.scope.site)).toBeVisible({ timeout: 60_000 });
+  await button(frame, UI.scope.site).click();
+  await expect(frame.getByRole('menuitemradio', { name: UI.scope.page, exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // Site first once per editor load: "Open SEO" then opens on the page.
+  await closeSeo(page);
+  await page.getByTestId('canvas-page-data-form').getByRole('button', { name: UI.pageData.open, exact: true }).click();
+  await expect(button(page.frameLocator(SEO_IFRAME), UI.scope.page)).toBeVisible({ timeout: 60_000 });
+  await closeSeo(page);
+});

@@ -813,6 +813,31 @@ describe('reducer', () => {
     expect(run(fi, { type: 'live', live: { title: 'Start' } }).live).toEqual({ title: 'Start' });
   });
 
+  it('load: opened from the configure page, Site comes first once', () => {
+    const loaded = (state: State, ctx: { kind: 'page'; id: string }) =>
+      reducer(state, { type: 'loaded', ctx, payload: payload(), readonly: 'no' });
+    const site = loaded(initialState(PAGE, 'site'), PAGE);
+    expect(site).toMatchObject({ scope: 'site', tab: 'identity' });
+    expect(run(site, { type: 'scope', scope: 'target' }).scope).toBe('target');
+    // Another page keeps the scope shown, as any other move does.
+    const nine = { kind: 'page', id: '9' } as const;
+    expect(loaded(run(site, { type: 'loading', ctx: nine }), nine).scope).toBe('site');
+    expect(loaded(run(site, { type: 'scope', scope: 'target' }, { type: 'loading', ctx: nine }), nine).scope).toBe('target');
+    expect(loaded(initialState(PAGE, null), PAGE).scope).toBe('target');
+    // The first load uses it up, with or without a target: a page opened
+    // after the start screen shows the page first, as it does today.
+    const none = { kind: 'none', template: false } as const;
+    const start = (state: State) =>
+      reducer(run(state, { type: 'loading', ctx: none }), {
+        type: 'loaded',
+        ctx: none,
+        payload: payload({ target: null }),
+        readonly: 'no',
+      });
+    expect(loaded(run(start(initialState(PAGE, 'site')), { type: 'loading', ctx: PAGE }), PAGE).scope).toBe('target');
+    expect(loaded(run(start(site), { type: 'loading', ctx: PAGE }), PAGE).scope).toBe('target');
+  });
+
   it('load without a target shows Site', () => {
     const none = { kind: 'none', template: false } as const;
     const state = reducer(initialState(none), {

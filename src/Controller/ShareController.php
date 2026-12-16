@@ -33,6 +33,8 @@ use Symfony\Component\HttpFoundation\Response;
  * when the hash matches; an outdated address is sent to the current one.
  * Drawn once, stored, then served from disk with a year of caching. Only
  * what an anonymous visitor may view is drawn; everything else is 404.
+ *
+ * @internal
  */
 final class ShareController implements ContainerInjectionInterface {
 

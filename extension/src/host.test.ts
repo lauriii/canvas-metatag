@@ -275,6 +275,34 @@ describe('context', () => {
   });
 });
 
+describe('opensOn()', () => {
+  it('reads the marker the configure page left once, and removes it', () => {
+    const fake = fakeWindow();
+    Object.assign(fake.parent, { canvasMetatagOpensOn: 'site' });
+    const host = createHost(fake.win);
+    expect(host.opensOn()).toBe('site');
+    expect('canvasMetatagOpensOn' in fake.parent).toBe(false);
+    expect(host.opensOn()).toBeNull();
+  });
+
+  it('is null without the marker, whatever the address says', () => {
+    const fake = fakeWindow();
+    Object.assign(fake.parent.location, { search: '?seo=site' });
+    expect(createHost(fake.win).opensOn()).toBeNull();
+    Object.assign(fake.parent, { canvasMetatagOpensOn: 'page' });
+    expect(createHost(fake.win).opensOn()).toBeNull();
+  });
+
+  it('is null when the editor cannot be read', () => {
+    const win = Object.defineProperty(new EventTarget(), 'parent', {
+      get() {
+        throw new Error('Blocked');
+      },
+    });
+    expect(createHost(win as unknown as Window).opensOn()).toBeNull();
+  });
+});
+
 describe('editorToken()', () => {
   it('picks the entry for the current layout URL and the right inner key', () => {
     const host = createHost(fakeWindow().win);

@@ -22,6 +22,8 @@ use Drupal\Core\Language\LanguageManagerInterface;
  * It writes nothing. What a model returns is treated like text typed by a
  * stranger: only the requested shape survives, and every value goes through
  * the base module's own text cleaner and literal check.
+ *
+ * @internal
  */
 final class Assistant {
 

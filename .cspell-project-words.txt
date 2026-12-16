@@ -98,6 +98,7 @@ nosnippet
 notahash
 nums
 onsite
+openspec
 pagehide
 pcre
 precos

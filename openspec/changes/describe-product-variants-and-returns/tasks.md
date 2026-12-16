@@ -15,5 +15,5 @@ archived. PHPUnit one class at a time; Playwright one spec at a time.
 
 ## 3. Docs and the site
 
-- [ ] 3.1 README (variants, return policy). Verify with the cspell job.
+- [ ] 3.1 README (variants, return policy) (now in `docs/editors.md`). Verify with the cspell job.
 - [ ] 3.2 Browser check on the farm site: Every Product with variants and Site › Return policy. Save screenshots.

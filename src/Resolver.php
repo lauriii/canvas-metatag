@@ -57,6 +57,8 @@ use Symfony\Component\HttpFoundation\RequestStack;
  *
  * The only producer of head output: both adapters and the dialog's state
  * route emit what resolve() returns.
+ *
+ * @internal
  */
 final class Resolver {
 

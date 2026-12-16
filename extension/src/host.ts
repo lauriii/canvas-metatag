@@ -71,6 +71,11 @@ export interface Host {
   openExternal(url: string): void;
   reloadEditor(): void;
   /**
+   * 'site' once, when the configure page opened the dialog: js/open-seo.js
+   * leaves a marker on the editor window, and this removes it.
+   */
+  opensOn(): 'site' | null;
+  /**
    * Grows the dialog's frame to the height the editor's window allows, never
    * below Canvas's own, and follows the window. A dialog opened in a taller
    * window moves up to where Canvas opens it in this one. Undone when the
@@ -524,6 +529,17 @@ export function createHost(win: Window = window): Host {
         editor().location.reload();
       } catch {
         // Nothing to reload.
+      }
+    },
+
+    opensOn() {
+      try {
+        const marked = editor() as EditorWindow & { canvasMetatagOpensOn?: unknown };
+        const site = marked.canvasMetatagOpensOn === 'site';
+        delete marked.canvasMetatagOpensOn;
+        return site ? 'site' : null;
+      } catch {
+        return null;
       }
     },
 
