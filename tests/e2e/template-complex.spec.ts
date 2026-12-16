@@ -363,6 +363,74 @@ test('the Event template opens on its draft and offers the type fields with thei
   expect(head.jsonLd).toHaveLength(1);
 });
 
+test('the title ending keeps long text in its last row', async ({ drupal, page }) => {
+  await drupal.login(USERS.editor);
+  await openTemplate(page, event.id, 'event');
+  const frame = await openSeo(page);
+  const endingButton = button(frame, UI.field.titleEnding);
+  await expect(endingButton).toHaveAccessibleName(`Title ending: ${ending.draft}`);
+  const said = await status(frame).textContent();
+  await endingButton.click();
+  const menu = frame.getByRole('dialog', { name: 'Title ending' });
+  const filter = menu.getByRole('textbox', { name: 'Type an ending or find a field' });
+  await expect(filter).toBeFocused();
+  // Text fields fit; no body of text, and no date, is offered at the top.
+  await expect(menu.getByRole('option', { name: /^Status, / })).toHaveCount(1);
+  await expect(menu.getByRole('option', { name: /^(Description|Starts)(,| ›)/ })).toHaveCount(0);
+  // Nor in a reference's level.
+  await menu.getByRole('option', { name: /^Venue, / }).click();
+  await expect(menu.getByRole('heading', { name: 'Venue' })).toBeVisible();
+  await expect(menu.getByRole('option', { name: /About the venue/ })).toHaveCount(0);
+  await page.keyboard.press('ArrowLeft');
+  await expect(menu.getByRole('heading', { name: 'Venue' })).toHaveCount(0);
+  // Long text waits in the last row, each with its reason, and can't be
+  // picked. Opened from the keys, the first of them shows whole below Back,
+  // however much room the list has (the peek once slid it under at 750).
+  const first = menu.getByRole('option', { name: /^Description, / });
+  for (const height of [750, 600, 900]) {
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await page.setViewportSize({ width: 1440, height });
+    await endingButton.click();
+    await page.keyboard.press('End');
+    await expect(menu.getByRole('option', { name: /^6 fields that can't be linked here/ })).toHaveAttribute('data-active', 'true');
+    await page.keyboard.press('Enter');
+    await expect(menu.getByRole('heading', { name: "Can't be linked here" })).toBeVisible();
+    await expect(first).toHaveAttribute('data-active', 'true');
+    await menu.evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).map((one) => one.finished)));
+    const back = (await menu.getByRole('option', { name: 'Back to Event' }).boundingBox())!;
+    expect((await first.boundingBox())!.y, `at ${height} px`).toBeGreaterThanOrEqual(back.y + back.height - 0.5);
+  }
+  const long = menu.getByRole('option').filter({ hasNotText: 'Back to Event' });
+  await expect(long).toHaveCount(6);
+  for (const name of [/^Description, /, /^Description › Summary, /, /^Venue › About the venue, /, /^Venue › About the venue › Summary, /, /^Performers › Biography, /, /^Performers › Biography › Summary, /]) {
+    await expect(menu.getByRole('option', { name })).toHaveCount(1);
+  }
+  for (const option of await long.all()) {
+    await expect(option).toContainText('Too long for a title');
+    await expect(option).toHaveAttribute('aria-disabled', 'true');
+  }
+  // Enter on either Description row changes nothing.
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('option', { name: /^Description › Summary, / })).toHaveAttribute('data-active', 'true');
+  await page.keyboard.press('Enter');
+  await expect(menu).toBeVisible();
+  await expect(endingButton).toHaveAccessibleName(`Title ending: ${ending.draft}`);
+  await expect(status(frame)).toHaveText(said!);
+  // A filter finds it, with its reason; typing it as the ending stays last.
+  await page.keyboard.press('ArrowLeft');
+  await filter.fill('desc');
+  const description = menu.getByRole('option', { name: /^Description, / });
+  await expect(description).toContainText('Too long for a title');
+  await expect(description).toHaveAttribute('aria-disabled', 'true');
+  await expect(menu.getByRole('option').last()).toHaveAccessibleName(/^Use “desc” as the ending/);
+  // Nothing is written.
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(endingButton).toHaveAccessibleName(`Title ending: ${ending.draft}`);
+});
+
 test('the dialog follows the previewed event, also through hidden references and long titles', async ({
   drupal,
   page,

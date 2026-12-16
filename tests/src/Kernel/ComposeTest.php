@@ -452,6 +452,25 @@ final class ComposeTest extends CanvasKernelTestBase {
     $reordered = ['sourceType' => 'entity-field', 'expression' => self::NOTES];
     $response = $this->put(['title' => ['parts' => [['fact' => 'title'], ['text' => ' at '], ['source' => $reordered]]]]);
     self::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
+    // The title ending takes no long text: a text field is accepted, the
+    // body is refused, and the draft keeps the ending it had.
+    $performers = self::source(self::PERFORMERS);
+    $body = self::source('ℹ︎␜entity:node:event␝body␞␟value');
+    $response = $this->put(['title_end' => $performers]);
+    self::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
+    self::assertSame($performers, self::decodeResponse($response)['values']['title_end']);
+    $response = $this->put(['title_end' => $body]);
+    self::assertSame(Response::HTTP_UNPROCESSABLE_ENTITY, $response->getStatusCode());
+    self::assertSame('Choose a field from the list.', self::decodeResponse($response)['error']['fields']['title_end']);
+    $template = ContentTemplate::load('node.event.full');
+    \assert($template instanceof ContentTemplate);
+    $draft = $this->container->get(AutoSaveManager::class)->getAutoSaveEntity($template, TRUE)->entity;
+    self::assertSame($performers, $draft?->getThirdPartySetting('canvas_metatag', 'values')['title_end'] ?? NULL);
+    // Elsewhere the body is still linked whole, newly, not carried.
+    $response = $this->put(['title' => $body, 'description' => $body]);
+    self::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
+    $values = self::decodeResponse($response)['values'];
+    self::assertSame([$body, $body], [$values['title'] ?? NULL, $values['description'] ?? NULL]);
     // Text added to a title already at its limit is refused, not cut back to
     // the stored title and carried as if nothing changed.
     $full = self::parts(['fact' => 'title'], str_repeat('a', 255));
@@ -468,7 +487,9 @@ final class ComposeTest extends CanvasKernelTestBase {
    *
    * A title linked whole to a long text keeps it; that long text is never
    * a part of the title (dynamic-values "Where composition is refused"),
-   * however it is sent.
+   * however it is sent. A title ending stored linked to long text, or to the
+   * Description fact, is carried when sent back unchanged; another long text
+   * there is refused.
    */
   public function testStoredSourceAsPart(): void {
     $this->editor();
@@ -490,6 +511,21 @@ final class ComposeTest extends CanvasKernelTestBase {
     $this->values(['title' => ['source' => $body]]);
     $this->container->get('cache.static')->deleteAll();
     self::assertArrayNotHasKey('title', $this->state('event_full')['broken']);
+    // A stored ending linked to long text: carried when sent back unchanged,
+    // never taken anew.
+    $this->values(['title_end' => ['source' => $body]]);
+    $response = $this->put(['title_end' => ['source' => $body]]);
+    self::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
+    self::assertSame(['source' => $body], self::decodeResponse($response)['values']['title_end']);
+    $long = array_values(array_filter($this->state('event_full')['sources'], static fn (array $row): bool => !empty($row['long']) && $row['source'] !== $body))[0]['source'];
+    $response = $this->put(['title_end' => ['source' => $long]]);
+    self::assertSame(Response::HTTP_UNPROCESSABLE_ENTITY, $response->getStatusCode());
+    self::assertSame('Choose a field from the list.', self::decodeResponse($response)['error']['fields']['title_end']);
+    // The Description fact as a stored ending is carried the same way.
+    $this->values(['title_end' => ['fact' => 'description']]);
+    $response = $this->put(['title_end' => ['fact' => 'description']]);
+    self::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
+    self::assertSame(['fact' => 'description'], self::decodeResponse($response)['values']['title_end']);
   }
 
   /**
