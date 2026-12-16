@@ -6,12 +6,11 @@ namespace Drupal\Tests\canvas_metatag\Kernel;
 
 use Drupal\canvas\AutoSave\AutoSaveManager;
 use Drupal\canvas\Entity\Page;
-use Drupal\canvas\Extension\CanvasExtensionPluginManager;
 use Drupal\canvas_metatag\Hook\CanvasMetatagHooks;
+use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Extension\ThemeInstallerInterface;
 use Drupal\Core\Form\FormBuilderInterface;
 use Drupal\Core\Form\FormState;
-use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\Tests\canvas\Kernel\CanvasKernelTestBase;
 use Drupal\Tests\canvas\Kernel\Traits\RequestTrait;
 use Drupal\Tests\canvas\Traits\GenerateComponentConfigTrait;
@@ -43,11 +42,6 @@ final class PageDataFormTest extends CanvasKernelTestBase {
   private const CLIENT = '0b6c7f0e-6c1f-4a53-9f0b-1c2f3d4e5a6b';
 
   /**
-   * Whether Canvas lists no SEO extension.
-   */
-  private bool $withoutExtension = FALSE;
-
-  /**
    * {@inheritdoc}
    */
   protected static $modules = [
@@ -57,6 +51,16 @@ final class PageDataFormTest extends CanvasKernelTestBase {
     'field',
     'canvas_metatag',
   ];
+
+  /**
+   * {@inheritdoc}
+   */
+  public function register(ContainerBuilder $container): void {
+    parent::register($container);
+    // The page's template stands in for the build, which a checkout lacks;
+    // testWithoutExtension gets a copy that was never built.
+    $container->setParameter('canvas_metatag.dialog', $this->name() === 'testWithoutExtension' ? 'extension/dist/missing.html' : 'extension/src/index.html');
+  }
 
   /**
    * {@inheritdoc}
@@ -84,7 +88,7 @@ final class PageDataFormTest extends CanvasKernelTestBase {
     $entry = json_decode($section['open']['#attributes']['data-canvas-metatag-extension'], TRUE, flags: JSON_THROW_ON_ERROR);
     self::assertSame(['id', 'name', 'description', 'icon', 'url', 'type', 'api_version'], array_keys($entry));
     self::assertSame('canvas_metatag', $entry['id']);
-    self::assertMatchesRegularExpression('#/extension/index\.html(\?|$)#', $entry['url']);
+    self::assertMatchesRegularExpression('#/extension/dist/index\.html\?v=[0-9a-f]{8}$#', $entry['url']);
     // The description and the empty image stay in the form, out of sight.
     self::assertSame('hidden', $section['description']['#attributes']['hidden']);
     self::assertNotFalse($section['description']['#access'] ?? TRUE);
@@ -162,11 +166,11 @@ final class PageDataFormTest extends CanvasKernelTestBase {
   }
 
   /**
-   * Without Canvas's SEO extension, Page data is as Canvas builds it.
+   * Without the built dialog, Page data is as Canvas builds it.
+   *
+   * Seo-dialog "A copy that was never built": Canvas lists no SEO extension.
    */
   public function testWithoutExtension(): void {
-    $this->withoutExtension = TRUE;
-    $this->container->get(CanvasExtensionPluginManager::class)->clearCachedDefinitions();
     $page = $this->createPage();
     $this->setUpCurrentUser(permissions: [...self::EDITOR, 'edit canvas metatag']);
     $section = $this->form($page)['seo_settings'];
@@ -176,16 +180,6 @@ final class PageDataFormTest extends CanvasKernelTestBase {
     self::assertFalse($section['serp_preview']['#access']);
     self::assertArrayNotHasKey('open', $section);
     self::assertStringNotContainsString('canvas-metatag-page-seo', $this->html($page));
-  }
-
-  /**
-   * Implements hook_canvas_extension_info_alter().
-   */
-  #[Hook('canvas_extension_info_alter')]
-  public function canvasExtensionInfoAlter(array &$definitions): void {
-    if ($this->withoutExtension) {
-      unset($definitions['canvas_metatag']);
-    }
   }
 
   /**

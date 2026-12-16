@@ -145,7 +145,7 @@ test("Open SEO opens the dialog through Canvas's actions", async ({ page }) => {
   const listed = (await (await page.request.get('./canvas/api/v0/extensions')).json()) as Record<string, unknown>;
   expect(entry).toEqual(listed.canvas_metatag);
   expect(Object.keys(entry)).toEqual(['id', 'name', 'description', 'icon', 'url', 'type', 'api_version']);
-  expect(entry.url).toMatch(/\/extension\/index\.html/);
+  expect(entry.url).toMatch(/\/extension\/dist\/index\.html\?v=[0-9a-f]{8}$/);
 
   // The two actions js/open-seo.js dispatches open the dialog on the
   // module's frame, and the state says so where the script checks.

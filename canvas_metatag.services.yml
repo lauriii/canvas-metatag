@@ -1,3 +1,6 @@
+parameters:
+  # The built dialog's page, relative to the module. Tests point it elsewhere.
+  canvas_metatag.dialog: extension/dist/index.html
 services:
   _defaults:
     autowire: true

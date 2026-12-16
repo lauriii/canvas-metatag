@@ -7,6 +7,8 @@ the spec deltas, those win.
 
 ## Mockup frames (`mockups/`)
 
+The images are on the `pr-screenshots` branch of the development mirror, at the same paths.
+
 The approved round-2 mockup, drawn at the dialog's width (1000 px wide shots
 of a 468 px dialog at about 2×; frames marked "600" are cut at the real 600 px
 dialog height, the rest are drawn 800 px tall so a whole view shows). Each

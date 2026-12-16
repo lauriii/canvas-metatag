@@ -28,8 +28,9 @@ variables:
   # own type check and tests (see the frontend job).
   SKIP_STYLELINT: '1'
   SKIP_ESLINT: '1'
-  # The built extension bundle is generated, and the tag policy holds the
-  # protocol names services read (proposal.md): neither is spell checked.
+  # The built extension bundle, tracked only in a release tag's commit, is
+  # generated, and the tag policy holds the protocol names services read
+  # (proposal.md): neither is spell checked.
   _CSPELL_IGNORE_PATHS: 'extension/dist/*, data/head-tag-policy.json'
   # Lint jobs pass, keep them that way.
   _CSPELL_ALLOW_FAILURE: '0'
@@ -53,7 +54,9 @@ variables:
 # Frontend (custom job): the extension's own checks.
 #
 # Type check, unit tests, the forbidden-pattern check and a build of the React
-# app in extension/.
+# app in extension/. The build is never committed (.gitignore): this one is
+# shared, as an artifact, with the jobs that need the dialog (repo-hygiene,
+# playwright), so they test the same commit's fresh build.
 ################
 frontend:
   extends: .custom-job
@@ -61,29 +64,26 @@ frontend:
   needs: []
   script:
     - cd $CI_PROJECT_DIR/extension && npm ci && npm run verify
+  artifacts:
+    expire_in: 1 day
+    paths:
+      - extension/dist/
 
 ################
-# Build assets check (custom job): fails if the committed build is stale.
+# Repository hygiene (custom job): what a release of this commit would hold.
 #
-# extension/dist and the asset hashes in extension/index.html are committed.
-# Rebuild them and fail if the result differs from what is checked in, so a
-# fresh `npm run build` + commit is never forgotten.
+# scripts/check-package.sh: no image under openspec/, no tracked file over
+# 1 MB, nothing left out by .gitattributes in the archive, no tracked build,
+# and the archive with the frontend job's build at most 9 MB.
 ################
-build-assets:
+repo-hygiene:
   extends: .custom-job
   stage: validate
-  needs: []
+  needs: [frontend]
   script:
-    - cd $CI_PROJECT_DIR/extension && npm ci && npm run build
     - cd $CI_PROJECT_DIR
     - git config --global --add safe.directory $CI_PROJECT_DIR
-    # --intent-to-add so newly generated (untracked) files also show in the diff.
-    - git add --intent-to-add extension/dist
-    - |
-      git diff --exit-code -- extension/dist extension/index.html || {
-        echo "The committed extension build is out of date. Run 'npm run build' in extension/ and commit the result.";
-        exit 1;
-      }
+    - sh scripts/check-package.sh
 
 ################
 # Registry strings (custom job): fails if src/RegistryStrings.php is stale.
@@ -167,7 +167,8 @@ search-features-review:
 # a running Drupal site and a browser, so this job serves the codebase the
 # template's `composer` job produced and installs a browser. The suite uses
 # Drupal core's @drupal/playwright (like Canvas); see tests/e2e/fixture.ts.
-# (A composer-required Canvas release already ships its built UI, so no build.)
+# (A composer-required Canvas release already ships its built UI; the
+# module's dialog is the frontend job's build.)
 #
 # All projects run, one worker: host-contract first, then the others, each
 # spec file on a seeded site of its own. The headless and ai
@@ -179,9 +180,11 @@ search-features-review:
 playwright:
   extends: .custom-job
   stage: test
-  # Reuse the built project (Drupal + Canvas + this module) from the template.
+  # Reuse the built project (Drupal + Canvas + this module) from the template,
+  # and the dialog the frontend job built.
   needs:
     - composer
+    - frontend
   # CEILING: default DA PHP image. Assumes (a) Node is present (DA php images
   # bundle it for eslint/nightwatch) and (b) `sudo -u www-data php` resolves php
   # on the sudo PATH. If either fails, use Canvas's image
@@ -227,3 +230,41 @@ playwright:
     expire_in: 1 day
     paths:
       - tests/e2e/test-results/
+
+################
+# Release (custom job): builds the dialog into a release tag.
+#
+# extension/dist is never committed. Pushing a tag such as v1.0.0-alpha1 runs
+# this job: it type-checks, tests and builds the dialog, commits the build on
+# top of the tagged commit (on no branch), checks the package and pushes the
+# tag 1.0.0-alpha1, which drupal.org releases from. A pushed release tag never
+# moves: if a run fails after pushing, tag a new version.
+#
+# Needs the CI/CD variable GITLAB_CI_RELEASE_TOKEN: a project access token
+# with the api scope, as Canvas's release job uses, masked and protected. A
+# protected variable reaches only protected refs, so `v*` must be a protected
+# tag pattern; without it the job stops at its first line.
+################
+release:
+  extends: .custom-job
+  stage: test
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+(-(alpha|beta|rc)\d+)?$/'
+  needs: []
+  interruptible: false
+  script:
+    - '[ -n "$GITLAB_CI_RELEASE_TOKEN" ] || { echo "GITLAB_CI_RELEASE_TOKEN is not set: is v* a protected tag pattern?"; exit 1; }'
+    - VERSION=${CI_COMMIT_TAG#v}
+    # The build runs every package's code: without the token, and without
+    # install scripts (the bundler finds its binary in its platform package).
+    - (unset GITLAB_CI_RELEASE_TOKEN; cd $CI_PROJECT_DIR/extension && npm ci --ignore-scripts && npm run verify)
+    - cd $CI_PROJECT_DIR
+    - git config --global --add safe.directory $CI_PROJECT_DIR
+    - git config --local user.email "no-reply@drupal.org"
+    - git config --local user.name "drupal.org GitLab CI"
+    - git add -f extension/dist
+    - git commit -m "Add the built SEO dialog for $VERSION"
+    - sh scripts/check-package.sh --release
+    - git remote set-url origin https://gitlab-ci-token:${GITLAB_CI_RELEASE_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git
+    - git tag "$VERSION"
+    - git push origin "refs/tags/$VERSION"

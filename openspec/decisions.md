@@ -241,3 +241,25 @@ The SEO dialog's visual rules (tokens, components, review checklist) are in
     Drupal's breadcrumb builder, whatever renders on it, and the headless
     content API carries the same crumbs as `breadcrumb`. No detection and no
     setting. Supersedes item 3's "only where a breadcrumb block shows".
+20. package-for-drupal-org (the review plan's owner decisions 7 and 22,
+    2026-12-13), as that change applies them:
+    - The SEO dialog is built when a `v` tag is pushed and never committed:
+      `extension/dist/` is ignored, and CI's `release` job commits the build
+      on top of the tagged commit and pushes the tag without the `v`. A
+      copy without the build offers no dialog and says so in the status
+      report.
+    - The OpenSpec text stays in the repository, export-ignored, so no
+      release carries it. Its images are kept only on the development
+      mirror's `pr-screenshots` branch, at the same paths; drupal.org's
+      repository gets no copy.
+    - The fonts stay, under the SIL Open Font License; a question to the
+      Licensing Working Group is drafted in the change, not posted.
+    - History is not rewritten: the images stay in the commits before it.
+    - The dialog bundles only packages under MIT, ISC, 0BSD, BSD-2-Clause or
+      BSD-3-Clause, the permissive licences a GPL-2.0-or-later module can
+      bundle. Another licence is a decision of the change that brings it.
+    - `examples/` is left out of a release, as the plan says. The README
+      quotes its one file a site needs, the headless helper, in full.
+    Reopen: if drupal.org's packager ignores export-ignore (the first
+    tarball has `openspec/`), or if the Licensing Working Group says no to
+    the fonts.

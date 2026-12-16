@@ -73,6 +73,7 @@ kungsgatan
 lampe
 lampes
 licence
+licences
 linnankatu
 llms
 mannerheimintie
@@ -98,6 +99,7 @@ nosnippet
 notahash
 nums
 onsite
+openspec
 pagehide
 pcre
 precos
@@ -134,6 +136,7 @@ tsup
 turku
 typable
 työntekijöiltä
+unbuilt
 undrawable
 undrawn
 unencodable
