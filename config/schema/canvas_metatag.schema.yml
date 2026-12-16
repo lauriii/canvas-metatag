@@ -291,7 +291,7 @@ canvas_metatag.site:
         colour:
           type: string
           label: 'Share card colour, in hex (empty: picked from the logo)'
-          # Absent on a site from before the choice until its update runs.
+          # Absent in configuration from before the choice.
           requiredKey: false
           constraints:
             Regex:

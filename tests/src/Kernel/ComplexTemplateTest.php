@@ -179,8 +179,8 @@ final class ComplexTemplateTest extends CanvasKernelTestBase {
    */
   public function testValuesPerNode(): void {
     $sources = $this->container->get(Sources::class);
-    // The source a whole field gave before sources: the field's own value,
-    // else the referenced entity's label.
+    // The best source of a field for a kind: one on the host first, then
+    // the referenced item's name, then any other hop.
     $link = function (string $key, string $field, string $kind = 'text') use ($sources): string|array|null {
       $node = $this->node($key);
       $source = $sources->sourceFor($node->bundle(), $field, $kind);

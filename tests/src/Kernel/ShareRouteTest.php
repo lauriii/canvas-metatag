@@ -685,6 +685,19 @@ final class ShareRouteTest extends CanvasKernelTestBase {
   }
 
   /**
+   * The sharing choices are the same in every language.
+   *
+   * Site-seo "The identity holds the sharing choices": none is a
+   * translatable type, so no language override of them is offered.
+   */
+  public function testNotTranslatable(): void {
+    $identity = $this->container->get('config.typed')->get('canvas_metatag.site')->get('identity');
+    foreach (['share_fallback', 'colour', 'default_image'] as $key) {
+      self::assertEmpty($identity->get($key)->getDataDefinition()['translatable'] ?? NULL, $key);
+    }
+  }
+
+  /**
    * The address an entity shares, built as a fresh request would.
    */
   private function shareUrl(Page|Node $entity): string {

@@ -34,3 +34,4 @@ rules:
   tasks:
     - Every task that changes behaviour names the test that proves it (PHPUnit kernel/unit, vitest, or Playwright).
     - Visible changes end with a browser check on the farm site and screenshots.
+    - Until the first tag, a stored-format change ships no update. After it, every change to stored values or configuration ships a hook_post_update_NAME (hook_update_N for a schema change) with a kernel test that runs it on the old form. An update that rewrites configuration says in CHANGELOG.md to export and commit configuration after `drush updb`, because `drush deploy` imports the repository's YAML over it. A removed update is listed in hook_removed_post_updates().

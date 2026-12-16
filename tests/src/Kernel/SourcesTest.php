@@ -176,13 +176,13 @@ final class SourcesTest extends CanvasKernelTestBase {
   }
 
   /**
-   * When Canvas cannot suggest: links read as broken, an update stops.
+   * When Canvas cannot suggest: links read as broken until the next try.
    */
   public function testSuggesterFailure(): void {
     $c = $this->container;
     $display = $this->createMock(EntityDisplayRepositoryInterface::class);
-    // Asked once, then the failure is kept; an update asks again.
-    $display->expects(self::exactly(2))->method('getFormDisplay')->willThrowException(new \LogicException('A field Canvas knows of is gone.'));
+    // Asked once, then the failure is kept.
+    $display->expects(self::once())->method('getFormDisplay')->willThrowException(new \LogicException('A field Canvas knows of is gone.'));
     // Canvas's own suggester, its form display repository replaced.
     $real = $c->get(PropSourceSuggester::class);
     $arguments = [];
@@ -190,8 +190,8 @@ final class SourcesTest extends CanvasKernelTestBase {
       $arguments[] = $parameter->getName() === 'entityDisplayRepository' ? $display : (new \ReflectionProperty($real, $parameter->getName()))->getValue($real);
     }
     $suggester = new PropSourceSuggester(...$arguments);
-    // The memory bin as drush updb builds it: an update backend, which keeps
-    // nothing.
+    // A memory bin that keeps nothing: the failure is kept in the persistent
+    // bin.
     $sources = new Sources(
       $suggester,
       $c->get('entity_field.manager'),
@@ -219,9 +219,6 @@ final class SourcesTest extends CanvasKernelTestBase {
     self::assertSame(['broken', NULL], $sources->evaluate($summary, $node, 'text', $cacheability));
     self::assertGreaterThan(0, $cacheability->getCacheMaxAge());
     self::assertLessThanOrEqual(300, $cacheability->getCacheMaxAge());
-    // An update converting links fails, so that it can run again.
-    $this->expectExceptionMessage('A field Canvas knows of is gone.');
-    $sources->sourceFor('article', 'field_summary', 'text', TRUE);
   }
 
   /**
@@ -485,8 +482,8 @@ final class SourcesTest extends CanvasKernelTestBase {
     self::assertSame('field_summary', Sources::machineName($summary));
     self::assertNull(Sources::machineName(['expression' => 'nonsense']));
 
-    // The source a whole field gave before: one that stays on the host, else
-    // the referenced entity's label.
+    // The best source of a field for a kind: one on the host first, then
+    // the referenced item's name, then any other hop.
     self::assertSame($summary, $sources->sourceFor('article', 'field_summary', 'text'));
     self::assertSame(self::ARTICLE . 'field_writer␞␟entity␜␜entity:node␝title␞␟value', $sources->sourceFor('article', 'field_writer', 'text')['expression']);
     self::assertNull($sources->sourceFor('article', 'field_when', 'text'));

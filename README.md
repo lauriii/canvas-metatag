@@ -246,8 +246,9 @@ the trail as the page's position in the site, not as something the page must
 show; placing a visible breadcrumb that gives the same trail keeps both in
 step. A trail added by hand on a page that has its own is not needed: Checks
 offers to remove it in one click.
-A hand-added item can no longer take `#breadcrumb`; one stored before keeps
-its output as `#breadcrumb-2` (`drush updatedb` stores the new name).
+A hand-added item can no longer take `#breadcrumb`. One stored before is read
+as `#breadcrumb-2`. Nothing rewrites its stored text on its own; the next
+save from the dialog stores it under the new id.
 
 The form knows the types and details search features document. To offer every
 schema.org type, a site administrator downloads schema.org's vocabulary:
@@ -948,28 +949,10 @@ the type's name, the values the module works out under "Automatic".
 - A configuration import that changes a template's SEO setting discards that
   template's unpublished Canvas draft on the target site, as Canvas does for
   any other change to a template.
-- When updating from an earlier version: a content type whose form shows
-  its fields in another order than their machine names may now take another
-  field for its description or page image (see "The three scopes"). The
-  dialog's previews show it before anything is published, and cached pages
-  are refreshed when the form changes. An event's organizer was the site
-  unless a name was typed; it now is by default on Canvas pages only, so the
-  update stores the site as the organizer of every event content type that
-  never set one (and of its draft): their heads stay as they were.
-- Composed values (release note). No stored value changes, but some output
-  does, as fixes: in a template's title, description, social texts and
-  free-text details, a text list gives its label instead of its key, a field
-  with several values gives every item visitors may see (at most two and
-  "and ‹n› more" in a title-like place) instead of its first, and dates and
-  numbers can be linked there and read as words. A composition is stored as a
-  list of `parts` in the template's configuration: internal configuration that
-  frontends never need, because the content API carries the joined head.
-  Brace values of earlier releases are now converted whole on templates, but
-  only on sites that had not yet run the update; on a site that already did,
-  only a database backup has the words it dropped.
-- Going back to a release before composed values needs the configuration
-  restored from before the update: the earlier schema refuses `parts`, and the
-  earlier dialog's first save deletes every composition.
+- A copy installed from the development branch that missed one of its
+  updates can't be updated: update.php refuses, and `drush updb` reports the
+  missing update as an error (with `-y` it carries on regardless).
+  Reinstall it.
 - The status report's "SEO public addresses" row is an error when the public
   address from the setting or the first frontend is plain http or on a host
   visitors cannot reach, such as `http://localhost:3000` (a warning on a
@@ -987,18 +970,6 @@ the type's name, the values the module works out under "Automatic".
   the error unless given `--uri`. A value of `canvas_metatag_public_base`
   that is not an absolute http or https address is ignored, and the row
   says so.
-- Share images (release note). A site with a default social image keeps
-  sharing it ("Use this image" in Site › Sharing), now as a 1200 × 630
-  version; a site without one now shares a card made from each page's title.
-  The update refreshes cached pages. A Canvas page still named "Untitled
-  page" now shares under its first heading, and a cut title keeps its ending.
-- The home page (release note). Addresses no longer carry `index.php` when a
-  visitor requests `/index.php/…`; `x-default` points at the default
-  language's translation; a translation the front page setting does not find
-  keeps its own canonical instead of a language root that does not open; a
-  paged listing keeps its page in the canonical; the home page's structured
-  data says it is about the site; a home page named only "Home" is titled by
-  the site. The update refreshes cached pages.
 - To keep a staging site out of search engines, override the site setting in
   its `settings.php`. The dialog shows such pages as hidden and says the
   setting comes from outside:

@@ -1152,7 +1152,7 @@ Only users who may change site settings MUST see, as good to know: that shared i
 
 #### Scenario: Every page shares one image
 
-- **WHEN** an upgraded site shares its site image on pages without one
+- **WHEN** a site that chose "Use this image" in Site → Sharing shares its site image on pages without one
 - **THEN** a site administrator MUST see "Pages without an image share the same image" with "Make one from the title", which selects that choice in Site → Sharing
 
 ### Requirement: A page still named with the placeholder is named

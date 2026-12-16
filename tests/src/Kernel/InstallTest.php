@@ -271,6 +271,26 @@ final class InstallTest extends CanvasKernelTestBase {
   }
 
   /**
+   * Installing records the removed updates as run, at 1.0.0-alpha1.
+   */
+  public function testRemovedUpdates(): void {
+    $this->install(['canvas_metatag']);
+    $registry = $this->container->get('update.post_update_registry');
+    $removed = $registry->getRemovedPostUpdates('canvas_metatag');
+    self::assertSame(array_fill_keys([
+      'canvas_metatag_post_update_values_as_parts',
+      'canvas_metatag_post_update_event_organizer',
+      'canvas_metatag_post_update_country_codes',
+      'canvas_metatag_post_update_own_jsonld_as_written',
+      'canvas_metatag_post_update_reserve_breadcrumb',
+      'canvas_metatag_post_update_page_text',
+      'canvas_metatag_post_update_share_fallback',
+      'canvas_metatag_post_update_front_page',
+    ], '1.0.0-alpha1'), $removed);
+    self::assertSame([], array_diff(array_keys($removed), $this->container->get('keyvalue')->get('post_update')->get('existing_updates')));
+  }
+
+  /**
    * Asserts that core has nothing left to update on the page entity type.
    *
    * The change list of a kernel test also names every entity type the test
