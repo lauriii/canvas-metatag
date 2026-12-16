@@ -26,10 +26,11 @@ function canvas_metatag_install(bool $is_syncing): void {
   Cache::invalidateTags(['rendered']);
   // The texts pages offer as their description (PageText): the first 500
   // pages now, the rest on cron, so that installing on a large site stays
-  // one short request. Until then a page's text may describe it although
-  // another page not yet indexed offers it too.
+  // one short request. During a configuration import, all of them on cron.
+  // Until then a page's text may describe it although another page not yet
+  // indexed offers it too.
   $next = 0;
-  for ($batch = 0; $batch < 20 && $next !== NULL; $batch++) {
+  for ($batch = 0; !$is_syncing && $batch < 20 && $next !== NULL; $batch++) {
     $next = \Drupal::service(PageText::class)->indexFrom($next);
   }
   if ($next !== NULL) {

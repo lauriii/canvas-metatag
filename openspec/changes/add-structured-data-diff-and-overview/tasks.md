@@ -21,7 +21,7 @@ first. Groups 2–3 need `set-up-types-from-templates`.
 
 ## 4. Docs and the site
 
-- [ ] 4.1 README (the overview; what it does not do: no crawl, no history, no score); ARCHITECTURE.md §7, §13, §17. Verify with the cspell CI job.
+- [ ] 4.1 README (the overview (now in `docs/editors.md`); what it does not do: no crawl, no history, no score); ARCHITECTURE.md §7, §13, §17. Verify with the cspell CI job.
 - [ ] 4.2 Run every suite as in `rethink-structured-data` 8.2. Verify all are green.
 - [ ] 4.3 Browser check on the farm site: a product draft that removes its image (notice, restore), a price change, a template change with its reach, the overview's three views and an export. Save a screenshot of each.
 

@@ -11,6 +11,8 @@ use Drupal\language\ConfigurableLanguageInterface;
 
 /**
  * Keeps the index of the texts Canvas pages offer as their description.
+ *
+ * @internal
  */
 final class PageTextHooks {
 

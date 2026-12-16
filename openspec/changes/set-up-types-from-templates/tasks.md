@@ -30,7 +30,7 @@ Needs `rethink-structured-data`, `read-page-components`,
 
 ## 6. Docs and the site
 
-- [ ] 6.1 README (Every ‹Type›: setup, reach, what counts); ARCHITECTURE.md §3, §7, §13 (the reach cache), §17. Verify with the cspell CI job.
+- [ ] 6.1 README (Every ‹Type›: setup, reach, what counts) (now in `docs/editors.md`); ARCHITECTURE.md §3, §7, §13 (the reach cache), §17. Verify with the cspell CI job.
 - [ ] 6.2 Run every suite as in `rethink-structured-data` 8.2. Verify all are green.
 - [ ] 6.3 Browser check on the farm site: "Every Article" first visit (band, Review), after Use it (reach lines), Preview one, a hand-linked author the template doesn't show, "Every Product" with a typed name. Save a screenshot of each.
 

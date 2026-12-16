@@ -12,6 +12,8 @@ use Symfony\Component\Routing\RouteCollection;
  *
  * The AI module checks only its permission there, so the default prompts
  * that AiHooks::promptAccess() protects could still be deleted by URL.
+ *
+ * @internal
  */
 final class RouteSubscriber extends RouteSubscriberBase {
 

@@ -56,6 +56,8 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
  * The JSON API of the SEO dialog.
  *
  * Every route is uncached and answers its own errors in one JSON shape.
+ *
+ * @internal
  */
 final class ApiController implements ContainerInjectionInterface {
 

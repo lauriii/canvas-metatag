@@ -253,7 +253,7 @@ final class PageDraftTest extends CanvasKernelTestBase {
     $revision = $page->getRevisionId();
     self::assertSame(Response::HTTP_OK, $this->put($page, self::VALUES, self::EDITOR)->getStatusCode());
 
-    // The field has no access restriction: a publisher who may not use the
+    // Canvas's publish is not restricted: a publisher who may not use the
     // SEO dialog can still publish a page whose SEO value changed.
     $this->setUpCurrentUser(permissions: [Page::EDIT_PERMISSION, AutoSaveManager::PUBLISH_PERMISSION]);
     $response = $this->makePublishAllRequest();

@@ -3,7 +3,8 @@
 How the module is wired. The code is the source of truth; this document
 explains its shape so that a maintainer does not have to rebuild it from a
 dozen files. Every statement here was checked against the code as it is. The
-README says what the module does for site builders; this says how.
+README and `docs/editors.md` say what the module does for site builders, and
+`docs/developers.md` how to deliver and extend it; this says how it works.
 
 ## 1. The big picture
 
@@ -944,10 +945,10 @@ for every row. A row that fails the structure is logged once per request.
 `resolved.sources` names, per list and position, where each added row comes
 from: `site`, `target`, `verification`, `ai_use`, `metatag` or
 `module:<name>`; `resolved.modules` gives each such module's name, from the
-module list, for Output's "Added by". The hook is trusted code: the other
-tags policy does not apply to its rows, and its cacheability is merged as
-given (`canvas_metatag.api.php`). The Metatag layer is read without the row
-caps: Metatag lists its sharing tags first.
+module list, for Output's "Added by". The other tags policy does not apply
+to a hook's rows, a text title from it replaces the module's, and its
+cacheability is merged as given (`canvas_metatag.api.php`). The Metatag layer
+is read without the row caps: Metatag lists its sharing tags first.
 
 The card hint is `summary_large_image` from an effective image of 600 × 157
 px (`Resolver::LARGE_CARD`), else `summary`; the dialog's link preview draws a
@@ -966,7 +967,7 @@ script is the one place this module declares markup safe: it is
 `json_encode()` with `JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS |
 JSON_HEX_QUOT` (`CanvasMetatagHooks::JSON_FLAGS`), so no text can end the
 script element. The headless `head` is JSON; the frontend serializes it
-(README, "Headless delivery").
+(`docs/developers.md`, "Headless delivery").
 
 A failure while building the coupled head is caught in
 `CanvasMetatagHooks::head()`, logged to the `canvas_metatag` channel, and the
@@ -1364,6 +1365,7 @@ first table below are its.
 | The editor's Radix tokens (`--gray-a3`, `--gray-a4`, `--gray-11`, `--gray-12`, `--blue-10`, `--space-2`, `--space-3`, `--space-6`, `--radius-3`, `--font-size-1`, `--line-height-1`) and its button reset (`base.css`: `button { all: unset }`), which `css/open-seo.css` outdoes by specificity | the line and the button look wrong (risk R7 of one-place-for-page-seo) | `page.spec.ts` "Page data has one line" (computed background, cursor, width and outline style; its screenshot checked by eye) |
 | `extensions/setActiveExtension` empties `extensions.subscriptions`, and the dialog's frame, not reloaded, subscribes only once; so the script dispatches nothing while `dialog.extension` is true on `canvas_metatag` | a second press would stop the dialog's checks from following the page | `page.spec.ts` "Page data has one line" (`previewHtml` still subscribed) |
 | Closing the dialog sets `dialog.extension` to false and leaves focus on the document body; the script then moves it back to the button, unless something else has it | focus stays where Canvas leaves it | `page.spec.ts` "Page data has one line" (closed with ×) |
+| Canvas keeps the query of the editor's address (`?seo=site`, from the configure page) until Page data has loaded; the script reads it once per editor load, only on a `navigate` whose referrer is the configure page, opens the dialog, leaves `window.canvasMetatagOpensOn`, which `host.ts` `opensOn()` reads and removes, and takes the query out of the address with `history.replaceState()`, keeping the router's state, as Canvas's `ExtensionPage` does. The router still holds the query and puts it back when a component is selected, so a reload or a copied address keeps it: the referrer and navigation type, not the address, keep those from opening the dialog | the dialog does not open by itself: the administrator is in the editor, with "Open SEO" in Page data | `host-contract.spec.ts` "the editor keeps the configure page's query", "the deep link says where SEO is when Canvas does not open the dialog"; `site.spec.ts` "the configure page opens the site settings in Canvas" |
 
 ### UPSTREAM(canvas) asks
 
@@ -1385,7 +1387,7 @@ first table below are its.
    pass every other `head.meta` and `head.link` entry through as it is
    (verification codes, AI use, other tags, a feed link with its `type`),
    and the package should export a JSON-LD component for `head.script`. It
-   replaces the README's recipe for that adapter and its helper,
+   replaces the developer guide's recipe for that adapter and its helper,
    `examples/headless-next/canvas-head.tsx`; `headless-frontend.spec.ts` fails
    on the first Canvas release whose adapter keeps those rows.
 6. A viewport-aware height and position for the extension dialog: Canvas
@@ -1528,6 +1530,8 @@ account; both page caches stay effective.
 The `settings.php` public base carries no tag: changing it needs a cache
 rebuild (README). Install invalidates `rendered`, because core's canonical and
 shortlink are removed in an alter that does not run on a render cache hit.
+It indexes the own text of the first 500 Canvas pages and queues the rest for
+cron; during a configuration import it only queues, and cron indexes them all.
 Canvas keys node render caches with and without Canvas and tags them with the
 template, so that alter is safe. All API routes are `no_cache`.
 `Resolver` keeps results per entity object, per request and per draft flag
@@ -1595,6 +1599,7 @@ skip the CSRF check):
 | `GET media` | either permission; published image media, per-item view access, public files only |
 | `GET share-preview`, `GET share-sample` | either permission; the preview as `GET state` (view, plus update for a draft); the sample's identity members cleaned as a save cleans them; the preview `private, max-age=3600`, the sample `no-store`; no file written |
 | `POST ai/suggest` (submodule) | `use canvas metatag ai` and `edit canvas metatag`, CSRF header, flood 30 per 5 minutes per user |
+| `GET /admin/config/search/seo` (the configure page, not an API route) | `administer canvas metatag`; it edits nothing, and offers only a link whose route access (`Url::access()`) allows it |
 
 The submodule's prompts are edited in the AI module's Prompt Library, under
 its restricted `manage ai prompts` permission. What a prompt says cannot
@@ -1620,9 +1625,11 @@ permission.
   render system, JSON-LD is hex-escaped.
 - The stored field is the dialog's working data: `hook_entity_field_access`
   denies `view` of `canvas_metatag` without one of the two permissions (for
-  JSON:API and similar). Edit access stays open, because Canvas refuses to
-  publish a changed field the publisher cannot edit, and anything stored is
-  cleaned before output.
+  JSON:API and similar), and `edit` on JSON:API and core REST routes (route
+  defaults `_is_jsonapi` and `_rest_resource_config`) without `edit canvas
+  metatag`. Every other write stays open, because Canvas refuses to publish a
+  changed field the publisher cannot edit, and anything stored is cleaned
+  before output.
 - The canonical and other tags' links may point at any site: the edit
   permission's description says so.
 - Other tags store rows, never markup: elements `meta` and `link`, the
@@ -1759,6 +1766,9 @@ each row names the test that fails when it changes.
 | `RefTargetsTest` | every type end to end on the complex fixture: venues described as places, events pointing at them and at profiles, hidden references never named, jobs (filtered description, workplace address, pay from a decimal, a closed job), recipes (ingredients and steps from multi-value fields), Canvas pages typing values and picking a venue page, a course list | PHPUnit (kernel) |
 | `ComplexContentTest`, `ComplexTemplateTest` | the complex content fixture (`tests/src/Fixture/ComplexContent.php`) and template scope on it: field discovery in form order, values per node (headings, list items and table rows as sentences), heads and structured data (a square logo's small card), hidden references published and deleted (coupled and headless), drafts, headless | PHPUnit (kernel) |
 | `InstallTest` | install, uninstall (drafts written back), reinstall, container without canvas_headless | PHPUnit (kernel) |
+| `SeoAccessTest` | the stored field's view access, and JSON:API and REST writes of it refused without `edit canvas metatag` while other writes and Canvas's publish stay open | PHPUnit (kernel) |
+| `SettingsPageTest` | the configure page: its access, the link each user gets (the deep link, Canvas, none), the default language's front page, without a language prefix, in any language, no form, Extend's "Configure" and the menu link | PHPUnit (kernel) |
+| `InternalTest` | every class under `src/` and the submodule's `src/` is marked `@internal` | PHPUnit (unit) |
 | `AiControllerTest`, `AssistantTest`, `RequirementsTest`, `PromptsTest` | access, caps, mixed fields, flood, error codes, the failure record, nothing written; provider resolution, prompts from the Prompt Library with the fixed tail, routing and tags, missing prompts, guardrail stops, answer reading, timeout, output cleaning; the status report entry; install, uninstall and reinstall with prompts added in the Prompt Library, default prompts that cannot be deleted | PHPUnit (kernel, submodule) |
 | `ShippedConfigTest` (submodule) | the shipped prompt types, prompts and permission text | PHPUnit (unit) |
 | `SourcesTreeTest` (`canvas_metatag_canvas_contract`), `ComponentBudgetTest` | what renders on a page (template, an item's own slots, each from its own field, a page, the template's draft in previews, its chrome only when asked for (a variant or legacy regions, as published), no disabled template), versions, values by the account rule, images through their file, personalization, a component that throws, a per-user value, usage; 20 instances read warm within the budget | PHPUnit (kernel) |
@@ -1777,7 +1787,7 @@ each row names the test that fails when it changes.
 | Playwright `headless`, `ai` | content API heads and preview tokens; suggestions with a test provider, an edited prompt, and a site guardrail that blocks | |
 | Playwright `complex` | template scope on the complex fixture: type fields and their values, levels and hidden references, link menus in windows 350 and 420 px tall, by keyboard and to assistive technology, previews that follow the editor (at the view's top, without a message or a status change), Checks against a long title, an unpublished preview node and its information button (click, hover then click, click elsewhere), a square small card for a square logo, a header whose Checks text gives way to a long type name, a type without content, text direction | |
 
-Commands are in the README ("Development"). Kernel tests use Canvas's
+Commands are in `docs/developers.md` ("Development"). Kernel tests use Canvas's
 `phpunit.xml.dist`. The Playwright suite installs a seeded sandbox per spec
 file with `tests/src/TestSite/CanvasMetatagTestSetup.php`; its environment
 variables are listed at the top of `tests/e2e/fixture.ts`. CI
@@ -1847,6 +1857,11 @@ limitations of the implementation:
   the Image fact covers it; a multi-value formatted text field is not offered.
 - Not exercised in a browser: a multilingual site, screen readers, Firefox and
   Safari.
+- Canvas shows a notice instead of the editor in a window under 1024 CSS px
+  wide (a 1440 px screen at 200 % zoom). The configure page's button still
+  opens the dialog over that notice, and closing it leaves only the notice.
+  That is Canvas's own guard; nothing here can make the editor usable
+  narrower.
 - The date check (`dateOnPage()`) reads words split by spaces: a page in a
   script with no spaces ("2027年2月12日") is one word, Korean "2월 12일" carries
   its suffix, and digits other than 0–9 are not read as digits. A `time`
@@ -1866,7 +1881,9 @@ limitations of the implementation:
 
 ```
 canvas_metatag.routing.yml        the API routes, the made-image routes,
-                                  and their access
+                                  the configure page, and their access
+src/Controller/
+  SiteSettingsController.php      the configure page and its link to Canvas
 canvas_metatag.services.yml       Resolver; the headless decorator
 canvas_metatag.install            install (cache, the page text index),
                                   uninstall (drafts)
@@ -1878,8 +1895,8 @@ data/head-tag-policy.json         other tags' rules: keys the module sets
                                   reasons, verification names, crawlers
                                   (the AI use one), relations, feeds,
                                   sentences (the floor: Values::TAG_FLOOR)
-canvas_metatag.api.php            hook_canvas_metatag_head_alter() and the
-                                  capabilities alter
+canvas_metatag.api.php            hook_canvas_metatag_head_alter(), the
+                                  capabilities alter and the stable surface
 fonts/                            bundled fonts, licence files, coverage
                                   (fonts/build.sh regenerates them)
 src/Values.php                    validation, cascade, text outputs
@@ -1900,7 +1917,8 @@ src/Controller/
 src/Hook/CanvasMetatagHooks.php   coupled head, field, Metatag, forms,
                                   field access, status report, extension
 extension/src/host.ts             EVERY editor dependency of the dialog (JS)
-js/open-seo.js, css/open-seo.css  "Open SEO" in Page data: opens the dialog
+js/open-seo.js, css/open-seo.css  "Open SEO" in Page data: opens the dialog,
+                                  also by itself after the configure page
                                   (canvas_metatag.libraries.yml)
 extension/src/api.ts              HTTP client, CSRF, error codes
 extension/src/model.ts            state, reducer, write loop, pending

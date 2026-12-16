@@ -215,44 +215,6 @@ it.
 - **WHEN** the content API runs through the module
 - **THEN** the status report MUST NOT show it
 
-### Requirement: A frontend on the SDK's metadata adapter can render the whole head
-
-The README MUST give one recipe for `@drupal-canvas/headless-next` that turns
-the content API head into the framework's metadata and elements with no row,
-link or script lost, and that inherits no description or canonical the head
-leaves out. Its helper MUST be one example file that the README quotes. A test
-MUST run the helper on the module's head and fail when anything is lost.
-
-#### Scenario: An article's image details and times
-
-- **WHEN** the recipe is applied to the content API head of a published article with an image
-- **THEN** the metadata MUST hold the image's address, width, height and alt text as one Open Graph image, and the article's publication and modification times
-
-#### Scenario: No description
-
-- **WHEN** the head of a page has no description row
-- **THEN** the recipe's metadata MUST set the description to the empty string, so that no layout's description is inherited
-
-#### Scenario: No canonical
-
-- **WHEN** the head of a page has neither a canonical link nor hreflang links
-- **THEN** the recipe's metadata MUST set its alternates to null, so that no layout's canonical is inherited
-
-#### Scenario: Structured data
-
-- **WHEN** the recipe's JSON-LD component renders a head
-- **THEN** it MUST render one `application/ld+json` script whose text parses back to `head.script[0].textContent` and contains no `</script`
-
-#### Scenario: A row the recipe does not handle
-
-- **WHEN** a later change adds a meta row to the head that the recipe does not map
-- **THEN** the test MUST fail and name the row
-
-#### Scenario: The README and the file differ
-
-- **WHEN** the example file changes and the README's quote of it does not
-- **THEN** the test MUST fail
-
 ### Requirement: Page addresses on a host no visitor reaches are left out
 
 When the public base comes from the setting or a frontend and is on a
@@ -459,3 +421,42 @@ Canvas's own head it MUST NOT carry the member.
 
 - **WHEN** a frontend requests the login page through the content API
 - **THEN** the response MUST NOT carry `breadcrumb`
+
+### Requirement: The developer guide's recipe renders the whole head
+
+The developer guide (`docs/developers.md`) MUST give one recipe for
+`@drupal-canvas/headless-next` that turns the content API head into the
+framework's metadata and elements with no row, link or script lost, and that
+inherits no description or canonical the head leaves out. Its helper MUST be
+one example file that the developer guide quotes. A test MUST run the helper
+on the module's head and fail when anything is lost.
+
+#### Scenario: An article's image details and times
+
+- **WHEN** the recipe is applied to the content API head of a published article with an image
+- **THEN** the metadata MUST hold the image's address, width, height and alt text as one Open Graph image, and the article's publication and modification times
+
+#### Scenario: No description
+
+- **WHEN** the head of a page has no description row
+- **THEN** the recipe's metadata MUST set the description to the empty string, so that no layout's description is inherited
+
+#### Scenario: No canonical
+
+- **WHEN** the head of a page has neither a canonical link nor hreflang links
+- **THEN** the recipe's metadata MUST set its alternates to null, so that no layout's canonical is inherited
+
+#### Scenario: Structured data
+
+- **WHEN** the recipe's JSON-LD component renders a head
+- **THEN** it MUST render one `application/ld+json` script whose text parses back to `head.script[0].textContent` and contains no `</script`
+
+#### Scenario: A row the recipe does not handle
+
+- **WHEN** a later change adds a meta row to the head that the recipe does not map
+- **THEN** the test MUST fail and name the row
+
+#### Scenario: The developer guide and the file differ
+
+- **WHEN** the example file changes and the developer guide's quote of it does not
+- **THEN** the test MUST fail

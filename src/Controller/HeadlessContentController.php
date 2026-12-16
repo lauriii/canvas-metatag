@@ -27,6 +27,8 @@ use Symfony\Component\HttpFoundation\Request;
  * The decorated class is final, so this is a sibling with the same method. It
  * runs once per uncached build, and what it adds is stored with the response
  * by both page caches.
+ *
+ * @internal
  */
 final class HeadlessContentController {
 

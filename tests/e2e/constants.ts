@@ -244,7 +244,7 @@ export const UI = {
   pageData: {
     line: 'Search and sharing settings for this page are in SEO.',
     open: 'Open SEO',
-    where: "Find SEO under Extensions, in the editor's left sidebar.",
+    where: "Find SEO under Extensions (the puzzle-piece icon) in the editor's left sidebar.",
     image: 'Shared when no image is chosen in SEO.',
     // The description field's screen reader description, at page scope.
     description: 'Saved and translated with the page.',

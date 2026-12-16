@@ -34,3 +34,4 @@ rules:
   tasks:
     - Every task that changes behaviour names the test that proves it (PHPUnit kernel/unit, vitest, or Playwright).
     - Visible changes end with a browser check on the farm site and screenshots.
+    - A change that alters output, stored values, permissions or anything in the stable surface (`canvas_metatag.api.php`) adds a line to CHANGELOG.md under "Unreleased", and a task names it.

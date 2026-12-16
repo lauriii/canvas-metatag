@@ -16,6 +16,8 @@ use Drupal\Core\Hook\Attribute\Hook;
  * content template or of anything else they were read from (an entity a
  * link follows) reads them again; heads are invalidated only when they
  * changed (Publisher).
+ *
+ * @internal
  */
 final class PublisherHooks {
 

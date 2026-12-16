@@ -162,6 +162,82 @@ test("Open SEO opens the dialog through Canvas's actions", async ({ page }) => {
   await closeSeo(page);
 });
 
+test("the editor keeps the configure page's query until Page data has loaded", async ({ page, baseURL }) => {
+  const deep = `./canvas/editor/canvas_page/${id}?seo=site`;
+  // Sent from the configure page, as its button does.
+  await page.goto(deep, { referer: new URL('admin/config/search/seo', baseURL).href });
+  // js/open-seo.js reads the query when Page data's button arrives: the
+  // dialog opening by itself is the proof that it was still there. Then the
+  // script takes it out of the address.
+  const openSeoButton = page.getByTestId('canvas-page-data-form').locator('.canvas-metatag-page-seo__open');
+  await expect(openSeoButton).toBeAttached({ timeout: 60_000 });
+  await expect(page.locator(SEO_IFRAME)).toBeAttached();
+  expect(await page.evaluate(() => location.search)).toBe('');
+  await closeSeo(page);
+
+  // Once the script has attached to the button, it would have opened it.
+  const notOpened = async () => {
+    await expect(page.locator('.canvas-metatag-page-seo__open[data-once~="canvas-metatag-open-seo"]')).toBeAttached({
+      timeout: 60_000,
+    });
+    expect(await page.evaluate(() => window.drupalSettings.canvas.store.getState().dialog.extension)).toBeFalsy();
+    await expect(page.locator(SEO_IFRAME)).toHaveCount(0);
+  };
+  // Canvas's router puts the query back when a component is selected. A
+  // reload keeps the referrer but does not open the dialog again.
+  await page.evaluate(() => history.replaceState(history.state, '', `${location.pathname}?seo=site`));
+  await page.reload();
+  await notOpened();
+  // Nor does that address copied into a new tab, which has no referrer.
+  await page.goto('about:blank');
+  await page.goto(deep);
+  await notOpened();
+});
+
+test('the deep link says where SEO is when Canvas does not open the dialog', async ({ page, baseURL }) => {
+  // Canvas ignores the module's extension: its store drops the action that
+  // makes the extension active, from the moment Canvas creates the store.
+  await page.addInitScript(() => {
+    type Store = { dispatch: (action: { type?: string; payload?: { id?: string } }) => unknown };
+    let settings: { canvas?: Record<string, unknown> } | undefined;
+    Object.defineProperty(window, 'drupalSettings', {
+      configurable: true,
+      get: () => settings,
+      set(value: typeof settings) {
+        settings = value;
+        const canvas = value?.canvas;
+        if (!canvas) {
+          return;
+        }
+        let store: Store | undefined;
+        Object.defineProperty(canvas, 'store', {
+          configurable: true,
+          enumerable: true,
+          get: () => store,
+          set(next: Store) {
+            const dispatch = next.dispatch;
+            next.dispatch = (action) =>
+              action?.type === 'extensions/setActiveExtension' && action.payload?.id === 'canvas_metatag'
+                ? action
+                : dispatch(action);
+            store = next;
+          },
+        });
+      },
+    });
+  });
+  await page.goto(`./canvas/editor/canvas_page/${id}?seo=site`, {
+    referer: new URL('admin/config/search/seo', baseURL).href,
+  });
+  const section = page.getByTestId('canvas-page-data-form').locator('.canvas-metatag-page-seo');
+  await expect(section.getByText(UI.pageData.where, { exact: true })).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator(canvasDescription)).toBeVisible();
+  // Nobody pressed anything: focus stays where the editor left it.
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  expect(await page.evaluate(() => 'canvasMetatagOpensOn' in window)).toBe(false);
+  await expect(page.locator(SEO_IFRAME)).toHaveCount(0);
+});
+
 test('the dialog frame is named, sized, and follows the editor until a side-menu click', async ({ page }) => {
   const frame = await openSeo(page);
   const iframe = page.locator(SEO_IFRAME);

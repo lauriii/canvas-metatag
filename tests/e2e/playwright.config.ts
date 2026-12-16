@@ -51,8 +51,8 @@ export default defineConfig({
       use,
     },
     { name: 'headless', testMatch: 'headless.spec.ts', dependencies: ['host-contract'], use },
-    // The headless seed: the README's recipe for the metadata adapter, run
-    // on its heads (needs `npm ci` in examples/headless-next).
+    // The headless seed: the developer guide's recipe for the metadata
+    // adapter, run on its heads (needs `npm ci` in examples/headless-next).
     { name: 'headless-frontend', testMatch: 'headless-frontend.spec.ts', dependencies: ['host-contract'], use },
     { name: 'ai', testMatch: 'ai.spec.ts', dependencies: ['host-contract'], use },
     { name: 'complex', testMatch: ['template-complex.spec.ts', 'compose.spec.ts'], dependencies: ['host-contract'], use },

@@ -87,7 +87,9 @@ final class ShareImageTest extends UnitTestCase {
     $limit = ini_get('memory_limit');
     $file = "$this->dir/large.png";
     imagepng(imagecreatetruecolor(2000, 1200), $file);
-    ini_set('memory_limit', (string) (memory_get_usage() + 8 * $mb));
+    // PHP refuses a limit below the memory it has reserved, which tests run
+    // before this one can leave well above the memory in use.
+    ini_set('memory_limit', (string) (memory_get_usage(TRUE) + 8 * $mb));
     try {
       self::assertNull(ShareImage::make($file, FALSE));
     }

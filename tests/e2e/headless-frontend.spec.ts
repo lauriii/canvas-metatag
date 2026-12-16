@@ -8,9 +8,9 @@ import { NODES, PAGES } from './constants';
 import { contentHead, drupalFile, expect, test } from './fixture';
 
 /**
- * The README's recipe for `@drupal-canvas/headless-next`, run on the module's
- * real content API heads: `examples/headless-next/canvas-head.tsx`, with the
- * packages its lockfile pins (`npm ci` in that folder first).
+ * The developer guide's recipe for `@drupal-canvas/headless-next`, run on the
+ * module's real content API heads: `examples/headless-next/canvas-head.tsx`,
+ * with the packages its lockfile pins (`npm ci` in that folder first).
  *
  * The framework's metadata renderer is not a public API, so nothing here
  * renders through it: each row is looked for in the member the framework
@@ -31,7 +31,7 @@ const CANVAS = process.env.CANVAS_METATAG_CANVAS_DIR ?? 'modules/contrib/canvas'
 // resolves; Node needs the file name, given by module.registerHooks() (Node
 // 22.15 or later). Without it the tests that run the recipe are skipped,
 // saying so, on a developer's machine; in CI they fail, so that the recipe
-// is never passed by being skipped. The README test needs no hooks.
+// is never passed by being skipped. The developer guide test needs no hooks.
 const registerHooks = (nodeModule as Partial<typeof nodeModule>).registerHooks;
 const NO_HOOKS = `Node ${process.version} has no module.registerHooks(): running the recipe needs Node 22.15 or later.`;
 if (!registerHooks && process.env.CI) {
@@ -197,9 +197,9 @@ test('the adapter alone', async ({ visitor }, testInfo) => {
   expect(head.script).toHaveLength(1);
 });
 
-test('the README quotes the helper', () => {
-  const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8');
-  const quote = readme.match(/<!-- canvas-head\.tsx -->\n```tsx\n([\s\S]*?)```\n<!-- \/canvas-head\.tsx -->/);
-  expect(quote, 'the README block between the canvas-head.tsx markers').not.toBeNull();
+test('the developer guide quotes the helper', () => {
+  const guide = readFileSync(new URL('../../docs/developers.md', import.meta.url), 'utf8');
+  const quote = guide.match(/<!-- canvas-head\.tsx -->\n```tsx\n([\s\S]*?)```\n<!-- \/canvas-head\.tsx -->/);
+  expect(quote, 'the developer guide block between the canvas-head.tsx markers').not.toBeNull();
   expect(quote?.[1]).toBe(readFileSync(new URL('canvas-head.tsx', EXAMPLE), 'utf8'));
 });

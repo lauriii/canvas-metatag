@@ -158,3 +158,13 @@ canvas_metatag.api.share_sample:
   options:
     no_cache: 'TRUE'
     _auth: ['cookie']
+
+# The configure page: where site settings are edited, with a way there. It
+# edits nothing itself (SiteSettingsController).
+canvas_metatag.settings:
+  path: '/admin/config/search/seo'
+  defaults:
+    _controller: 'Drupal\canvas_metatag\Controller\SiteSettingsController'
+    _title: 'SEO for Canvas'
+  requirements:
+    _permission: 'administer canvas metatag'

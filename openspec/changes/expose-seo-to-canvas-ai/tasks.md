@@ -4,7 +4,7 @@ Start after the UI redesign and its Playwright gate have landed and
 `build-ai-on-drupal-ai` is merged, rebased on `drupal/HEAD`. Groups 1 to 4 do
 not need `link-values-to-fields`; group 5 and the archive wait until it is
 merged (proposal.md, "Dependencies"). Run PHPUnit on the farm
-site with sqlite, one class at a time (command in README, "Development"). No test
+site with sqlite, one class at a time (command in README, "Development" (now in `docs/developers.md`)). No test
 or check sends a message in Canvas's chat, and no test enables a paid
 provider.
 
@@ -44,7 +44,7 @@ provider.
 - [ ] 2.4 Docs: ARCHITECTURE section 11 rows for the AI module tool APIs and
       the new user of `getAutoSaveEntityForPreview()`, section 15 (tool access
       next to the routes), section 16 (tools), section 17 (`SeoToolsTest`);
-      README "AI suggestions" (the read tool, who may use it, read-only).
+      README "AI suggestions" (now in `docs/editors.md`) (the read tool, who may use it, read-only).
       Verify: `git grep` for every test name in the new rows finds it.
 
 ## 3. SEO sub-agent in Canvas's chat (read tool only)
@@ -88,7 +88,7 @@ provider.
       context, the orchestrator and sub-agent ids, token inheritance,
       `tool_usage_limits` keys and override fields, with their
       `SeoAgentTest` cases; section 16 (the bridge, what the chat covers and
-      what Canvas keeps); README (Canvas AI chat, how to turn it off, "Canvas
+      what Canvas keeps); README (now in `docs/editors.md`) (Canvas AI chat, how to turn it off, "Canvas
       AI may fill the page description in its chat. The SEO dialog's
       suggestions are reviewed variants of the same field.").
 - [ ] 3.7 Browser check on the farm site, after reinstalling the submodule: the agents
@@ -152,7 +152,7 @@ provider.
       Prove with `ShippedConfigTest` (two tools, both forced) and
       `SeoAgentTest::testForcedPage` (still the first tool).
 - [ ] 5.7 Docs: ARCHITECTURE section 11 rows for the preview render array and
-      the HTML-to-text service with `testPageText`, sections 15 to 17; README
+      the HTML-to-text service with `testPageText`, sections 15 to 17; README (now in `docs/editors.md`)
       (the suggestion tool, the shared limit, the client-fetched text gap).
 - [ ] 5.8 Browser check on the farm site, after reinstalling the submodule: the agent
       form shows both tools with forced contexts. Screenshot. Do not send a

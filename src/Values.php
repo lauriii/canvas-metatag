@@ -21,6 +21,8 @@ use Drupal\Component\Uuid\Uuid;
  * Canvas entity-field source, templates only; see Sources) or `parts` (a
  * composition of typed text with facts and sources, in a template text that
  * composes; see composes()).
+ *
+ * @internal
  */
 final class Values {
 

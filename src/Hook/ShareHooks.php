@@ -24,6 +24,8 @@ use Drupal\user\RoleInterface;
  *
  * A stored image lies in the public files, which anyone can fetch. So it
  * goes as soon as an anonymous visitor may no longer view what it shows.
+ *
+ * @internal
  */
 final class ShareHooks {
 

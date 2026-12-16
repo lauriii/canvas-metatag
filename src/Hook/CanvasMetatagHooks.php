@@ -42,6 +42,8 @@ use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
  * Hook implementations for Canvas Metatag.
+ *
+ * @internal
  */
 final class CanvasMetatagHooks {
 
@@ -82,8 +84,10 @@ final class CanvasMetatagHooks {
     // No display options: the editor never re-posts a field that is not in the
     // entity form, so a value we put into the draft is carried forward. No
     // default value: a draft written before install must not gain one. No
-    // preSave() rewriting and no field access restriction: Canvas refuses to
-    // publish a page whose changed field the publisher cannot edit.
+    // preSave() rewriting. Writes through JSON:API and REST need the edit
+    // permission (entityFieldAccess()); every other write stays open, because
+    // Canvas refuses to publish a page whose changed field the publisher
+    // cannot edit.
     return [
       'canvas_metatag' => BaseFieldDefinition::create('string_long')
         ->setLabel(new TranslatableMarkup('SEO overrides'))
@@ -365,7 +369,7 @@ final class CanvasMetatagHooks {
     $section['where'] = [
       '#type' => 'html_tag',
       '#tag' => 'p',
-      '#value' => new TranslatableMarkup("Find SEO under Extensions, in the editor's left sidebar."),
+      '#value' => new TranslatableMarkup("Find SEO under Extensions (the puzzle-piece icon) in the editor's left sidebar."),
       // The description input names it when it shows again.
       '#attributes' => [
         'id' => 'canvas-metatag-page-seo-where',
@@ -400,17 +404,29 @@ final class CanvasMetatagHooks {
    *
    * The stored overrides are the dialog's working data: schema details the
    * head withholds, media it does not show, the custom JSON-LD source. What
-   * visitors get is the head. Edit access stays open: Canvas refuses to
-   * publish a page whose changed field the publisher cannot edit.
+   * visitors get is the head. Writing them through JSON:API or core REST
+   * needs the edit permission, as the dialog does. Every other write stays
+   * open: Canvas refuses to publish a page whose changed field the publisher
+   * cannot edit, and a publisher without the permission must still publish
+   * an SEO editor's change.
    */
   #[Hook('entity_field_access')]
   public function entityFieldAccess(string $operation, FieldDefinitionInterface $field_definition, AccountInterface $account, ?FieldItemListInterface $items = NULL): AccessResultInterface {
-    if ($operation !== 'view' || $field_definition->getName() !== 'canvas_metatag' || $field_definition->getTargetEntityTypeId() !== 'canvas_page') {
+    if (!in_array($operation, ['view', 'edit'], TRUE) || $field_definition->getName() !== 'canvas_metatag' || $field_definition->getTargetEntityTypeId() !== 'canvas_page') {
       return AccessResult::neutral();
     }
-    return AccessResult::forbiddenIf(
-      !$account->hasPermission('edit canvas metatag') && !$account->hasPermission('administer canvas metatag'),
-    )->cachePerPermissions();
+    if ($operation === 'view') {
+      return AccessResult::forbiddenIf(
+        !$account->hasPermission('edit canvas metatag') && !$account->hasPermission('administer canvas metatag'),
+      )->cachePerPermissions();
+    }
+    // Core's JSON:API flags every route it builds with `_is_jsonapi`, and
+    // core REST gives every resource route its `_rest_resource_config`.
+    $route = $this->routeMatch->getRouteObject();
+    $api = $route !== NULL && ($route->getDefault('_is_jsonapi') || $route->getDefault('_rest_resource_config') !== NULL);
+    return $api
+      ? AccessResult::forbiddenIf(!$account->hasPermission('edit canvas metatag'))->cachePerPermissions()->addCacheContexts(['route.name'])
+      : AccessResult::neutral()->addCacheContexts(['route.name']);
   }
 
   /**

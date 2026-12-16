@@ -6,6 +6,8 @@ namespace Drupal\canvas_metatag_ai;
 
 /**
  * A suggestion could not be produced, for a reason this module can name.
+ *
+ * @internal
  */
 final class AiException extends \RuntimeException {
 

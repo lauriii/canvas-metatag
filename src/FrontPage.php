@@ -27,6 +27,8 @@ use Symfony\Component\Routing\Matcher\RequestMatcherInterface;
  * dialog's state, the checks and Site), by entity and language, whatever
  * route the request is on (design D1). A front page that is not an entity's
  * page (a listing, a custom route) is no entity's.
+ *
+ * @internal
  */
 final class FrontPage {
 

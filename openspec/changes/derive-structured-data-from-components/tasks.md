@@ -30,7 +30,7 @@ owner's go (proposal.md, "Non-goals reopened"). Start only after
 
 ## 5. Docs and the site
 
-- [ ] 5.1 README (components that describe themselves; the "repeating structured data" line changed after sign-off); ARCHITECTURE.md §7, §11 (selection message, editor route, prop titles), §13, §17. Verify with the cspell CI job and that every §11 row names its test.
+- [ ] 5.1 README (components that describe themselves (now in `docs/editors.md`); the "repeating structured data" line changed after sign-off); ARCHITECTURE.md §7, §11 (selection message, editor route, prop titles), §13, §17. Verify with the cspell CI job and that every §11 row names its test.
 - [ ] 5.2 Usability gate: five marketers on the suggestion band; at least four catch a seeded wrong price from the read-back. Verify by recording the result in proposal.md.
 - [ ] 5.3 Run every suite as in `rethink-structured-data` 8.2 plus the Canvas contract job. Verify all are green.
 - [ ] 5.4 Browser check on the farm site: Site › Components, Set up Pricing table with its save effect, `/pricing` band then confirmed, Select in page, the home page with Mostly about, a page on a newer component version. Save a screenshot of each.

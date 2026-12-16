@@ -39,5 +39,5 @@ to Venue › Address", not Add on an empty part (read-address-fields review).
 
 ## 5. Docs and the site
 
-- [ ] 5.1 README (Link all parts to, the page picker) and ARCHITECTURE.md. Verify with the cspell job.
+- [ ] 5.1 README (Link all parts to, the page picker) (now in `docs/editors.md`) and ARCHITECTURE.md. Verify with the cspell job.
 - [ ] 5.2 Browser check on the farm site: Every Event's venue linked in one action; an event page picking a venue page. Save screenshots.

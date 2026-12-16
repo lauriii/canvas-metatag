@@ -15,7 +15,7 @@ go on the merge request.
 ## 2. CI tiers
 
 - [ ] 2.1 Turn the `playwright` job into a `.playwright` template run by `playwright` (every suite, Chromium) and `playwright (engines)` (Firefox and WebKit: the smoke set on browser-facing paths, every suite on a schedule or a manual run), as design D2 says, with no retries and no allowed failure. Prove it with three pipelines linked in the merge request: a change to `extension/` runs both engine jobs on the smoke set; a PHP-only change runs neither; a manual run runs every suite in every engine.
-- [ ] 2.2 Check that the runner image installs WebKit's system libraries. If it cannot, try Canvas's testing image; failing that, run WebKit by hand before a release and say so in the README (proposal, open decision 2). Prove it with the job log of 2.1's manual run.
+- [ ] 2.2 Check that the runner image installs WebKit's system libraries. If it cannot, try Canvas's testing image; failing that, run WebKit by hand before a release and say so in the README (now in `docs/editors.md`) (proposal, open decision 2). Prove it with the job log of 2.1's manual run.
 - [ ] 2.3 Have a maintainer add the nightly schedule on the default branch. Prove it with one green scheduled run, and record each job's measured time in ARCHITECTURE.
 
 ## 3. Multilingual seed and suites
@@ -35,17 +35,17 @@ go on the merge request.
 
 ## 5. Triage
 
-- [ ] 5.1 Triage every Firefox or WebKit failure as design D7 says. For each Canvas bug: a draft in `upstream/`, `test.fixme()` for that engine, and one README limitation line. Prove it with the smoke set and a manual full run green, every `fixme` listed in the merge request with its draft.
+- [ ] 5.1 Triage every Firefox or WebKit failure as design D7 says. For each Canvas bug: a draft in `upstream/`, `test.fixme()` for that engine, and one README limitation line (now in `docs/editors.md`). Prove it with the smoke set and a manual full run green, every `fixme` listed in the merge request with its draft.
 
 ## 6. Screen readers
 
-- [ ] 6.1 Write `tests/e2e/SCREEN-READERS.md`: the 14 steps of design D6 (13 and 14 for the composer of `compose-values-from-fields`), the two pairs named neutrally and the third pair for steps 13 and 14, and the record to fill in. Link it from the README's Development section. Prove it with a person's review in the merge request.
+- [ ] 6.1 Write `tests/e2e/SCREEN-READERS.md`: the 14 steps of design D6 (13 and 14 for the composer of `compose-values-from-fields`), the two pairs named neutrally and the third pair for steps 13 and 14, and the record to fill in. Link it from the README's Development section (now in `docs/developers.md`). Prove it with a person's review in the merge request.
 - [ ] 6.2 Run the first pass with a person at the screen, with both pairs. Prove it with the filled-in record in the merge request (date, module commit, Canvas version, each pair with versions, keyboard setting, each step's result). A failed step 4 is fixed before merging, with `aria-describedby` and a vitest render case, and that step is run again. A failed step 13 or 14 is a blocking follow-up on the composer, as `compose-values-from-fields` D10 says for its own merge check.
 
 ## 7. Docs
 
-- [ ] 7.1 In the README's "Known limitations", remove the line "Tested in Chromium on a single-language site. …". Add "Screen readers are checked by hand before each release, not on every change.", plus 5.1's lines and 2.2's, if any. Prove it with a grep of README and ARCHITECTURE for "not tested in a browser" and "Not exercised in a browser" finding nothing.
-- [ ] 7.2 Update the README's Development section: the seven projects (replacing "four"), `E2E_ENGINES`, `install:engines`, one engine at a time, the language-host routing sentence, the checklist link.
+- [ ] 7.1 In the README's "Known limitations" (now in `docs/editors.md`), remove the line "Tested in Chromium on a single-language site. …". Add "Screen readers are checked by hand before each release, not on every change.", plus 5.1's lines and 2.2's, if any. Prove it with a grep of README and ARCHITECTURE for "not tested in a browser" and "Not exercised in a browser" finding nothing.
+- [ ] 7.2 Update the README's Development section (now in `docs/developers.md`): the seven projects (replacing "four"), `E2E_ENGINES`, `install:engines`, one engine at a time, the language-host routing sentence, the checklist link.
 - [ ] 7.3 Update ARCHITECTURE: the test table (the two language projects, the engine runs, the accessibility additions), the CI paragraph with 2.3's times, a section 11 row for Canvas's prefix redirect pinned by M1, and remove the "Not exercised in a browser" bullet.
 - [ ] 7.4 Update `openspec/design-system.md`'s checklist ("Automated accessibility scan clean on every view, in every engine; ARIA snapshots updated with intent") and add the product owner's answers to the open decisions to `openspec/decisions.md`.
 - [ ] 7.5 Re-read `upstream/canvas-test-engines.md` against Canvas's current config; keep "Draft — not posted". Run cspell on the changed files, adding the seed's Finnish and Arabic words or a `cspell:disable` block.
