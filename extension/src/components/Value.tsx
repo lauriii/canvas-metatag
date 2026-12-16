@@ -1101,7 +1101,7 @@ function useLink(options: LinkOptions) {
     const described = [
       said,
       // The guidance's words: never its "Replace field" button.
-      ...(field.describedBy ?? '').split(' ').filter((id) => id && id !== field.asideId).map((id) => (id === `${field.id}-guide` ? (guided >= 0 ? guideWords : `${id}-text`) : id)),
+      ...(field.describedBy ?? '').split(' ').filter((id) => id && id !== field.asideId && id !== `${field.id}-guide-count`).map((id) => (id === `${field.id}-guide` ? (guided >= 0 ? guideWords : `${id}-text`) : id)),
     ].join(' ');
     const showResult = (chipParts.length > 0 || !lookup.resolvable) && (resultAtRest || !lookup.resolvable);
     return (

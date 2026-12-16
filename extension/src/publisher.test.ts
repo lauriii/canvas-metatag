@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { REGISTRY, RULES } from './data.test-helper';
-import { addressLine, businessKinds, followProfiles, legalProposal, profileDrift, publisherSentence, publisherVerdicts, shipped, tickedProps } from './publisher';
+import { addressLine, businessKinds, comparable, legalProposal, linksSentence, profilesDiffer, profilesOffer, publisherSentence, publisherVerdicts, siteEmail, siteProfiles, usable } from './publisher';
 import type { Identity, PublisherComponent } from './types';
 
 const ORGANIZATION: Identity = {
@@ -16,20 +16,18 @@ const ORGANIZATION: Identity = {
   email: 'hello@example.com',
 };
 
-const FOOTER: PublisherComponent = {
-  source: 'front_page',
-  uuid: 'c3ba66be-2b6b-4030-96d0-3a99b77471fe',
-  label: 'Footer',
-  links: [
-    { prop: 'first', url: 'https://social.example.com/studio', profile: true, offered: true, email: null },
-    { prop: 'partner', url: 'https://partner-agency.example.net/', profile: false, offered: true, email: null },
-    { prop: 'email', url: 'mailto:studio@example.com', profile: false, offered: false, email: 'studio@example.com' },
-  ],
-  legal: 'Humanify Example Ventures Inc.',
-};
+/** A profile page the server read. */
+const profile = (url: string) => ({ url, profile: true, email: null });
 
-const sentence = (identity: Partial<Identity>, components: PublisherComponent[] = []) =>
-  publisherSentence({ name: 'Humanify Studio', identity: { ...ORGANIZATION, ...identity }, registry: REGISTRY, components });
+/** A mailto: link the server read. */
+const mail = (address: string) => ({ url: `mailto:${address}`, profile: false, email: address });
+
+/** A component that renders with the front page: in a page region, or on the front page. */
+const component = (source: PublisherComponent['source'], links: PublisherComponent['links'], legal: string | null = null): PublisherComponent => ({ source, links, legal });
+
+const FOOTER = component('front_page', [profile('https://social.example.com/studio'), mail('studio@example.com')], 'Humanify Example Ventures Inc.');
+
+const sentence = (identity: Partial<Identity>) => publisherSentence({ name: 'Humanify Studio', identity: { ...ORGANIZATION, ...identity }, registry: REGISTRY });
 
 const verdicts = (identity: Partial<Identity>, logo: { width: number; height: number } | null = { width: 512, height: 512 }, home = 'https://www.example.com/') =>
   Object.fromEntries(
@@ -56,74 +54,125 @@ describe('the publisher in one sentence (site-seo "The publisher reads back in o
     expect(sentence({ email: '', same_as: [] })).toBe('Humanify Studio, an organization.');
   });
 
-  it('reads linked profiles and email as the footer gives them', () => {
-    const linked = { links: { same_as: followProfiles(FOOTER, ['first', 'partner']), email: { source: 'front_page' as const, uuid: FOOTER.uuid, prop: 'email' } } };
-    // The partner was ticked by hand: its host is kept with the ticks.
-    expect(linked.links.same_as).toEqual({ source: 'front_page', uuid: FOOTER.uuid, props: ['first', 'partner'], hosts: ['partner-agency.example.net'] });
-    expect(shipped({ ...ORGANIZATION, ...linked }, [FOOTER])).toEqual({
-      same_as: ['https://social.example.com/studio', 'https://partner-agency.example.net/'],
-      email: 'studio@example.com',
-    });
-    // A component that is gone gives nothing.
-    expect(shipped({ ...ORGANIZATION, ...linked }, [])).toEqual({ same_as: [], email: '' });
-  });
-
-  it('drops a ticked link that moved to another site (design D2)', () => {
-    const profiles = { links: { same_as: followProfiles(FOOTER, ['first']) } };
-    expect(profiles.links.same_as).toEqual({ source: 'front_page', uuid: FOOTER.uuid, props: ['first'] });
-    const moved: PublisherComponent = { ...FOOTER, links: [{ prop: 'first', url: 'https://partner-agency.example.net/', profile: false, offered: true, email: null }, ...FOOTER.links.slice(1)] };
-    expect(shipped({ ...ORGANIZATION, ...profiles }, [moved]).same_as).toEqual([]);
-    expect(sentence(profiles, [moved])).toBe('Humanify Studio, an organization.');
+  it('counts the networks of the typed profiles only', () => {
+    // Two addresses on one network are one network; what the site links
+    // counts for nothing until it is typed.
+    expect(sentence({ same_as: ['https://social.example.com/studio', 'https://www.social.example.com/humanify'] })).toBe('Humanify Studio, an organization, with a profile on one network.');
   });
 });
 
-describe('the follow menu', () => {
-  it('ticks profile pages, else the stored ticks, and only links offered now', () => {
-    expect(tickedProps(FOOTER, undefined)).toEqual(['first']);
-    expect(tickedProps(FOOTER, { source: 'front_page', uuid: FOOTER.uuid, props: ['first', 'partner'], hosts: ['partner-agency.example.net'] })).toEqual(['first', 'partner']);
-    // A ticked prop that became an email link is not counted.
-    expect(tickedProps(FOOTER, { source: 'front_page', uuid: FOOTER.uuid, props: ['first', 'email'] })).toEqual(['first']);
-    expect(tickedProps(FOOTER, undefined, ['partner', 'email'])).toEqual(['partner']);
-    // Another component's ticks are not this one's.
-    expect(tickedProps(FOOTER, { source: 'region', uuid: FOOTER.uuid, props: ['partner'] })).toEqual(['first']);
+describe('what the site links (site-seo "Site suggests profiles from the site\'s own links")', () => {
+  it('compares addresses without scheme, www., a trailing slash or host capitals, the path as written', () => {
+    expect(comparable('http://WWW.Social.Example.com/Example/')).toBe(comparable('https://social.example.com/Example'));
+    expect(comparable('https://social.example.com/example')).not.toBe(comparable('https://social.example.com/Example'));
   });
 
-  it('shows a moved link unticked, and confirming the menu never adds its host (design D2)', () => {
-    // Profiles follows two profile links; an editor points the second at a
-    // partner's page.
-    const stored = { source: 'front_page' as const, uuid: FOOTER.uuid, props: ['first', 'second'] };
-    const moved: PublisherComponent = {
-      ...FOOTER,
-      links: [FOOTER.links[0], { prop: 'second', url: 'https://partner-agency.example.net/work/humanify', profile: false, offered: true, email: null }],
-    };
-    expect(tickedProps(moved, stored)).toEqual(['first']);
-    // Pressing Follow without touching a tick: the partner stays out, and
-    // the moved link stays followed, unticked.
-    const confirmed = followProfiles(moved, tickedProps(moved, stored), stored);
-    expect(confirmed).toEqual({ source: 'front_page', uuid: FOOTER.uuid, props: ['first', 'second'] });
-    expect(shipped({ ...ORGANIZATION, links: { same_as: confirmed } }, [moved]).same_as).toEqual(['https://social.example.com/studio']);
-    // Pointed back at a profile, it ships again.
-    const back: PublisherComponent = { ...moved, links: [FOOTER.links[0], { prop: 'second', url: 'https://social.example.com/studio-two', profile: true, offered: true, email: null }] };
-    expect(shipped({ ...ORGANIZATION, links: { same_as: confirmed } }, [back]).same_as).toEqual(['https://social.example.com/studio', 'https://social.example.com/studio-two']);
-    // A link not offered now (a network's home page) is kept the same way.
-    const home: PublisherComponent = { ...moved, links: [FOOTER.links[0], { prop: 'second', url: 'https://social.example.com', profile: false, offered: false, email: null }] };
-    expect(followProfiles(home, tickedProps(home, stored), stored).props).toEqual(['first', 'second']);
-    // Unticking a shipping link drops it.
-    expect(followProfiles(FOOTER, [], { source: 'front_page', uuid: FOOTER.uuid, props: ['first'] }).props).toEqual([]);
-    // Ticked by hand, it is the administrator's choice: its host is kept.
-    expect(followProfiles(moved, ['first', 'second']).hosts).toEqual(['partner-agency.example.net']);
+  it('lists the profiles of every component in a region: a footer of two buttons', () => {
+    const buttons = [component('region', [profile('https://social.example.com/humanify')]), component('region', [profile('https://videos.example.org/humanify')])];
+    const found = siteProfiles(buttons);
+    expect(found).toEqual([
+      { url: 'https://social.example.com/humanify', source: 'region' },
+      { url: 'https://videos.example.org/humanify', source: 'region' },
+    ]);
+    expect(`${linksSentence(found)}.`).toBe('Every page links social.example.com/humanify and videos.example.org/humanify.');
   });
 
-  it('never counts a network home page as a profile', () => {
-    // The server never offers a network's own home page.
-    const roots: PublisherComponent = {
-      ...FOOTER,
-      links: [{ prop: 'network', url: 'https://social.example.com', profile: false, offered: false, email: null }, ...FOOTER.links],
-    };
-    expect(tickedProps(roots, undefined)).toEqual(['first']);
-    expect(tickedProps(roots, undefined, ['network', 'first'])).toEqual(['first']);
-    expect(shipped({ ...ORGANIZATION, links: { same_as: { source: 'front_page', uuid: FOOTER.uuid, props: ['network'], hosts: ['social.example.com'] } } }, [roots]).same_as).toEqual([]);
-    expect(profileDrift({ ...ORGANIZATION, same_as: ['https://social.example.com/studio'] }, [roots])).toBeNull();
+  it("takes the regions' over the home page's: a video on the home page is no profile", () => {
+    const video = component('front_page', [profile('https://videos.example.org/watch?v=launch')]);
+    expect(siteProfiles([video, component('region', [profile('https://social.example.com/humanify')])]).map((one) => one.url)).toEqual(['https://social.example.com/humanify']);
+    // With none in a region, the home page's, said to be there.
+    expect(linksSentence(siteProfiles([FOOTER]))).toBe('Your home page links social.example.com/studio');
+  });
+
+  it('lists one address written two ways once, the first copy kept; a path in other capitals is another', () => {
+    const header = component('region', [profile('https://social.example.com/Example')]);
+    const footer = component('region', [profile('http://WWW.social.example.com/Example/'), profile('https://social.example.com/example')]);
+    expect(siteProfiles([header, footer]).map((one) => one.url)).toEqual(['https://social.example.com/Example', 'https://social.example.com/example']);
+  });
+
+  it('never lists a partner, a network home page or an email as a profile', () => {
+    // The server marks only profile pages; anything else it reads is mailto:.
+    const footer = component('region', [profile('https://social.example.com/humanify'), { url: 'https://partner-agency.example.net/', profile: false, email: null }, mail('hello@example.com')]);
+    expect(siteProfiles([footer]).map((one) => one.url)).toEqual(['https://social.example.com/humanify']);
+  });
+
+  it('suggests the email on its own terms: regions first, else the home page, wherever the profiles are', () => {
+    const footer = component('region', [profile('https://social.example.com/humanify'), profile('https://videos.example.org/humanify')]);
+    const home = component('front_page', [mail('hello@example.com')]);
+    expect(siteEmail([home, footer])).toEqual({ url: 'hello@example.com', source: 'front_page' });
+    expect(`${linksSentence([siteEmail([home, footer])!])}.`).toBe('Your home page links hello@example.com.');
+    // An email and no profile anywhere: the email alone.
+    const alone = [component('region', [mail('hello@example.com')]), component('front_page', [mail('home@example.com')])];
+    expect(siteProfiles(alone)).toEqual([]);
+    expect(siteEmail(alone)).toEqual({ url: 'hello@example.com', source: 'region' });
+    expect(siteEmail([])).toBeNull();
+  });
+
+  it('offers at most ten: Profiles hold ten', () => {
+    const eleven = Array.from({ length: 11 }, (_, at) => `https://social${at}.example.com/humanify`);
+    const found = siteProfiles([component('region', eleven.map(profile))]);
+    expect(found).toHaveLength(11);
+    expect(usable(found)).toBeNull();
+    expect(usable(found.slice(1))).toHaveLength(10);
+  });
+
+  it('says what empty Profiles offer: "Use these profiles", "Use this profile", or past ten no button', () => {
+    const two = [component('region', [profile('https://social.example.com/humanify')]), component('region', [profile('https://www.videos.example.org/humanify/')])];
+    expect(profilesOffer(two)).toEqual({
+      sentence: 'Every page links social.example.com/humanify and videos.example.org/humanify.',
+      fix: { label: 'Use these profiles', value: ['https://social.example.com/humanify', 'https://www.videos.example.org/humanify/'] },
+    });
+    expect(profilesOffer(two.slice(0, 1))).toEqual({
+      sentence: 'Every page links social.example.com/humanify.',
+      fix: { label: 'Use this profile', value: ['https://social.example.com/humanify'] },
+    });
+    const eleven = profilesOffer([component('region', Array.from({ length: 11 }, (_, at) => profile(`https://social${at}.example.com/humanify`)))]);
+    expect(eleven?.sentence).toMatch(/^Every page links social0\.example\.com\/humanify, .* and social10\.example\.com\/humanify\. Profiles hold at most ten\.$/);
+    expect(eleven?.fix).toBeNull();
+    expect(profilesOffer([component('region', [mail('hello@example.com')])])).toBeNull();
+  });
+});
+
+describe('typed profiles that differ from the site\'s (seo-checks "Profiles that differ from the site\'s links are reported")', () => {
+  const footer = component('region', [profile('https://social.example.com/example'), profile('https://videos.example.org/example')]);
+
+  it('names the profile Profiles miss, and adds it after the typed ones', () => {
+    expect(profilesDiffer(['https://social.example.com/example'], [footer])).toEqual({
+      missing: [{ url: 'https://videos.example.org/example', source: 'region' }],
+      unlinked: [],
+      fixed: ['https://social.example.com/example', 'https://videos.example.org/example'],
+    });
+  });
+
+  it('reports a changed handle as missing and unlinked, and replaces it in its place', () => {
+    const changed = component('region', [profile('https://social.example.com/@new'), profile('https://videos.example.org/example')]);
+    expect(profilesDiffer(['https://social.example.com/@old', 'https://kb.example.org/wiki/Example'], [changed])).toEqual({
+      missing: [
+        { url: 'https://social.example.com/@new', source: 'region' },
+        { url: 'https://videos.example.org/example', source: 'region' },
+      ],
+      unlinked: ['https://social.example.com/@old'],
+      // The new handle where the old one was; a profile with no such place last.
+      fixed: ['https://social.example.com/@new', 'https://kb.example.org/wiki/Example', 'https://videos.example.org/example'],
+    });
+    // The new handle typed already: the old one only goes.
+    expect(profilesDiffer(['https://social.example.com/@old', 'https://social.example.com/@new', 'https://videos.example.org/example'], [changed])?.fixed).toEqual([
+      'https://social.example.com/@new',
+      'https://videos.example.org/example',
+    ]);
+  });
+
+  it('never reports a knowledge base entry, the same profile written differently, or nothing typed', () => {
+    expect(profilesDiffer(['https://kb.example.org/wiki/Example', 'https://social.example.com/example', 'https://videos.example.org/example'], [footer])).toBeNull();
+    expect(profilesDiffer(['http://WWW.social.example.com/example/', 'https://videos.example.org/example'], [footer])).toBeNull();
+    // A path in other capitals is another profile.
+    expect(profilesDiffer(['https://social.example.com/Example', 'https://videos.example.org/example'], [footer])?.unlinked).toEqual(['https://social.example.com/Example']);
+    expect(profilesDiffer([], [footer])).toBeNull();
+  });
+
+  it('offers no fix past the ten Profiles hold', () => {
+    const nine = Array.from({ length: 9 }, (_, at) => `https://kb${at}.example.org/wiki/Example`);
+    expect(profilesDiffer(nine, [footer])).toMatchObject({ missing: [{}, {}], fixed: null });
   });
 });
 
@@ -173,7 +222,9 @@ describe('the publisher verdicts', () => {
 
 describe('the legal name proposal', () => {
   it('is the copyright line, while none is set', () => {
-    expect(legalProposal(ORGANIZATION, [FOOTER])).toEqual({ name: 'Humanify Example Ventures Inc.', where: 'Footer' });
+    // Where the line is, never its component's type.
+    expect(legalProposal(ORGANIZATION, [FOOTER])).toEqual({ name: 'Humanify Example Ventures Inc.', where: 'your home page' });
+    expect(legalProposal(ORGANIZATION, [{ ...FOOTER, source: 'region' }])).toEqual({ name: 'Humanify Example Ventures Inc.', where: 'every page' });
     expect(legalProposal({ ...ORGANIZATION, legal_name: 'Humanify Oy' }, [FOOTER])).toBeNull();
     expect(legalProposal({ ...ORGANIZATION, kind: 'person' }, [FOOTER])).toBeNull();
   });

@@ -140,7 +140,6 @@ final class InstallTest extends CanvasKernelTestBase {
         'address' => ['street' => '', 'postal_code' => '', 'locality' => '', 'region' => '', 'country' => ''],
         'opening_hours' => '',
         'subtype' => 'Organization',
-        'links' => [],
       ],
       // No ending: every title ends with the site name.
       'values' => ['robots' => ['max_image_preview' => 'large']],

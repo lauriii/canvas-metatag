@@ -8,10 +8,11 @@ import { SEO_IFRAME, button, details, expect, graphNode, openPage, openSeo, read
 
 /**
  * Who publishes the site (describe-the-publisher): Site reads it back in one
- * sentence with its verdicts, Profiles and Email follow the footer's links,
- * the legal name is proposed from its copyright line, a local business has
- * an address and hours, and Checks says when typed profiles drift from the
- * footer. The seed puts a footer of links on the home page.
+ * sentence with its verdicts, suggests the profiles and email the footer
+ * links and the legal name its copyright line names
+ * (suggest-profiles-instead-of-following), a local business has an address
+ * and hours, and Checks offers the site's profiles and says when typed ones
+ * differ. The seed puts a footer of links on the home page.
  */
 
 test.describe.configure({ mode: 'serial' });
@@ -35,33 +36,81 @@ async function openSite(page: Page): Promise<FrameLocator> {
 /** The Publisher stage. */
 const stage = (frame: FrameLocator) => frame.locator('.seo-stage').filter({ hasText: 'Publisher' });
 
-/** The Profiles field's control: a linked box while it follows the footer. */
-const profiles = (frame: FrameLocator) => frame.locator('.seo-field[data-path="identity.same_as"] .seo-linked-box');
+/** The Profiles field, and its textarea. */
+const profilesField = (frame: FrameLocator) => frame.locator('.seo-field[data-path="identity.same_as"]');
+const profiles = (frame: FrameLocator) => frame.getByRole('textbox', { name: 'Profiles', exact: true });
+
+/** What the home page's footer links, as Site says it. */
+const SUGGESTED = `Your home page links ${short(PROFILES[0])} and ${short(PROFILES[1])}.`;
 
 /** A verdict line of the stage, by its feature's name. */
 const line = (frame: FrameLocator, name: string) => stage(frame).locator('.seo-feature').filter({ has: frame.locator('.seo-feature-name', { hasText: name }) });
 
-test('Checks says when typed profiles differ from the footer, and links them', async ({ page }) => {
+test("Checks offers the site's profiles", async ({ page, visitor }) => {
   await openPage(page, PAGES.pricing.id);
   const frame = await openSeo(page);
   await button(frame, /^Checks/).click();
-  const row = frame.locator('.seo-check').filter({ hasText: "Match your footer's profiles" }).first();
-  await expect(row).toBeVisible();
-  // Only the profile links are compared: the partner agency is none.
-  await expect(row).toContainText(`Your footer links ${short(PROFILES[0]).split('/')[0]} and ${short(PROFILES[1]).split('/')[0]}. Follow the footer so your profiles stay in step.`);
-  // Show: Profiles keeps the row's sentence and its button under it.
-  await row.getByRole('button', { name: /^Show/ }).click();
-  const field = frame.locator('.seo-field[data-path="identity.same_as"]');
-  await expect(field.locator('.seo-guide')).toContainText("Match your footer's profiles");
-  await field.getByRole('button', { name: "Use the footer's profiles" }).click();
-  // Profiles following the footer, focused; saved with Site.
+  // Nothing typed: good to know, never counted, naming the home page's two
+  // profiles; the partner agency is none.
+  const known = frame.getByRole('region', { name: 'Good to know' }).locator('.seo-check').filter({ hasText: 'no profile link' });
+  await expect(known).toContainText(SUGGESTED);
+  await expect(frame.locator('.seo-check').filter({ hasText: UI.publisher.match })).toHaveCount(0);
+  await known.getByRole('button', { name: UI.publisher.useProfiles }).click();
   await expect(profiles(frame)).toBeFocused();
-  await expect(profiles(frame)).toContainText(PROFILES.map(short).join(', '));
+  await expect(profiles(frame)).toHaveValue(PROFILES.join('\n'));
   await expect(status(frame)).toContainText(UI.footer.publisherUnsaved);
+  await button(frame, UI.action.saveAndApply).click();
+  await expect(status(frame)).toContainText(UI.footer.siteLive, { timeout: 30_000 });
+  expect(graphNode((await readHead(visitor, PAGES.pricing.path)).jsonLd[0], '#identity')).toMatchObject({ sameAs: PROFILES });
+
+  // One of them typed only: the row to improve names the other, and its fix
+  // restores both.
+  await profiles(frame).fill(PROFILES[0]);
+  await profiles(frame).blur();
+  await button(frame, UI.action.saveAndApply).click();
+  await expect(status(frame)).toContainText(UI.footer.siteLive, { timeout: 30_000 });
+  // Under Profiles, the same, described by its sentence alone.
+  const differs = `Your home page links ${short(PROFILES[1])}, which Profiles don't list.`;
+  const guide = profilesField(frame).locator('.seo-guide');
+  await expect(guide).toContainText(differs);
+  await expect(profiles(frame)).toHaveAccessibleDescription(differs);
+  await expect(guide.getByRole('button', { name: UI.publisher.useProfiles })).toHaveAccessibleDescription(differs);
+  // Erased, still focused: the site's profiles are offered, not the saved
+  // one's difference, and Tab then Enter types them in.
+  await profiles(frame).fill('');
+  await expect(profiles(frame)).toBeFocused();
+  await expect(guide).toHaveText(`${SUGGESTED} ${UI.publisher.useProfiles}`);
+  await profiles(frame).press('Tab');
+  await expect(guide.getByRole('button', { name: UI.publisher.useProfiles })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(profiles(frame)).toBeFocused();
+  await expect(profiles(frame)).toHaveValue(PROFILES.join('\n'));
+  // Typed and not saved: Checks, which read the saved Site, offer no fix
+  // over it.
+  await scope(frame, UI.scope.page);
+  await button(frame, /^Checks/).click();
+  const row = frame.locator('.seo-check').filter({ hasText: UI.publisher.match });
+  await expect(row).toContainText(differs);
+  await expect(row.getByRole('button', { name: UI.publisher.useProfiles })).toHaveCount(0);
+  // Discarded, the fix is back: described by what it types in.
+  await row.getByRole('button', { name: /^Show/ }).click();
   await button(frame, UI.action.discard).click();
+  await expect(profiles(frame)).toHaveValue(PROFILES[0]);
+  await scope(frame, UI.scope.page);
+  await button(frame, /^Checks/).click();
+  const fix = row.getByRole('button', { name: UI.publisher.useProfiles });
+  await expect(fix).toHaveAccessibleDescription(`${UI.publisher.match} ${differs}`);
+  await fix.click();
+  await expect(profiles(frame)).toHaveValue(PROFILES.join('\n'));
+  await expect(status(frame)).toContainText(UI.footer.publisherUnsaved);
+  // Back to none typed, for the next test.
+  await profiles(frame).fill('');
+  await profiles(frame).blur();
+  await button(frame, UI.action.saveAndApply).click();
+  await expect(status(frame)).toContainText(UI.footer.siteLive, { timeout: 30_000 });
 });
 
-test('the publisher reads back in one sentence; Profiles follow the ticked footer links', async ({ page, visitor }) => {
+test('the publisher reads back in one sentence; Site suggests the profiles and email the home page links', async ({ page, visitor }) => {
   const frame = await openSite(page);
   // Nothing set: the name alone, the site's host under it, the site name
   // can show, the logo is asked for.
@@ -80,73 +129,58 @@ test('the publisher reads back in one sentence; Profiles follow the ticked foote
   await frame.locator('.seo-proof').getByRole('button', { name: 'Choose logo' }).click();
   await expect(frame.getByRole('button', { name: 'Choose image for the logo' })).toBeFocused();
 
-  // Ticks: the two profile links, never the partner's site; a page of this
-  // site and the email link are not offered at all.
-  await button(frame, 'Follow profile links').click();
-  const menu = frame.getByRole('dialog', { name: 'Follow footer profiles' });
-  await expect(menu.getByRole('checkbox')).toHaveCount(3);
-  // Each tick is a tab stop of its own: Tab, Space reaches every link.
-  await menu.getByRole('checkbox').first().focus();
-  await page.keyboard.press('Tab');
-  await expect(menu.getByRole('checkbox').nth(1)).toBeFocused();
-  for (const url of PROFILES) {
-    await expect(menu.getByRole('checkbox', { name: short(url) })).toBeChecked();
-  }
-  await expect(menu.getByRole('checkbox', { name: 'partner-agency.example.net' })).not.toBeChecked();
-  await expect(menu.getByText('/privacy')).toHaveCount(0);
-  await expect(menu.getByText('mailto:')).toHaveCount(0);
-  expect(await new AxeBuilder({ page }).include(SEO_IFRAME).analyze().then((result) => result.violations.map((one) => one.id))).toEqual([]);
-  // The menu's buttons wear the dialog's focus ring from the keyboard.
-  const follow = menu.getByRole('button', { name: 'Follow 2 links' });
-  await follow.focus();
-  await page.keyboard.press('Shift+Tab');
-  await page.keyboard.press('Tab');
-  await expect(follow).toBeFocused();
-  expect(await follow.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe('none');
-  await page.keyboard.press('Enter');
-  // The value it gave takes the focus: a linked box, as Schema draws one.
-  await expect(profiles(frame)).toBeFocused();
-  await expect(profiles(frame)).toContainText('From the footer');
-  await expect(profiles(frame)).toContainText(PROFILES.map(short).join(', '));
-  // Heard with where it comes from and what it gives.
-  await expect(profiles(frame)).toHaveAccessibleDescription(new RegExp(`From the footer ${short(PROFILES[0]).replace(/[.]/g, '\\.')}, `));
-  // One per line, as typed profiles.
-  await expect(profiles(frame).locator('.seo-linked-value > span[aria-hidden="true"]')).toHaveCount(2);
-  // Linked, the box alone opens the menu, and Escape gives it the focus back.
-  await expect(button(frame, 'Follow profile links')).toHaveCount(0);
-  await profiles(frame).click();
-  await expect(menu).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(profiles(frame)).toBeFocused();
-  // In a frame 350 px high the menu stays inside it, its note whole.
-  await page.setViewportSize({ width: 1280, height: 350 });
-  await profiles(frame).click();
-  const box = (await menu.boundingBox())!;
-  const iframe = (await page.locator(SEO_IFRAME).boundingBox())!;
-  expect(box.y + box.height).toBeLessThanOrEqual(iframe.y + iframe.height + 1);
-  await page.keyboard.press('Escape');
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await expect(stage(frame).locator('.seo-publisher-says')).toHaveText(`${SITE_NAME}, an organization, with profiles on two networks.`);
-  // Unlink: the typed profiles come back, focused; following again.
-  await button(frame, 'Unlink Profiles').click();
-  await expect(frame.getByRole('textbox', { name: 'Profiles', exact: true })).toBeFocused();
-  await button(frame, 'Follow profile links').click();
-  await menu.getByRole('button', { name: 'Follow 2 links' }).click();
-  await expect(profiles(frame)).toBeFocused();
+  // Empty Profiles names the footer's two profiles, never the partner's
+  // site, a page of this site or the email link, by where they are; no link
+  // button sits by the label.
+  const note = profilesField(frame).locator('.seo-guide');
+  await expect(note).toHaveText(`${SUGGESTED} ${UI.publisher.useProfiles}`);
+  await expect(profilesField(frame).locator('.seo-label-row').getByRole('button')).toHaveCount(0);
+  // Typed text hides it at once, and stays once the field loses focus;
+  // cleared, the suggestion comes back.
+  const open = profilesField(frame).locator('.seo-guide-slot[data-open]');
+  await profiles(frame).fill(PROFILES[0]);
+  await expect(open).toHaveCount(0);
+  await profiles(frame).blur();
+  await expect(profiles(frame)).toHaveValue(PROFILES[0]);
+  await expect(open).toHaveCount(0);
+  await profiles(frame).fill('');
+  await profiles(frame).blur();
+  await expect(note).toContainText(SUGGESTED);
+  // Its button is described by the sentence, as the textarea is.
+  const useProfiles = note.getByRole('button', { name: UI.publisher.useProfiles });
+  await expect(useProfiles).toHaveAccessibleDescription(SUGGESTED);
+  // Used, then left without saving: nothing is stored.
+  await useProfiles.click();
+  await expect(profiles(frame)).toHaveValue(PROFILES.join('\n'));
+  await button(frame, UI.action.discard).click();
+  await expect(profiles(frame)).toHaveValue('');
+  await expect(note).toContainText(SUGGESTED);
+  expect(graphNode((await readHead(visitor, PAGES.pricing.path)).jsonLd[0], '#identity')).not.toHaveProperty('sameAs');
 
-  // The email follows the footer's email link.
+  // Email and the legal name say where their line is, never what component.
   await details(frame);
-  await button(frame, 'Follow an email link').click();
-  await frame.getByRole('button', { name: 'Follow hello@example.com' }).click();
-  const email = frame.locator('.seo-field[data-path="identity.email"] .seo-linked-box');
-  await expect(email).toBeFocused();
-  await expect(email).toContainText('hello@example.com');
-
-  // The legal name: proposed from the copyright line, stored only once used.
+  const email = frame.locator('.seo-field[data-path="identity.email"]');
+  await expect(email.locator('.seo-guide')).toContainText('Your home page links hello@example.com.');
   const legal = frame.locator('.seo-field[data-path="identity.legal_name"]');
-  await expect(legal).toContainText('The footer says “Example Ventures Inc.”');
+  await expect(legal.locator('.seo-guide')).toHaveText(`A line on your home page says “Example Ventures Inc.”. ${UI.action.useIt}`);
+  await expect(email.locator('.seo-label-row').getByRole('button')).toHaveCount(0);
+  expect(await new AxeBuilder({ page }).include(SEO_IFRAME).analyze().then((result) => result.violations.map((one) => `${one.id}: ${one.nodes.map((node) => node.target.join(' ')).join(', ')}`))).toEqual([]);
+
+  // Each is typed in and focused; nothing is stored until Site is saved.
+  await note.getByRole('button', { name: UI.publisher.useProfiles }).click();
+  await expect(profiles(frame)).toBeFocused();
+  await expect(profiles(frame)).toHaveValue(PROFILES.join('\n'));
+  await expect(stage(frame).locator('.seo-publisher-says')).toHaveText(`${SITE_NAME}, an organization, with profiles on two networks.`);
+  // Named by its words, described by its note.
+  const useEmail = email.getByRole('button', { name: UI.action.useIt, exact: true });
+  await expect(useEmail).toHaveAccessibleDescription('Your home page links hello@example.com.');
+  await useEmail.click();
+  await expect(textbox(frame, 'Email')).toBeFocused();
+  await expect(textbox(frame, 'Email')).toHaveValue('hello@example.com');
   await expect(textbox(frame, 'Legal name')).toHaveValue('');
-  await legal.getByRole('button', { name: UI.action.useIt }).click();
+  const useLegal = legal.getByRole('button', { name: UI.action.useIt, exact: true });
+  await expect(useLegal).toHaveAccessibleDescription('A line on your home page says “Example Ventures Inc.”.');
+  await useLegal.click();
   await expect(textbox(frame, 'Legal name')).toHaveValue('Example Ventures Inc.');
   await expect(textbox(frame, 'Legal name')).toBeFocused();
 
@@ -155,8 +189,9 @@ test('the publisher reads back in one sentence; Profiles follow the ticked foote
   await button(frame, UI.action.saveAndApply).click();
   await expect(status(frame)).toContainText(UI.footer.siteLive, { timeout: 30_000 });
 
-  // Every page names the footer's profiles and email, and the legal name.
-  const identity = graphNode((await readHead(visitor, PAGES.pricing.path)).jsonLd[0], '#identity');
+  // The home page, as every page, names both profiles, the email and the
+  // legal name.
+  const identity = graphNode((await readHead(visitor, PAGES.home.path)).jsonLd[0], '#identity');
   expect(identity).toMatchObject({ sameAs: PROFILES, email: 'hello@example.com', legalName: 'Example Ventures Inc.' });
 });
 

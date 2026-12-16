@@ -1904,7 +1904,7 @@ export function openPending(
 /** The tab that holds a field, by its dotted path within the scope. */
 export function tabOf(scope: Scope, path: string): Tab {
   if (scope === 'site') {
-    return /^identity\.(kind|name|logo|same_as|site_name|legal_name|description|email|telephone|address|opening_hours|subtype|links)/.test(path)
+    return /^identity\.(kind|name|logo|same_as|site_name|legal_name|description|email|telephone|address|opening_hours|subtype)/.test(path)
       ? 'identity'
       : 'defaults';
   }
@@ -1943,8 +1943,6 @@ const LABELS: [RegExp, string][] = [
   [/^identity\.address/, 'Address'],
   [/^identity\.opening_hours$/, 'Opening hours'],
   [/^identity\.subtype$/, 'Kind'],
-  [/^identity\.links\.email$/, 'Email'],
-  [/^identity\.links/, 'Profiles elsewhere'],
 ];
 
 /** The field names of a set of paths, for "An earlier change wasn't saved: Title, Image". */

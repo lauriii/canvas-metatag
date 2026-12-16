@@ -1118,8 +1118,9 @@ final class Sources {
    * @param \Drupal\Core\Cache\CacheableMetadata $cacheability
    *   Collects what the trees depend on.
    * @param bool $chrome
-   *   Also read the page's chrome. Only the site's identity links follow it
-   *   (Publisher); the head reads the page's own parts.
+   *   Also read the page's chrome: only for Site's suggestions, the links
+   *   the site renders on every page (Publisher). The head reads the page's
+   *   own parts.
    *
    * @return list<array{list: \Drupal\canvas\Plugin\Field\FieldType\ComponentTreeItemList, owner: 'page'|'template'|'region', host: ?\Drupal\Core\Entity\ContentEntityInterface, item: list<string>}>
    *   Each tree with its owner, the entity its fields are read from (none

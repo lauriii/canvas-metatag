@@ -20,7 +20,7 @@ import {
 import { useApp } from '../App';
 import { stageMatch } from '../checks';
 import { AI_SENDS, type Meter, emptyDescription, source as sourceOf } from '../model';
-import type { Action, Issue, Scope } from '../types';
+import type { Action, Issue, Scope, State } from '../types';
 import { Btn, SparkleIcon, reveal, revealSpan } from './ui';
 
 /** The disclosure a field sits in: a jump opens it first. */
@@ -332,8 +332,11 @@ export function useField(options: FieldOptions): FieldParts {
   };
 }
 
-/** The issue a field shows under itself: the first one to fix or improve that is about it. */
-function useIssue(scope: Scope, path: string): Issue | undefined {
+/**
+ * The issue a field shows under itself: the first one to fix or improve that
+ * is about it. `holding`: the control holds text it has not handed over.
+ */
+function useIssue(scope: Scope, path: string, holding = false): Issue | undefined {
   const { issues, state } = useApp();
   return scope === 'target'
     ? issues.find(
@@ -352,22 +355,28 @@ function useIssue(scope: Scope, path: string): Issue | undefined {
           !issue.id.startsWith('link-'),
       )
     : // Site: a row with a Site fix stays under the field it changes
-      // ("Use the footer's profiles" under Profiles), until what it would
-      // change is edited: Checks read the saved Site.
-      issues.find(
-        (issue) =>
+      // ("Use these profiles" under Profiles), as do profiles that differ
+      // past the ten Profiles hold, with no fix, until what it is about is
+      // edited, or is being typed: Checks read the saved Site.
+      issues.find((issue) => {
+        const about = issue.fix && 'site' in issue.fix ? issue.fix.site.path : issue.id === 'profiles-differ' ? path : null;
+        return (
           issue.severity !== 'info' &&
           issue.jump?.scope === 'site' &&
           issue.jump.field === path &&
-          !!issue.fix &&
-          'site' in issue.fix &&
-          JSON.stringify(at(state.edits.site, issue.fix.site.path)) === JSON.stringify(at(state.server?.site, issue.fix.site.path)),
-      );
+          about !== null &&
+          !(holding && about === path) &&
+          siteSaved(state, about)
+        );
+      });
 }
 
 /** The value at a dotted path, or undefined. */
 const at = (from: unknown, path: string): unknown =>
   path.split('.').reduce<unknown>((value, key) => (value && typeof value === 'object' ? (value as Record<string, unknown>)[key] : undefined), from);
+
+/** Site's value at a path is as saved: a Site fix, worked out from the saved Site, may be offered. */
+export const siteSaved = (state: State, path: string) => JSON.stringify(at(state.edits.site, path)) === JSON.stringify(at(state.server?.site, path));
 
 /** One line under a control: guidance, an issue or an error. */
 export function Guide(props: {
@@ -391,7 +400,7 @@ export function Guide(props: {
       ) : null}
       <span className="seo-guide-text" id={props.id ? `${props.id}-text` : undefined}>{props.children}</span>
       {props.count !== undefined && (
-        <span className="seo-guide-count">{props.count}</span>
+        <span className="seo-guide-count" id={props.id ? `${props.id}-count` : undefined}>{props.count}</span>
       )}
     </div>
   );
@@ -413,6 +422,8 @@ export function IssueFix(props: {
   onSuggest?(): void;
   /** The field's control, which takes the focus after a Site fix. */
   fieldId?: string;
+  /** The issue's sentence, which describes the button. */
+  describedBy?: string;
 }) {
   const { state, dispatch, locked } = useApp();
   const { fix } = props.issue;
@@ -421,6 +432,9 @@ export function IssueFix(props: {
       <Btn
         variant="ghost"
         size={24}
+        aria-describedby={props.describedBy}
+        // As a note's action: the control keeps the focus until the click.
+        onMouseDown={(event) => event.preventDefault()}
         onClick={() => {
           applySiteFix(dispatch, fix.site);
           // The button goes with its issue: focus goes to the value it set.
@@ -440,6 +454,7 @@ export function IssueFix(props: {
       <Btn
         variant="ghost"
         size={24}
+        aria-describedby={props.describedBy}
         onClick={() =>
           dispatch({
             type: 'apply',
@@ -501,12 +516,20 @@ export function Field(
     noStage?: boolean;
     /** A line that stays: the title pattern's example. */
     note?: ReactNode;
+    /**
+     * The note's action, after its sentence: "Use it". Named by its words and
+     * described by the sentence, as the control is; once used, the control
+     * takes the focus (the button goes with the note).
+     */
+    use?: { label: string; onUse(): void };
     /** Why a linked value gives nothing for the item, or why the field cannot be changed: before any issue, which it explains. */
     explain?: ReactNode;
     /** Opens this field's suggestions, for an issue whose fix is a suggestion. */
     onSuggest?(): void;
     /** Under the guidance line: the suggestions tray. */
     after?: ReactNode;
+    /** The control holds text it has not handed over: issues about the saved value wait. */
+    holding?: boolean;
     /** The control shows the field's error itself, beside what it is about. */
     errorInside?: boolean;
     children(field: FieldParts & { describedBy?: string }): ReactNode;
@@ -514,7 +537,7 @@ export function Field(
 ) {
   const field = useField(props);
   const { stageVisible, state, issues } = useApp();
-  const found = useIssue(props.scope, props.path);
+  const found = useIssue(props.scope, props.path, props.holding);
   // What the Schema stage already says about the page is said here again
   // only once the field is in use: one line at rest, not two.
   const issue =
@@ -539,6 +562,8 @@ export function Field(
       </span>
     ) : undefined;
   let guide: ReactNode = null;
+  // What the control is described by: the line, or a note's sentence alone.
+  let describes = guideId;
   if (field.message && !props.errorInside) {
     guide = (
       <Guide id={guideId} tone="error" role="alert" count={props.quietCount ? undefined : count}>
@@ -548,6 +573,9 @@ export function Field(
   } else if (props.explain) {
     guide = <Guide id={guideId}>{props.explain}</Guide>;
   } else if (issue) {
+    // The control and the fix are described by the sentence, never by the
+    // fix's words; the count stays in the control's.
+    describes = count ? `${guideId}-note ${guideId}-count` : `${guideId}-note`;
     guide = (
       <Guide
         id={guideId}
@@ -555,13 +583,17 @@ export function Field(
         count={count}
       >
         {/* Under its field, a fix named as the issue says what it is about;
-            a home page's vague title, what is vague in it (Checks' sentence). */}
-        {(issue.fix?.label === issue.message || issue.id === 'home-name') && issue.detail ? issue.detail : issue.message}
+            a home page's vague title, what is vague in it (Checks' sentence);
+            Profiles, which addresses differ. */}
+        <span id={`${guideId}-note`}>
+          {(issue.fix?.label === issue.message || issue.id === 'home-name' || issue.id === 'profiles-differ') && issue.detail ? issue.detail : issue.message}
+        </span>
         <IssueFix
           issue={issue}
           label={props.label.toLowerCase()}
           onSuggest={props.onSuggest}
           fieldId={field.id}
+          describedBy={`${guideId}-note`}
         />
       </Guide>
     );
@@ -596,6 +628,30 @@ export function Field(
         </span>
       </Guide>
     );
+  } else if (props.note && props.use) {
+    const { label: words, onUse } = props.use;
+    describes = `${guideId}-note`;
+    guide = (
+      <Guide id={guideId}>
+        <span id={`${guideId}-note`}>{props.note}</span>{' '}
+        <Btn
+          variant="ghost"
+          size={24}
+          aria-describedby={`${guideId}-note`}
+          // The control keeps the focus until the click: a commit on its blur
+          // brings in the save bar, which would move the button between the
+          // press and the click. A control that commits on blur (Profiles)
+          // commits in its `onUse`.
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            onUse();
+            requestAnimationFrame(() => document.getElementById(field.id)?.focus());
+          }}
+        >
+          {words}
+        </Btn>
+      </Guide>
+    );
   } else if (props.note) {
     guide = <Guide id={guideId}>{props.note}</Guide>;
   } else if (field.focused && meter) {
@@ -622,7 +678,7 @@ export function Field(
     lastGuide.current = guide;
   }
   const describedBy =
-    [field.aside && field.asideId, guide && guideId]
+    [field.aside && field.asideId, guide && describes]
       .filter(Boolean)
       .join(' ') || undefined;
   const words = props.shortLabel ? (

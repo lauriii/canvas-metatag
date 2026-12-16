@@ -1,13 +1,15 @@
 /**
  * Who publishes the site, read back: the Site view's sentence and verdict
- * lines, the footer's profiles and the legal name a copyright line names
- * (site-seo "The publisher reads back in one sentence").
+ * lines, the profiles and email the site links, and the legal name a
+ * copyright line names (site-seo "The publisher reads back in one
+ * sentence", "Site suggests profiles from the site's own links").
  *
  * Pure functions of the identity being edited and of what the server read
  * from the components that render with the front page (Publisher).
  */
 import { itemVerdicts } from './features';
-import type { Address, Identity, IdentityLinks, PublisherComponent, Registry, SearchFeatures, Verdict } from './types';
+import { andList } from './model';
+import type { Address, Identity, PublisherComponent, Registry, SearchFeatures, Verdict } from './types';
 
 /** The kinds of local business a publisher may be: the kinds of place, without the venue. */
 export const businessKinds = (registry: Registry): string[] =>
@@ -40,80 +42,12 @@ export const hostOf = (url: string) => {
   }
 };
 
-/** A component, by where it is and its instance. */
-const componentOf = (components: PublisherComponent[], link: { source: string; uuid: string } | undefined) =>
-  link ? (components.find((one) => one.source === link.source && one.uuid === link.uuid) ?? null) : null;
-
-/**
- * Whether a ticked link is still one of the publisher's profiles: a page on
- * a profile host, or a link on a host ticked by hand (Publisher::ships()).
- */
-const ships = (link: PublisherComponent['links'][number], hosts: string[]) => {
-  try {
-    return link.profile || hosts.includes(new URL(link.url).hostname.toLowerCase());
-  } catch {
-    return false;
-  }
-};
-
-/**
- * The profiles and email as they ship: typed, or what the linked component
- * gives now. A linked link that is gone, or moved off its host, gives
- * nothing.
- */
-export function shipped(identity: Identity, components: PublisherComponent[]): { same_as: string[]; email: string } {
-  const links = identity.links ?? {};
-  let sameAs = identity.same_as;
-  let email = identity.email ?? '';
-  if (links.same_as) {
-    const found = componentOf(components, links.same_as);
-    const hosts = links.same_as.hosts ?? [];
-    sameAs = links.same_as.props.flatMap((prop) => found?.links.filter((one) => one.prop === prop && one.offered && ships(one, hosts)).map((one) => one.url) ?? []);
-  }
-  if (links.email) {
-    const found = componentOf(components, links.email);
-    email = found?.links.find((one) => one.prop === links.email!.prop)?.email ?? '';
-  }
-  return { same_as: [...new Set(sameAs)], email };
-}
-
-/**
- * Profiles that follow some of a component's links: the ticked props that
- * are offered now, with the hosts of those ticked by hand, off the profile
- * list (so a partner's link that later takes a ticked prop never ships).
- * A stored prop the menu did not show ticked (its link moved off a profile,
- * or is not offered now) stays stored and unticked: it ships again once its
- * link points at a profile again. Only unticking a shipping one drops it.
- */
-export function followProfiles(component: PublisherComponent, props: string[], current?: IdentityLinks['same_as'] | IdentityLinks['email']): NonNullable<IdentityLinks['same_as']> {
-  const ticked = component.links.filter((link) => link.offered && props.includes(link.prop));
-  const hosts = [...new Set(ticked.filter((link) => !link.profile).map((link) => new URL(link.url).hostname.toLowerCase()))];
-  const stored = current && 'props' in current && current.uuid === component.uuid && current.source === component.source ? current.props : [];
-  const shown = tickedProps(component, current);
-  const kept = stored.filter((prop) => !props.includes(prop) && !shown.includes(prop));
-  return { source: component.source, uuid: component.uuid, props: [...ticked.map((link) => link.prop), ...kept], ...(hosts.length ? { hosts } : {}) };
-}
-
-/**
- * The props ticked in the follow menu for a component: the editor's ticks,
- * else the stored ones that still ship while Profiles follows it, else its
- * profile pages. Only links offered now count: a ticked prop that became an
- * email link, or a link on this site, is not; nor is a stored tick whose
- * link moved to a host nobody ticked, so confirming the menu never adds it.
- */
-export function tickedProps(component: PublisherComponent, current: IdentityLinks['same_as'] | IdentityLinks['email'], ticks?: string[]): string[] {
-  const offered = component.links.filter((link) => link.offered).map((link) => link.prop);
-  const stored = current && 'props' in current && current.uuid === component.uuid && current.source === component.source ? current : null;
-  const shipping = stored && component.links.filter((link) => stored.props.includes(link.prop) && ships(link, stored.hosts ?? [])).map((link) => link.prop);
-  return (ticks ?? shipping ?? component.links.filter((link) => link.profile).map((link) => link.prop)).filter((prop) => offered.includes(prop));
-}
-
 /**
  * The publisher in one sentence, who and where, from what its nodes carry:
  * "Humanify Studio, a store in Tampere, with profiles on two networks."
  * Contact details and hours are the fields' to say.
  */
-export function publisherSentence(input: { name: string; identity: Identity; registry: Registry; components: PublisherComponent[] }): string {
+export function publisherSentence(input: { name: string; identity: Identity; registry: Registry }): string {
   const { identity, registry } = input;
   const person = identity.kind === 'person';
   const business = isBusiness(identity, registry);
@@ -122,7 +56,7 @@ export function publisherSentence(input: { name: string; identity: Identity; reg
   if (!person && addressComplete(address) && address!.locality) {
     kind += ` in ${address!.locality}`;
   }
-  const networks = new Set(shipped(identity, input.components).same_as.map(hostOf)).size;
+  const networks = new Set(identity.same_as.map(hostOf)).size;
   const profiles = networks ? `, with ${networks === 1 ? 'a profile' : 'profiles'} on ${NUMBERS[networks] ?? networks} ${networks === 1 ? 'network' : 'networks'}` : '';
   return `${input.name}, ${kind}${profiles}.`;
 }
@@ -180,37 +114,106 @@ export function publisherVerdicts(input: {
   return [...itemVerdicts(identityNode, graph, rules, false, 'identity'), ...siteName];
 }
 
-/** The footer: the last component whose links include a profile. */
-export function footerOf(components: PublisherComponent[]): PublisherComponent | null {
-  return [...components].reverse().find((one) => one.links.some((link) => link.profile)) ?? null;
-}
-
-/** Profiles linked to the footer's profile links. */
-export const footerProfiles = (footer: PublisherComponent): NonNullable<IdentityLinks['same_as']> => ({
-  source: footer.source,
-  uuid: footer.uuid,
-  props: footer.links.filter((link) => link.profile).map((link) => link.prop),
-});
-
-const comparable = (url: string) => url.trim().replace(/\/+$/, '').toLowerCase();
+/** An address as Site shows it: no scheme, no "www.", no trailing slash. */
+export const shortUrl = (url: string) => url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '');
 
 /**
- * Typed profiles that differ from the footer's profile links: the footer
- * and its profiles, or null. Only links that would be ticked count.
+ * An address as profiles are compared: without its scheme, a leading "www."
+ * or a trailing slash, its host in lower case. The path stays as written:
+ * some networks tell handles apart by case.
  */
-export function profileDrift(identity: Identity, components: PublisherComponent[]): { footer: PublisherComponent; profiles: string[] } | null {
-  if (identity.links?.same_as) return null;
-  const footer = footerOf(components);
-  if (!footer) return null;
-  const profiles = footer.links.filter((link) => link.profile).map((link) => link.url);
-  const typed = new Set(identity.same_as.map(comparable));
-  const same = typed.size === new Set(profiles.map(comparable)).size && profiles.every((url) => typed.has(comparable(url)));
-  return same ? null : { footer, profiles };
+export const comparable = (url: string) => {
+  const bare = url.trim().replace(/^[a-z][a-z0-9+.-]*:\/\//i, '');
+  const cut = bare.search(/[/?#]|$/);
+  return (bare.slice(0, cut).toLowerCase().replace(/^www\./, '') + bare.slice(cut)).replace(/\/+$/, '');
+};
+
+/** Where links are, in words: "Every page" for a page region or variant, else "Your home page". */
+const placeWords = (source: PublisherComponent['source']) => (source === 'region' ? 'Every page' : 'Your home page');
+
+/** A profile or an email the site links, and where. */
+interface SiteLink {
+  url: string;
+  source: PublisherComponent['source'];
 }
 
-/** The legal name a copyright line names, while the identity has none. */
+/** What the site links, in words: "Every page links a.example/x and b.example/y". */
+export const linksSentence = (found: SiteLink[]) => `${placeWords(found[0].source)} links ${andList(found.map((one) => shortUrl(one.url)))}`;
+
+/**
+ * The profiles the site links: the profile pages in the page regions (the
+ * header and footer, in practice), or the front page's while no region has
+ * one, so a video on the home page is never one. Each address once, the
+ * first copy's.
+ */
+export function siteProfiles(components: PublisherComponent[]): SiteLink[] {
+  const of = (source: PublisherComponent['source']) =>
+    components.filter((one) => one.source === source).flatMap((one) => one.links.filter((link) => link.profile).map((link) => ({ url: link.url, source })));
+  const found = of('region').length ? of('region') : of('front_page');
+  return found.filter((one, at) => found.findIndex((other) => comparable(other.url) === comparable(one.url)) === at);
+}
+
+/**
+ * The email the site links: the first mailto: address in the page regions,
+ * else on the front page, wherever the profiles are. `url` is the address.
+ */
+export function siteEmail(components: PublisherComponent[]): SiteLink | null {
+  const of = (source: PublisherComponent['source']) =>
+    components.filter((one) => one.source === source).flatMap((one) => one.links.flatMap((link) => (link.email ? [{ url: link.email, source }] : [])))[0];
+  return of('region') ?? of('front_page') ?? null;
+}
+
+/** A list of profiles while Profiles hold it (at most ten), else null. */
+export const usable = <T>(list: T[]): T[] | null => (list.length <= 10 ? list : null);
+
+/**
+ * What Site offers for empty Profiles, in the field's note and the identity
+ * row: "Every page links a.example/x and b.example/y." with "Use these
+ * profiles" ("Use this profile" for one) and the addresses, or, past the ten
+ * Profiles hold, "Profiles hold at most ten." and no fix. Null while the
+ * site links no profile.
+ */
+export function profilesOffer(components: PublisherComponent[]): { sentence: string; fix: { label: string; value: string[] } | null } | null {
+  const found = siteProfiles(components);
+  if (!found.length) return null;
+  const use = usable(found);
+  return use
+    ? { sentence: `${linksSentence(found)}.`, fix: { label: use.length === 1 ? 'Use this profile' : 'Use these profiles', value: use.map((one) => one.url) } }
+    : { sentence: `${linksSentence(found)}. Profiles hold at most ten.`, fix: null };
+}
+
+/** An address's host, as profiles are compared. */
+const hostKey = (url: string) => comparable(url).split(/[/?#]/)[0];
+
+/**
+ * How the typed profiles differ from the site's, while Profiles hold one;
+ * else null. `missing`: the site's that no typed one matches. `unlinked`:
+ * typed ones on a host the site links a profile on, at an address it
+ * doesn't (a changed handle); typed ones on other hosts (a knowledge base
+ * entry) never are. `fixed`: the typed ones in order, each unlinked one
+ * replaced by a missing one on its host (the changed handle in its place),
+ * then the other missing ones; null past the ten Profiles hold.
+ */
+export function profilesDiffer(typed: string[], components: PublisherComponent[]): { missing: SiteLink[]; unlinked: string[]; fixed: string[] | null } | null {
+  const site = siteProfiles(components);
+  const keys = new Set(site.map((one) => comparable(one.url)));
+  const hosts = new Set(site.map((one) => hostKey(one.url)));
+  const have = new Set(typed.map(comparable));
+  const missing = site.filter((one) => !have.has(comparable(one.url)));
+  const unlinked = typed.filter((url) => hosts.has(hostKey(url)) && !keys.has(comparable(url)));
+  if (!typed.length || (!missing.length && !unlinked.length)) return null;
+  const left = missing.map((one) => one.url);
+  const fixed = typed.flatMap((url) => {
+    if (!unlinked.includes(url)) return [url];
+    const at = left.findIndex((one) => hostKey(one) === hostKey(url));
+    return at < 0 ? [] : left.splice(at, 1);
+  });
+  return { missing, unlinked, fixed: usable([...fixed, ...left]) };
+}
+
+/** The legal name a copyright line names, while the identity has none, and where the line is: "every page". */
 export function legalProposal(identity: Identity, components: PublisherComponent[]): { name: string; where: string } | null {
   if (identity.kind === 'person' || (identity.legal_name ?? '') !== '') return null;
   const found = [...components].reverse().find((one) => one.legal);
-  return found ? { name: found.legal!, where: found.label } : null;
+  return found ? { name: found.legal!, where: placeWords(found.source).toLowerCase() } : null;
 }

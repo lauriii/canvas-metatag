@@ -409,18 +409,17 @@ page at once.
 **Profiles** are the publisher's own pages elsewhere: on networks, code hosts
 and knowledge bases. They tell search engines that those pages are the same
 publisher, so they never include a partner, a client, a credit or a policy
-page. Profiles and the email can follow the links of a component that renders
-with the front page, such as the footer, so that they never drift from it:
-the link button by Profiles lists each component's links with a tick. Links
-to pages on hosts of a short list (`data/profile-hosts.json`) come ticked;
-others wait for a tick; links on this site, a network's own home page (a
-theme's placeholder icon) and email links are never offered as profiles. A ticked link later
-pointed at another site drops out until it is ticked again.
-When typed profiles differ from the footer's profile links, Checks says so and
-offers "Use the footer's profiles". A copyright line on the front page or in a
-page region (a line that starts "© 2025–2026 Example Ventures Inc.")
-proposes the legal name, stored only once you choose "Use it". A front page save that changes a
-followed link updates every page; one that does not leaves them cached.
+page. Profiles and the email are typed, and change only when Site is saved.
+While Profiles is empty, Site names the profile pages the site links on every
+page (in a header or footer), else on the home page, and offers "Use these
+profiles" to type them in. A profile page is a page on a host of a short list
+(`data/profile-hosts.json`); links on this site, a network's own home page
+and email links never are. An empty Email offers the first email link the
+same way. Once Profiles is saved, Checks says when it and the site's profile
+links differ, and offers to match them. Nothing follows the footer: a footer
+edit never changes what pages say. A copyright line on the home page or on
+every page (a line that starts "© 2025–2026 Example Ventures Inc.") proposes
+the legal name, stored only once you choose "Use it".
 
 ## Sharing
 

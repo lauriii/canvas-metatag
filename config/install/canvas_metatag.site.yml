@@ -23,7 +23,6 @@ identity:
     country: ''
   opening_hours: ''
   subtype: Organization
-  links: {  }
 values:
   robots:
     max_image_preview: large

@@ -148,7 +148,6 @@ final class Resolver {
     private readonly PageText $pageText,
     private readonly RendererInterface $rendering,
     private readonly FrontPage $frontPage,
-    private readonly Publisher $publisherLinks,
     // The Metatag module's manager (MetatagManagerInterface), when that
     // module is installed (canvas_metatag.services.yml).
     private readonly ?object $metatag = NULL,
@@ -1094,7 +1093,7 @@ final class Resolver {
       'identity' => [
         'name' => Values::plain($facts['identity']['value'], 255),
         'slogan' => Values::plain($drupal_slogan, 255),
-      ] + $this->publisher($identity, $served, $cacheability),
+      ] + $this->publisher($identity),
       'front' => $front,
       'logo' => $this->logo($identity, $cacheability),
       'image' => $first ?? $image,
@@ -2326,9 +2325,7 @@ final class Resolver {
    * @return array{kind: string, site_name: string, legal_name: string, description: string, email: string, telephone: string, address: array<string, string>, opening_hours: string, subtype: string, same_as: list<string>, alternate_names: list<string>}
    *   Plain text; the consumer escapes it.
    */
-  private function publisher(array $identity, string $langcode, CacheableMetadata $cacheability): array {
-    // Profiles and email may follow the site's own components.
-    $identity = $this->publisherLinks->linked($identity['links'], $langcode, $cacheability) + $identity;
+  private function publisher(array $identity): array {
     return array_intersect_key($identity, array_flip([
       'kind', 'site_name', 'legal_name', 'description', 'email', 'telephone',
       'address', 'opening_hours', 'subtype', 'same_as', 'alternate_names',

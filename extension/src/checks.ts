@@ -28,7 +28,7 @@ import {
 import { durationText, partNoun, plainText } from './controls';
 import { AI_USE_FROM, aiUseContents, aiUseNotYet, dayWords, nowIn, stopDay, stopPassed } from './tags';
 import { dateLocale, dateWords, itemName, trailName } from './readback';
-import { footerProfiles, hostOf, profileDrift, shipped } from './publisher';
+import { linksSentence, profilesDiffer, profilesOffer, shortUrl } from './publisher';
 import { emptyWords, linkedField, shapeNeed } from './custom/sheet';
 import type {
   FeatureFact,
@@ -218,20 +218,16 @@ export function identityGaps(
   site: SiteSettings,
   name: string,
   themeLogo = false,
-  publisher?: PublisherComponent[],
 ): { field: string; text: string }[] {
   const { identity } = site;
   // An organization without a logo of its own ships the theme's.
   const logo = identity.logo || (themeLogo && identity.kind !== 'person');
-  // Profiles that follow a component count by what they ship now; without
-  // the components read, a link counts as profiles.
-  const profiles = identity.links?.same_as && !publisher ? 1 : shipped(identity, publisher ?? []).same_as.length;
   return [
     !identity.name.trim() && !name.trim()
       ? { field: 'identity.name', text: 'no name' }
       : null,
     !logo ? { field: 'identity.logo', text: 'no logo' } : null,
-    profiles === 0
+    !identity.same_as.length
       ? { field: 'identity.same_as', text: 'no profile link' }
       : null,
   ].filter((gap) => gap !== null);
@@ -1142,36 +1138,40 @@ export function checks(input: ChecksInput): Issue[] {
   issues.push(...structured(input, { page, onPage, jump, hidden, broken }).filter((issue) => !(carded && issue.id === 'schema-empty:image')));
 
   // Who runs the site: never counted, and only for people who can fix it.
-  const gaps = input.can.site ? identityGaps(input.site, lookup.facts.identity?.value ?? '', !!input.share?.theme_logo, input.publisher) : [];
+  // While no profile is typed, it names the profiles the site links (in the
+  // page regions, else on the home page) and offers them.
+  const gaps = input.can.site ? identityGaps(input.site, lookup.facts.identity?.value ?? '', !!input.share?.theme_logo) : [];
+  const offer = gaps.some((gap) => gap.field === 'identity.same_as') ? profilesOffer(input.publisher ?? []) : null;
   if (gaps.length) {
     issues.push({
       id: 'identity-incomplete',
       severity: 'info',
       message: identitySentence(gaps),
-      jump: { scope: 'site', tab: 'identity', field: gaps[0].field },
+      ...(offer && { detail: offer.sentence }),
+      ...(offer?.fix && { fix: { label: offer.fix.label, site: { path: 'identity.same_as', value: offer.fix.value } } }),
+      jump: { scope: 'site', tab: 'identity', field: offer ? 'identity.same_as' : gaps[0].field },
     });
   }
-  // Typed profiles that differ from the profile links of the last component
-  // that has some (the footer, mostly): only links that would be ticked as
-  // profiles are compared. Named by that component's own label.
-  const drift = input.can.site ? profileDrift(input.site.identity, input.publisher ?? []) : null;
-  if (drift) {
-    const where = drift.footer.label.toLowerCase();
+  // Saved profiles that differ from the ones the site links: those Profiles
+  // miss, and typed ones on a network the site links at another address.
+  const differ = input.can.site ? profilesDiffer(input.site.identity.same_as, input.publisher ?? []) : null;
+  if (differ) {
     issues.push({
-      id: 'profile-drift',
+      id: 'profiles-differ',
       severity: 'improve',
-      message: `Match your ${where}'s profiles`,
-      detail: `Your ${where} links ${andWords(drift.profiles.map(hostOf))}. Follow the ${where} so your profiles stay in step.`,
+      message: 'Match the profiles your site links',
+      detail: [
+        differ.missing.length && `${linksSentence(differ.missing)}, which Profiles don't list.`,
+        differ.unlinked.length && `Profiles list ${andList(differ.unlinked.map(shortUrl))}, which your site doesn't link.`,
+      ]
+        .filter(Boolean)
+        .join(' '),
       jump: { scope: 'site', tab: 'identity', field: 'identity.same_as' },
-      // Only Profiles' link: Checks read the saved Site, and an unsaved Email
-      // link or unlink stays.
-      fix: { label: `Use the ${where}'s profiles`, site: { path: 'identity.links.same_as', value: footerProfiles(drift.footer) } },
+      ...(differ.fixed && { fix: { label: 'Use these profiles', site: { path: 'identity.same_as', value: differ.fixed } } }),
     });
   }
   return issues;
 }
-
-const andWords = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
 
 /** Where the front page setting is changed: the site information form. */
 export const SITE_INFORMATION = 'admin/config/system/site-information';

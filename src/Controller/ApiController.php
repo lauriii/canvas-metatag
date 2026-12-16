@@ -229,8 +229,7 @@ final class ApiController implements ContainerInjectionInterface {
       'home' => $this->home($entity, $request),
       'capabilities' => ['ai' => $capabilities['ai'] ?? NULL],
       'site' => [
-        // No links is an empty map in JSON.
-        'identity' => array_replace($identity, ['links' => (object) $identity['links']]),
+        'identity' => $identity,
         'values' => (object) Values::clean($config->get('values') ?? [], 'site', NULL)[0],
         'currency' => Values::currency($config->get('currency'))[0],
         // The site's default country: the country a picker suggests first,
@@ -241,15 +240,11 @@ final class ApiController implements ContainerInjectionInterface {
         'timezone' => (string) ($this->configFactory->get('system.date')->get('timezone.default') ?: 'UTC'),
       ],
       'share' => $this->sharing($identity),
-      // Administrators: the components that render with the front page and
-      // their links, which Profiles and Email may follow, and the legal name
-      // a copyright line names (Publisher). Others: only the links the
-      // identity follows, so a followed value reads as it ships.
-      'publisher' => match (TRUE) {
-        $this->currentUser->hasPermission('administer canvas metatag') => $this->publisher->components($this->languageManager->getDefaultLanguage()->getId()),
-        $identity['links'] !== [] => Publisher::followed($this->publisher->components($this->languageManager->getDefaultLanguage()->getId()), $identity['links']),
-        default => [],
-      },
+      // Administrators: the site's links, for Site's suggestions, and the
+      // legal name a copyright line names (Publisher). Others: none.
+      'publisher' => $this->currentUser->hasPermission('administer canvas metatag')
+        ? $this->publisher->components($this->languageManager->getDefaultLanguage()->getId())
+        : [],
       // The rules of other tags: the dialog gives the server's verdicts
       // before anything is sent (other-tags).
       'tag_policy' => Values::tagPolicy(),
@@ -652,7 +647,7 @@ final class ApiController implements ContainerInjectionInterface {
     // the exported configuration as it was.
     ($currency === '' ? $config->clear('currency') : $config->set('currency', $currency))->save();
     $site = [
-      'identity' => array_replace($identity, ['links' => (object) $identity['links']]),
+      'identity' => $identity,
       'values' => (object) $values,
       'currency' => $currency,
     ];
