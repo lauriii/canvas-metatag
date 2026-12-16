@@ -1,4 +1,4 @@
-import { serializeJsonForHtml, type PageHead } from '@drupal-canvas/headless';
+import { serializeJsonForHtml, type Page, type PageHead } from '@drupal-canvas/headless';
 import { toNextMetadata } from '@drupal-canvas/headless-next';
 import type { Metadata } from 'next';
 
@@ -51,3 +51,17 @@ export function CanvasJsonLd({ head }: { head: PageHead }) {
     />
   ));
 }
+
+/**
+ * What canvas_metatag adds beside `head`: contract 1, as
+ * docs/headless.schema.json describes it. A page without it carries Canvas's
+ * own head.
+ */
+export interface CanvasMetatag {
+  contract: 1;
+  /** The page's trail, for the frontend to draw; empty when it has none. */
+  breadcrumb: { name: string; url: string | null }[];
+}
+
+/** A page from fetchPage(), with the member the SDK's `Page` type omits. */
+export type CanvasMetatagPage = Page & { canvasMetatag?: CanvasMetatag };

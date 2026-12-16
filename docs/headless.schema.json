@@ -1,0 +1,88 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "canvas_metatag headless contract 1",
+  "description": "A Canvas content API response that carries the head canvas_metatag gives: head, and the canvasMetatag member right after it. Canvas's other members are its own and are not described here. A response without canvasMetatag carries Canvas's own head.",
+  "type": "object",
+  "required": ["head", "canvasMetatag"],
+  "properties": {
+    "head": {
+      "description": "The page's head, with exactly these four keys. More rows in meta, link and script keep the contract.",
+      "type": "object",
+      "required": ["title", "meta", "link", "script"],
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "meta": {
+          "description": "Each row is a meta tag, as an object of its attributes.",
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "link": {
+          "description": "Each row is a link tag, as an object of its attributes.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["rel", "href"],
+            "properties": {
+              "rel": {
+                "type": "string"
+              },
+              "href": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "script": {
+          "description": "Each row is a script, its content as an object, never as a string.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["type", "textContent"],
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "textContent": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "canvasMetatag": {
+      "description": "What canvas_metatag adds beside head. It is there only where the module gave the head.",
+      "type": "object",
+      "required": ["contract", "breadcrumb"],
+      "properties": {
+        "contract": {
+          "description": "The contract's number. It changes only when a release breaks what this contract promises.",
+          "type": "integer",
+          "enum": [1]
+        },
+        "breadcrumb": {
+          "description": "The page's breadcrumb trail, for the frontend to draw: the crumbs of the BreadcrumbList in head.script, in order. Empty when the page has none.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "url"],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "url": {
+                "description": "The crumb's address, or null for a last crumb without one.",
+                "type": ["string", "null"]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

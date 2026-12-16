@@ -809,13 +809,14 @@ node's `breadcrumb`; `resolve()` returns the same crumbs as `breadcrumb`
 ({name, url}, `url` null for a last crumb without one; empty on a page
 without an address, `addressed()`, and where the graph could not be encoded:
 the crumbs go only with the `BreadcrumbList` that ships), which the headless
-response carries (§12). The search preview shows the crumbs after the host in
-the result's address line, each isolated (`<bdi>`), less the first when the
-builder linked it to the front page (the report's `trail_home`). The
-`breadcrumb` search feature needs two named items (`rules[].min` on
-`itemListElement.name`, mirrored in `features.ts`), which only a hand-added
-trail can miss; the module's own trail is judged in the Schema view only,
-never as a Checks row, since nothing in the dialog sets it. Its proof says
+response carries as `canvasMetatag.breadcrumb` (§12). The search preview
+shows the crumbs after the host in the result's address line, each
+isolated (`<bdi>`), less the first when the builder linked it to the front
+page (the report's `trail_home`). The `breadcrumb` search feature needs
+two named items (`rules[].min` on `itemListElement.name`, mirrored in
+`features.ts`), which only a hand-added trail can miss; the module's own
+trail is judged in the Schema view only, never as a Checks row, since
+nothing in the dialog sets it. Its proof says
 it is built from where the page sits in the site, not that visitors see it:
 search engines' breadcrumb documentation describes the trail as the page's
 position in the site hierarchy and requires no visible trail
@@ -1294,7 +1295,7 @@ loudly.
 | Route option `_canvas_use_template_draft`, set by `CanvasContentController::get()` | `HeadlessContentController` | drafts not shown in headless previews (fails closed to published) | `HeadlessHeadTest::testDrafts` |
 | `canvas_headless\Controller\CanvasContentController` (final) reached through `CanvasContentRouteEnhancer`'s `_controller` string and the class resolver | `canvas_metatag.services.yml` decorator | headless heads silently lose our tags (and Metatag's); the status report shows an error | `HeadlessHeadTest` (incl. the runtime requirement), `InstallTest::testContainerBuildsWithoutHeadless` |
 | `CanvasContentRoute::resolve()` (`entity`, `isPreview`, `viewMode`), `PreviewTokenInspector::hasPreviewScope()`, `CanvasContentApiRequest` query constants | decorator | caught; Canvas's head is kept | `HeadlessHeadTest` |
-| Response JSON `head`, `route.entity.{entityType,id,langcode}`; no top-level `breadcrumb` member of Canvas's own (the module adds one after `head`; Canvas's trail is `context.page.breadcrumbs`) | decorator | caught; Canvas's head is kept. A top-level `breadcrumb` Canvas adds clashes with the module's: the key list and crumbs `testPublishedPage` and `testBreadcrumb` assert fail | `HeadlessHeadTest::testPublishedPage`, `testBreadcrumb`, `testLastCrumb`, `headless.spec.ts` |
+| Response JSON `head`, `route.entity.{entityType,id,langcode}`; no top-level `canvasMetatag` member of Canvas's own (the module adds one after `head`) | decorator | caught; Canvas's head is kept. A top-level `canvasMetatag` Canvas adds clashes with the module's: the key lists and members that `testPublishedPage` and `testBreadcrumb` assert fail | `HeadlessHeadTest::testPublishedPage`, `testBreadcrumb`, `testLastCrumb`, `headless.spec.ts` |
 | `FrontendUrl::fromConfig()`, `canvas_headless.settings:frontends.0.url` | `Resolver::origin()` | public base falls back to the request host | `ResolverTest::testFrontendBase` |
 | `hook_canvas_extension_info_alter`, extension `type: canvas`, `api_version: 1.0` | `canvasExtensionInfoAlter()`, `canvas_metatag.canvas_extension.yml` | the dialog does not open, or a stale build is served | every Playwright spec |
 | `ContentTemplate::getExposedSlots()` keyed by the `component_tree` field that backs each slot; `getMergedComponentTree($entity, $cacheability)` (Canvas 1.x after 1.13.0): a field the entity lacks or the viewer may not `view` keeps the template's default, an empty field too, else the field's own tree (root rows) replaces the slot's default, a slot emptied on purpose by its one `marker.empty_slot` row (read as the node's own instance, no value); its access check runs as the current user, switched to an anonymous visitor on a public page. On releases without it, one guarded branch (`ponytail:`, deleted when composer.json requires the first release that has it): `getComponentTree($entity)`, `ComponentTreeItemList::injectSubTreeItemList()`, `ComponentTreeLoader::load()` | `Sources::tree()` | a slot's content is missed or read from the wrong field, an item's own instances are wrong, or the tree cannot be built (the head is built without component values, one `error`) | `SourcesTreeTest::testTree`, `testExposedSlots` (also: no deprecation raised), `ResolverTest::testUnreadableComponents` |
@@ -1463,7 +1464,7 @@ patching Canvas.
      entity = the translation route.entity.langcode names
      owns(entity, draft)? else return response untouched
      body.head = resolve(entity, draft).head    (replaced wholesale)
-     body.breadcrumb = resolve().breadcrumb     (right after head)
+     body.canvasMetatag = {contract: 1, breadcrumb}   (right after head)
      response += resolver cacheability
    catch Throwable: log, return Canvas's response untouched
 ```
@@ -1748,10 +1749,11 @@ each row names the test that fails when it changes.
 | `LegacyTest`, `PostUpdateTest` | the conversion of token strings, each loss logged; the post_update on site, templates, drafts, page revisions and page drafts; the site kept as the organizer of event templates; venue countries stored as codes | PHPUnit (unit, kernel) |
 | `PageDraftTest`, `TemplateDraftTest` | the draft transport against real Canvas: editor saves carry our value, the conflict rule, publish, translations (incl. draft-only, the details of a published type, a new translation equal to the default), refusals, duplicate | PHPUnit (kernel) |
 | `CoupledHeadTest` | the HTML head an anonymous visitor gets, with both page caches; non-owned routes untouched; a failing build serves core's head | PHPUnit (kernel) |
-| `HeadlessHeadTest` | the content API head and its `breadcrumb`, preview drafts, routes left alone, the runtime requirement | PHPUnit (kernel) |
+| `HeadlessHeadTest` | the content API head and its `canvasMetatag` member, preview drafts, routes left alone, the runtime requirement | PHPUnit (kernel) |
 | `MetatagCoexistenceTest` | Metatag silent where the head is ours, widgets hidden; its other tags passed through once, its sharing and header-like tags left out, the site's code winning, a per-user default or a failure dropping the layer, its defaults invalidating cached pages | PHPUnit (kernel) |
 | `PageDataFormTest` | Canvas's Page data for an SEO editor: one line and "Open SEO" with the extension list entry, the description hidden and still saved, the image input in sight only while the page has an image and through its removal, a reference to deleted media dropped; unchanged without the permission or the extension | PHPUnit (kernel) |
 | `TagPolicyTest`, `HeadAlterTest` | the tag policy file and the floor it cannot lift; `hook_canvas_metatag_head_alter()` (rows in every consumer, attribution, the structural check and its log, scripts restored, cacheability) | PHPUnit (unit, kernel; `tests/modules/canvas_metatag_head_test`) |
+| `HeadlessSchemaTest` | the headless schema's controls (`docs/headless.schema.json`) | PHPUnit (unit) |
 | `extension/src/tags.test.ts`, `paste.test.ts` (vitest) | the dialog's side of the tag policy, AI use, the stop date, the Advanced summary, Output's source words; a paste's verdicts and the Services input | `npm run verify` |
 | Playwright `tags.spec.ts` (`coupled`) | Advanced's new rows to the published head, site AI use and a page's override, Services, Other tags (a site row turned off on a page, paste, refusals with Show), keyboard and axe on the sheet, 200 % zoom, a type's stop date menu and rows | |
 | `ApiTest` | route requirements, state (facts, separator, sources, broken links, the report's verdicts and rules; incl. a template without a node to preview), site (stored links ignored, the currency, what a save changes elsewhere), the registry in the dialog's language, media, writes follow shown values, refused links | PHPUnit (kernel) |

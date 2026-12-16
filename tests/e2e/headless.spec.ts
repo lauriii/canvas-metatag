@@ -1,3 +1,4 @@
+import type { CanvasMetatag } from '../../examples/headless-next/canvas-head';
 import { FRONTEND_URL, NODES, PAGES, SITE_NAME, TEMPLATE_ID, TEST_ID, UI, USERS } from './constants';
 import { button, contentHead, expect, link, openPage, openSeo, openTemplate, outputRows, readHead, sheet, tab, test, textbox, writeDraft } from './fixture';
 
@@ -48,19 +49,21 @@ test('the content API carries the breadcrumb trail for the frontend to draw', as
   // No breadcrumb is placed anywhere: the trail is the page's place in the site.
   const response = await visitor.request.get(`./canvas/content-api?requestUri=${encodeURIComponent(uri(PAGES.trail.path))}`);
   expect(response.status(), await response.text()).toBe(200);
-  const data = (await response.json()) as { head: { script: { textContent: { '@graph': Record<string, unknown>[] } }[] }; breadcrumb: unknown };
-  // Right after the head, the rest is Canvas's.
-  expect(Object.keys(data)).toEqual(['content', 'head', 'breadcrumb', 'route', 'context']);
-  expect(data.breadcrumb).toEqual([
+  const data = (await response.json()) as { head: { script: { textContent: { '@graph': Record<string, unknown>[] } }[] }; canvasMetatag: CanvasMetatag };
+  // The module's member, right after the head; the rest is Canvas's.
+  expect(Object.keys(data)).toEqual(['content', 'head', 'canvasMetatag', 'route', 'context']);
+  expect(Object.keys(data.canvasMetatag)).toEqual(['contract', 'breadcrumb']);
+  expect(data.canvasMetatag.contract).toBe(1);
+  expect(data.canvasMetatag.breadcrumb).toEqual([
     { name: 'Home', url: `${FRONTEND_URL}/` },
     { name: PAGES.about.title, url: `${FRONTEND_URL}/about` },
   ]);
   // The same crumbs as the structured data.
   const list = data.head.script[0].textContent['@graph'].find((node) => node['@type'] === 'BreadcrumbList') as { itemListElement: { name: string; item?: string }[] };
-  expect(list.itemListElement.map(({ name, item }) => ({ name, url: item ?? null }))).toEqual(data.breadcrumb);
+  expect(list.itemListElement.map(({ name, item }) => ({ name, url: item ?? null }))).toEqual(data.canvasMetatag.breadcrumb);
   // A top-level page has none.
   const top = await visitor.request.get(`./canvas/content-api?requestUri=${encodeURIComponent(uri(pricing.path))}`);
-  expect(((await top.json()) as { breadcrumb: unknown }).breadcrumb).toEqual([]);
+  expect(((await top.json()) as { canvasMetatag: CanvasMetatag }).canvasMetatag.breadcrumb).toEqual([]);
 });
 
 test('a preview token sees the page draft and the template draft; visitors do not', async ({

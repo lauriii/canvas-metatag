@@ -679,10 +679,12 @@ Drupal at an address visitors cannot reach (`http://cms:8080`), Checks tell
 site administrators so, on a site whose `trusted_host_patterns` checked that
 host; without them any visitor could name a host, so none is recorded.
 
-Beside `head`, the response carries the page's breadcrumb trail as
-`breadcrumb`: the crumbs of its `BreadcrumbList`, in order, each a `name` and
-a `url` on the public address for the site's own pages (a crumb a contributed
-builder links to another site keeps its address; `null` for a last crumb
+Right after `head`, the response carries the module's own member,
+`canvasMetatag`: the number of the contract below as `contract`, and the
+page's breadcrumb trail as `breadcrumb`. The trail is the crumbs of the
+page's `BreadcrumbList`, in order, each a `name` and a `url` on the public
+address for the site's own pages (a crumb a contributed builder links to
+another site keeps its address; `null` for a last crumb
 without one). It is an empty list for the front page, a top-level page, a
 trail that could not be built, a page whose structured data was left out, and
 a page without addresses (a public address no visitor can reach, see
@@ -692,18 +694,20 @@ by hand to the structured data is not in it (Checks asks them to remove one
 beside the page's own). Canvas's own `context.page.breadcrumbs` is built for
 whoever asks, with Drupal's paths: for an editor it can list a parent
 visitors cannot see.
-`breadcrumb` is the trail visitors and search engines get, on the frontend's
-addresses:
+`canvasMetatag.breadcrumb` is the trail visitors and search engines get, on
+the frontend's addresses:
 
 ```json
-"breadcrumb": [
-  { "name": "Home", "url": "https://www.example.com/" },
-  { "name": "Shop", "url": "https://www.example.com/shop" }
-]
+"canvasMetatag": {
+  "contract": 1,
+  "breadcrumb": [
+    { "name": "Home", "url": "https://www.example.com/" },
+    { "name": "Shop", "url": "https://www.example.com/shop" }
+  ]
+}
 ```
 
-The member is there only where the module gives the head; everything else in
-the response is Canvas's own.
+What a frontend can rely on is under "Contract (version 1)" below.
 
 The public address is, in this order: the `canvas_metatag_public_base` setting,
 the first configured headless frontend, else the address of the request. The
@@ -737,6 +741,44 @@ packages do with `head`:
 | `@drupal-canvas/headless-tanstack-start` (`toTanStackHead()`) | Everything, including JSON-LD. Read in the Canvas 1.x-dev source, not tested |
 | `@drupal-canvas/headless-angular` (`CanvasDocumentHead`) | Everything, including JSON-LD. Read in the source, not tested |
 | `@drupal-canvas/headless-nuxt`, `@drupal-canvas/headless-astro`, `@drupal-canvas/headless-react` | Nothing by themselves: the app passes `head` to its own head manager. Read in the source, not tested |
+
+### Contract (version 1)
+
+What the module adds to the content API has a number, so that a frontend can
+tell whether a response has the shape it was written for. Contract 1
+promises:
+
+- `head` has exactly four keys: `title`, `meta`, `link` and `script`.
+- `canvasMetatag` has `contract` (`1`) and `breadcrumb`.
+- Everything else in the response is Canvas's own, byte for byte.
+
+A response without `canvasMetatag` carries Canvas's own head: a route the
+module does not change (the login page, an error, a preview of another view
+mode), content the module does not own, or a page whose head could not be
+built.
+
+The number changes only when a release breaks one of these promises: the
+keys of `head`, the keys of `canvasMetatag` or of a crumb, what they mean, or
+when the member is there. It stays the same when a release adds an optional
+key to `canvasMetatag`, to a crumb or to a row of `head`, or adds rows to
+`head.meta`, `head.link` or `head.script`. Check `canvasMetatag.contract`,
+read members by name, not by their order, and ignore keys you do not know.
+
+Not part of the contract:
+
+- `/canvas-metatag/api/*` is the SEO dialog's own API. It answers only a
+  logged-in browser session (its session cookie), and may change in any
+  release.
+- The share images and icons the module makes are public, under
+  `/canvas-metatag/share/`, but their paths may change. Take them from
+  `head`; never build them.
+
+[`docs/headless.schema.json`](docs/headless.schema.json) describes contract 1
+as a JSON Schema (draft-07), and the module's tests check real responses
+against it. The recipe's helper, `examples/headless-next/canvas-head.tsx`,
+[quoted in full below](#with-drupal-canvasheadless-next),
+exports the member's type, `CanvasMetatag`, and `CanvasMetatagPage`: a page
+as `fetchPage()` returns it, with the member typed.
 
 ### With `@drupal-canvas/headless-next`
 
@@ -806,7 +848,7 @@ framework 16.4.6 and React 19.3.0.
 
 <!-- canvas-head.tsx -->
 ```tsx
-import { serializeJsonForHtml, type PageHead } from '@drupal-canvas/headless';
+import { serializeJsonForHtml, type Page, type PageHead } from '@drupal-canvas/headless';
 import { toNextMetadata } from '@drupal-canvas/headless-next';
 import type { Metadata } from 'next';
 
@@ -859,6 +901,20 @@ export function CanvasJsonLd({ head }: { head: PageHead }) {
     />
   ));
 }
+
+/**
+ * What canvas_metatag adds beside `head`: contract 1, as
+ * docs/headless.schema.json describes it. A page without it carries Canvas's
+ * own head.
+ */
+export interface CanvasMetatag {
+  contract: 1;
+  /** The page's trail, for the frontend to draw; empty when it has none. */
+  breadcrumb: { name: string; url: string | null }[];
+}
+
+/** A page from fetchPage(), with the member the SDK's `Page` type omits. */
+export type CanvasMetatagPage = Page & { canvasMetatag?: CanvasMetatag };
 ```
 <!-- /canvas-head.tsx -->
 

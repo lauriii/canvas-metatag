@@ -1269,7 +1269,7 @@ final class Resolver {
     $result = [
       'head' => $head,
       // The trail's crumbs, for a frontend to draw (the content API's
-      // `breadcrumb`).
+      // `canvasMetatag.breadcrumb`).
       'breadcrumb' => self::crumbs($trail, $script !== []),
       // Where each added row of the head comes from (the dialog's Output).
       'sources' => $positions,
@@ -1384,7 +1384,7 @@ final class Resolver {
   }
 
   /**
-   * The crumbs a frontend draws: the content API's `breadcrumb`.
+   * The crumbs a frontend draws: the content API's `canvasMetatag.breadcrumb`.
    *
    * Only those of the BreadcrumbList that ships: none where the head carries
    * no structured data (a page without an address, or a graph script() could
