@@ -50,8 +50,6 @@ describe('items are listed as sentences', () => {
     // A trail by its crumbs, as Checks names it; without names, its length.
     expect(sentence({ '@type': 'BreadcrumbList', itemListElement: [{ name: 'Jobs' }, { name: 'Open roles' }] }, R)).toBe('A breadcrumb trail: Jobs › Open roles.');
     expect(sentence({ '@type': 'BreadcrumbList', itemListElement: [{}] }, R)).toBe('A list of 1 item.');
-    // Names of fields and facts read as what they are filled with.
-    expect(sentence({ '@type': 'Book', name: '{title}{sep}{site}' }, R, undefined, (text) => text.replace('{title}', 'Oak').replace('{sep}', ' | ').replace('{site}', 'Acme'))).toBe('Oak | Acme, a book.');
   });
 
   it('reads a rating kept as text as written, and never turns around a direction control', () => {

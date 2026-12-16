@@ -6,11 +6,14 @@
  * validate.ts) and blocks saving; amber is advice and never blocks.
  */
 import { kinds } from '../features';
-import type { SearchFeatures } from '../types';
+import type { SearchFeatures, Vocabulary } from '../types';
 import { duplicates, fromPointer, itemPath, lines, nodeAt, offsetOf, propertyAt, set, shownPath, syntax, tree, type Path, type Problem } from './doc';
 import { aType, expectsOf, typesOf } from './project';
 import { check, CUSTOM_MAX, isContext, isHttpUrl, type Mode } from './validate';
-import { detailsOf, type Vocabulary } from './vocab';
+import { detailsOf } from './vocab';
+
+/** A field or media name anywhere in a value. */
+const FIELD_NAME = /\{(field|media)\.[^}]+\}/;
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -63,7 +66,7 @@ export function withScheme(value: string): string | null {
  * `others`: the minified bytes of the scope's other hand-added texts, which
  * share CUSTOM_MAX with this one: over it is red, as the server refuses it.
  */
-export function problems(text: string, rules: SearchFeatures, vocabulary: Vocabulary | null, mode: Mode = {}, tidy?: (text: string) => string | null, others = 0): Problem[] {
+export function problems(text: string, rules: SearchFeatures, vocabulary: Vocabulary | null, mode: Mode, tidy?: (text: string) => string | null, others = 0): Problem[] {
   if (text.trim() === '') return [];
   // Read once: every place below looks it up in the same tree.
   const root = tree(text);
@@ -213,9 +216,10 @@ export function problems(text: string, rules: SearchFeatures, vocabulary: Vocabu
             );
           }
         }
-        // An address without its scheme.
+        // An address without its scheme. A field or media name is filled,
+        // or gets the whole-value advice below: one cause, one problem.
         const url = ['url', 'sameAs', 'image', 'logo', 'contentUrl', 'license', 'acquireLicensePage', 'menu'].includes(key);
-        if (url && !isHttpUrl(value) && !/^\{/.test(value)) {
+        if (url && !isHttpUrl(value) && !FIELD_NAME.test(value)) {
           const full = withScheme(value);
           found.push(place(path, 'use the full address.', 'amber', full ? { label: `Use ${full}`, apply: (current) => set(current, path, full) } : undefined));
         }
@@ -230,8 +234,8 @@ export function problems(text: string, rules: SearchFeatures, vocabulary: Vocabu
         if (/&(amp|lt|gt|quot|#39|#x27|nbsp);/.test(value)) {
           found.push(place(path, 'This looks HTML-escaped (&amp;amp;).', 'amber'));
         }
-        if (/\{(field|media)\.[^}]+\}/.test(value) && !/^\{(field|media)\.[^}]+\}$/.test(value)) {
-          found.push(place(path, 'This name is only filled when it is the whole value.', 'amber'));
+        if (FIELD_NAME.test(value) && !/^\{(field|media)\.[^}]+\}$/.test(value)) {
+          found.push(place(path, 'this name is only filled when it is the whole value.', 'amber'));
         }
       } else if (typeof value === 'number' && IDENTIFIERS.includes(key)) {
         found.push(

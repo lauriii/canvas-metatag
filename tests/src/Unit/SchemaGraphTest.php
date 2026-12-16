@@ -28,6 +28,11 @@ final class SchemaGraphTest extends UnitTestCase {
 
   private const URL = 'https://www.example.com/blog/hello';
 
+  /**
+   * The nine names hand-added text once filled: now text, as written.
+   */
+  private const NINE = '{title} {description} {site} {sep} {url} {author} {published} {modified} {image}';
+
   private const CTX = [
     'home' => self::HOME,
     'url' => self::URL,
@@ -53,7 +58,7 @@ final class SchemaGraphTest extends UnitTestCase {
    * @param array $schema
    *   The effective `schema` value.
    * @param array<string, string> $facts
-   *   Fact name => text; also what custom JSON-LD strings are filled with.
+   *   Fact name => text, for typed values.
    * @param array<string, array> $images
    *   Media UUID, or `image` for the Image fact => image array.
    * @param array $ctx
@@ -63,7 +68,7 @@ final class SchemaGraphTest extends UnitTestCase {
    */
   private static function build(array $schema, array $facts = [], array $images = [], array $ctx = [], array $links = []): array {
     return SchemaGraph::build(
-      $ctx + ['facts' => $facts] + self::CTX,
+      $ctx + self::CTX,
       $schema,
       static fn (array $value, string $kind): string|array|null => match (array_key_first($value)) {
         'text' => $value['text'],
@@ -964,12 +969,12 @@ final class SchemaGraphTest extends UnitTestCase {
    */
   public function testCustom(): void {
     $custom = [
-      // Appended; a fixed name is filled, other brace text stays, field
-      // names included.
+      // Appended; brace text stays as written.
       [
         '@type' => 'WebSite',
         '@id' => '#search',
         'name' => '{site} search by {field.field_byline}',
+        'description' => self::NINE,
         'potentialAction' => [
           '@type' => 'SearchAction',
           'target' => ['urlTemplate' => '{url}?q={search_term_string}'],
@@ -1005,10 +1010,11 @@ final class SchemaGraphTest extends UnitTestCase {
       [
         '@type' => 'WebSite',
         '@id' => self::URL . '#search',
-        'name' => 'Example search by {field.field_byline}',
+        'name' => '{site} search by {field.field_byline}',
+        'description' => self::NINE,
         'potentialAction' => [
           '@type' => 'SearchAction',
-          'target' => ['urlTemplate' => self::URL . '?q={search_term_string}'],
+          'target' => ['urlTemplate' => '{url}?q={search_term_string}'],
           'query-input' => 'required name=search_term_string',
         ],
         'position' => 3,
@@ -1164,7 +1170,7 @@ final class SchemaGraphTest extends UnitTestCase {
    *   Overrides of the context.
    */
   private static function linked(array $schema, array $links = [], array $ctx = []): array {
-    return SchemaGraph::build($ctx + ['facts' => []] + self::CTX, $schema, static function (array $value, string $kind, bool $list = FALSE) use ($links): mixed {
+    return SchemaGraph::build($ctx + self::CTX, $schema, static function (array $value, string $kind, bool $list = FALSE) use ($links): mixed {
       $found = match (array_key_first($value)) {
         'text' => $value['text'],
         'source' => $links[preg_replace('/^.*␝([a-z_]+)␞.*$/u', '$1', $value['source']['expression'])] ?? NULL,
@@ -2040,8 +2046,7 @@ final class SchemaGraphTest extends UnitTestCase {
    * A free-text detail of a template composes: read in words, kept literal.
    *
    * The joined text is checked as typed text of the detail is, so one that
-   * is too long is cut; compositions never pass through fillFacts(), while
-   * hand-added JSON-LD keeps filling its whole-value names.
+   * is too long is cut.
    */
   public function testComposedDetails(): void {
     $composition = ['parts' => [['fact' => 'title'], ['text' => ' {site} · '], self::link('field_city')]];
@@ -2062,7 +2067,7 @@ final class SchemaGraphTest extends UnitTestCase {
       ],
       'custom' => $custom,
     ];
-    $ctx = ['scope' => 'template', 'facts' => ['site' => 'Example']] + self::CTX;
+    $ctx = ['scope' => 'template'] + self::CTX;
     $built = SchemaGraph::build($ctx, $schema, $read);
     $main = self::main($built);
     // A headline is title-like: a line; a description: words.
@@ -2072,8 +2077,8 @@ final class SchemaGraphTest extends UnitTestCase {
     // Longer than a detail allows: cut as typed text is, never reported.
     self::assertSame(2000, mb_strlen($main['description']));
     self::assertSame([], $built['dropped']);
-    // Hand-added JSON-LD fills its whole-value names.
-    self::assertSame('Example search', array_column($built['graph']['@graph'], 'name', '@id')[self::URL . '#search']);
+    // Brace text in hand-added JSON-LD stays as written.
+    self::assertSame('{site} search', array_column($built['graph']['@graph'], 'name', '@id')[self::URL . '#search']);
 
     // On a page a detail is asked in its own kind, never in words.
     $asked = [];

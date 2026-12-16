@@ -73,11 +73,6 @@ final class Values {
   ];
 
   /**
-   * The names custom JSON-LD strings may use. Other brace text is literal.
-   */
-  private const FILLED = '/\{(title|description|site|sep|url|author|published|modified|image)\}/';
-
-  /**
    * A title before a name that ends a text but no sentence: "Dr.", "Prof.".
    *
    * Mirrored in values.ts.
@@ -866,22 +861,6 @@ final class Values {
     }
     unset($effective['tags']);
     return $effective;
-  }
-
-  /**
-   * Fills the fixed names in a custom JSON-LD string, in one pass.
-   *
-   * `{title}`, `{description}`, `{site}`, `{sep}`, `{url}`, `{author}`,
-   * `{published}`, `{modified}` and `{image}`. Every other brace text stays
-   * as written, and a filled value is never scanned again.
-   *
-   * @param string $text
-   *   The text.
-   * @param array<string, string> $values
-   *   Name => value.
-   */
-  public static function fillFacts(string $text, array $values): string {
-    return (string) preg_replace_callback(self::FILLED, static fn (array $m): string => (string) ($values[$m[1]] ?? ''), $text);
   }
 
   /**

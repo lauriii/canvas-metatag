@@ -28,8 +28,7 @@ import { type ImageRequest, ImageSheet, PICKED } from './components/MediaPicker'
 import { OutputSheet, originNote } from './components/Output';
 import { SearchSkeleton } from './components/Previews';
 import { GroupSheet, HoursSheet, KindSheet, SchemaTab } from './components/SchemaTab';
-import { CustomSheet, type CustomNode } from './custom/CustomSheet';
-import { draftKey, readDraft } from './custom/drafts';
+import { draftKey, readDraft } from './drafts';
 import { SearchTab } from './components/SearchTab';
 import { SiteView } from './components/SiteTab';
 import { ColourSheet } from './components/Sharing';
@@ -78,6 +77,7 @@ import {
 } from './model';
 import type {
   Action,
+  CustomNode,
   Issue,
   Jump,
   Measurer,
@@ -919,6 +919,7 @@ export default function App() {
       rules: server.search_features,
       home: `${server.origin.url}/`,
       url: server.preview.url,
+      moduleIds: Object.keys(server.module_ids),
       ui: server.ui,
       facts: state.facts,
       scope: server.target.scope,
@@ -1614,6 +1615,91 @@ function Updating({ busy }: { busy: boolean }) {
   );
 }
 
+/**
+ * The hand-added JSON-LD sheets: their own chunk, loaded the first time one
+ * opens, never with every opening of the dialog.
+ */
+let customModule: typeof import('./custom/CustomSheet') | null = null;
+let customLoad: Promise<typeof import('./custom/CustomSheet')> | null = null;
+/**
+ * The sheets' chunk, fetched once. A failed fetch (the network, or a chunk
+ * an update removed while the dialog stayed open) is forgotten, so the next
+ * opening calls import() again; a browser may still answer it from the
+ * failure it kept.
+ */
+const loadCustom = () =>
+  (customLoad ??= import('./custom/CustomSheet').then(
+    (module) => {
+      customModule = module;
+      return module;
+    },
+    (error: unknown) => {
+      customLoad = null;
+      throw error;
+    },
+  ));
+
+/**
+ * "Add your own JSON-LD" or "Add details". Until its chunk is there, nothing
+ * for 150 ms, then the sheet's header with Back and "Loading…", or what to do
+ * when it couldn't load.
+ */
+function CustomSheetHost(props: { sheet: Extract<SheetState, { kind: 'custom' }>; onClose(): void }) {
+  const { sheet, onClose } = props;
+  const { state, dispatch, openSheet } = useApp();
+  const [shown, setShown] = useState<'none' | 'loading' | 'failed' | 'ready'>(customModule ? 'ready' : 'none');
+  // A status that arrives holding its words is not read: it arrives empty
+  // and is filled a moment later.
+  const [said, setSaid] = useState(false);
+  const open = shown === 'loading' || shown === 'failed';
+  useEffect(() => {
+    if (customModule) return;
+    const slow = setTimeout(() => setShown((now) => (now === 'none' ? 'loading' : now)), 150);
+    loadCustom().then(
+      () => setShown('ready'),
+      () => setShown('failed'),
+    );
+    return () => clearTimeout(slow);
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    const later = setTimeout(() => setSaid(true), 100);
+    return () => clearTimeout(later);
+  }, [open]);
+  if (customModule) {
+    const { CustomSheet } = customModule;
+    // One sheet per text: another node is a new sheet, never this one with old state.
+    return <CustomSheet key={sheet.node ?? 'own'} node={sheet.node} start={sheet.start} from={sheet.from} at={sheet.at} entry={sheet.entry} onClose={onClose} />;
+  }
+  if (!open) return null;
+  // Back and Escape go where the loaded sheet's would (CustomSheet's close()):
+  // to the view it was opened from, to Output, or to Site while its change
+  // waits.
+  const site = sheet.node === '#identity';
+  const toOutput = !!sheet.from && !(site && state.siteDirty);
+  return (
+    <Sheet
+      title={sheet.from ?? (sheet.node ? 'Add details' : 'Add your own JSON-LD')}
+      focusBack
+      backLabel={sheet.entry ? `Back to ${sheet.entry}` : sheet.from ? (toOutput ? 'Back to Output' : 'Back to Site settings') : undefined}
+      onClose={() => {
+        if (sheet.entry) {
+          openSheet({ kind: 'kinds', focus: 'else' });
+        } else if (toOutput) {
+          if (site) dispatch({ type: 'scope', scope: 'target' });
+          openSheet({ kind: 'output', section: 'schema', focus: sheet.from });
+        } else {
+          onClose();
+        }
+      }}
+    >
+      <p className="seo-sheet-intro" role="status">
+        {!said ? '' : shown === 'failed' ? "This sheet couldn't load. Reload the editor." : 'Loading…'}
+      </p>
+    </Sheet>
+  );
+}
+
 function SheetHost(props: { sheet: SheetState; onClose(): void }) {
   const { sheet, onClose } = props;
   const { state, closeSheet } = useApp();
@@ -1674,8 +1760,7 @@ function SheetHost(props: { sheet: SheetState; onClose(): void }) {
     return <HomePageSheet onClose={onClose} />;
   }
   if (sheet.kind === 'custom') {
-    // One sheet per text: another node is a new sheet, never this one with old state.
-    return <CustomSheet key={sheet.node ?? 'own'} node={sheet.node} start={sheet.start} from={sheet.from} at={sheet.at} entry={sheet.entry} onClose={onClose} />;
+    return <CustomSheetHost sheet={sheet} onClose={onClose} />;
   }
   return (
     <Sheet title="Choose image" onClose={onClose}>

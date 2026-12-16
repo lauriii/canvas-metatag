@@ -754,7 +754,7 @@ export interface StatePayload {
   /** The code lists of enums that have one: "country" => ISO 3166-1 codes. */
   codes?: Record<string, string[]>;
   /** The ids the module emits, by name, with what each is anchored on. */
-  module_ids?: Record<string, 'home' | 'url'>;
+  module_ids: Record<string, 'home' | 'url'>;
   /** The type an added @type list must keep, by node (Values::nodeTypes()). */
   extend_types?: Record<'#primary' | '#webpage' | '#identity', string[]>;
   /** The schema.org vocabulary the site downloaded, or null. */
@@ -1032,3 +1032,31 @@ export interface Texts {
 
 /** Text width in px for a CSS font, or null when text cannot be measured. */
 export type Measurer = ((text: string, font: string) => number) | null;
+
+/** The hand-added sheet's node: the module's node its added details go to. */
+export type CustomNode = '#primary' | '#webpage' | '#identity';
+
+/** The schema.org vocabulary the site downloaded (custom/vocab.ts). */
+export interface VocabType {
+  parents: string[];
+  about?: string;
+  pending?: true;
+  superseded?: string;
+}
+
+export interface VocabProperty {
+  domains: string[];
+  ranges: string[];
+  about?: string;
+  pending?: true;
+  superseded?: string;
+}
+
+export interface Vocabulary {
+  release: string;
+  licence: string;
+  attribution: string;
+  types: Record<string, VocabType>;
+  properties: Record<string, VocabProperty>;
+  members: Record<string, string[]>;
+}

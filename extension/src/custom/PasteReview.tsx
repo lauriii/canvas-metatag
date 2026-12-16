@@ -11,7 +11,7 @@ import type { SearchFeatures, StatePayload } from '../types';
 import { Btn } from '../components/ui';
 import type { Cleaned } from './clean';
 import { featuresOf, sentence, typesOf, type Item } from './project';
-import { CUSTOM_MAX, MODULE_IDS } from './validate';
+import { CUSTOM_MAX } from './validate';
 
 export interface ReviewRow {
   item: Item;
@@ -45,7 +45,7 @@ export function reviewOf(done: Cleaned, ctx: { server: StatePayload; modules: Ma
   const rows = done.items.map((item): ReviewRow => {
     const types = typesOf(item);
     const id = typeof item['@id'] === 'string' ? item['@id'] : '';
-    if (id && server.module_ids?.[id.slice(1)] && id.startsWith('#')) {
+    if (id && server.module_ids[id.slice(1)] && id.startsWith('#')) {
       const reason =
         id === '#identity'
           ? "This is your site's organization. Links to it will point to yours."
@@ -97,7 +97,7 @@ export function reportFor(report: string | null, pointed: number): string | null
 }
 
 /** Points links to items that are not added at the page's own, and counts the rest. */
-export function chosen(rows: ReviewRow[], ticks: boolean[]): { items: Item[]; dangling: number; pointed: number } {
+export function chosen(rows: ReviewRow[], ticks: boolean[], ids: string[]): { items: Item[]; dangling: number; pointed: number } {
   const repoint = new Map<string, string>();
   const gone = new Set<string>();
   rows.forEach((row, index) => {
@@ -109,7 +109,7 @@ export function chosen(rows: ReviewRow[], ticks: boolean[]): { items: Item[]; da
   });
   let dangling = 0;
   let pointed = 0;
-  const ours = new RegExp(`^#(${MODULE_IDS.join('|')})$`);
+  const ours = new RegExp(`^#(${ids.join('|')})$`);
   const walk = (value: unknown, top: boolean): unknown => {
     if (Array.isArray(value)) return value.map((one) => walk(one, false));
     if (!isObject(value)) return value;
@@ -126,9 +126,9 @@ export function chosen(rows: ReviewRow[], ticks: boolean[]): { items: Item[]; da
   return { items, dangling, pointed };
 }
 
-export function PasteReview(props: { review: Reviewed; rules: SearchFeatures; onCancel(): void; onAdd(items: Item[], report: string | null): void }) {
+export function PasteReview(props: { review: Reviewed; rules: SearchFeatures; ids: string[]; onCancel(): void; onAdd(items: Item[], report: string | null): void }) {
   const [ticks, setTicks] = useState(props.review.rows.map((row) => row.tick));
-  const { items, dangling, pointed } = chosen(props.review.rows, ticks);
+  const { items, dangling, pointed } = chosen(props.review.rows, ticks, props.ids);
   const count = items.length;
   return (
     <div className="seo-creview">

@@ -231,6 +231,15 @@ final class SchemaGraphReportTest extends UnitTestCase {
       'sameAs' => ['https://ok.example.net/'],
     ],
     ]));
+    // A name inside an address has the whole-value advice instead; brace
+    // text that names no field is an address like any other.
+    self::assertSame(['relative:0:{url}'], $rules([[
+      '@type' => 'Thing',
+      'url' => '{url}',
+      'sameAs' => ['{field.field_tickets}/x'],
+      'image' => '{media.0b7f6a52-7d6f-4c35-9b0e-3d2f1c1e8a90}.jpg',
+    ],
+    ]));
     // A left-out item is not checked.
     $result = self::build([
       'custom' => '{"@type":"Organization","@id":"#org","name":"Humanify Studio"}',

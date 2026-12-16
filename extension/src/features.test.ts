@@ -1,8 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import rules from '../../data/search-features.json';
-import { fits, itemVerdicts } from './features';
-import type { SearchFeatures, Verdict } from './types';
+import { fits, itemVerdicts, shapeNeed } from './features';
+import type { ExpectsSpec, SearchFeatures, Verdict } from './types';
+import { RULES } from './data.test-helper';
 
 interface Case {
   name: string;
@@ -33,5 +34,14 @@ describe('shapes', () => {
     expect(fits('https://schema.org/InStock', 'enum:InStock|OutOfStock', r)).toBe(true);
     expect(fits('2026-07-10T09:30+03:00', 'date|datetime', r)).toBe(true);
     expect(fits('acme-logistics.example', 'url', r)).toBe(false);
+  });
+});
+
+describe('a need says what its value must look like', () => {
+  const needs = (path: string, expects: ExpectsSpec): Verdict => ({ feature: 'review-snippet', node: null, verdict: 'needs', missing: [{ path, expects }] });
+
+  it('an author given only as a name, the item reviewed as an organization: one wording', () => {
+    expect(shapeNeed(needs('author', 'item:Person|Organization'), RULES)).toBe('Needs author as a person or organization');
+    expect(shapeNeed(needs('itemReviewed', 'item:Organization'), RULES)).toBe('Needs item reviewed as an organization');
   });
 });

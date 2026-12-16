@@ -10,30 +10,28 @@ import { ChevronDownIcon, DotsHorizontalIcon } from '@radix-ui/react-icons';
 import { DropdownMenu, Tabs } from '@radix-ui/themes';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../App';
-import { leftOutText, verdictText } from '../checks';
+import { emptyWords, leftOutText, verdictText } from '../checks';
 import { andList, ownTrail } from '../model';
 import { Sheet } from '../components/Header';
 import { copy } from '../components/Output';
 import { useRecheck } from '../components/ChecksSheet';
 import { Btn } from '../components/ui';
-import { itemVerdicts } from '../features';
+import { detailLabel, itemVerdicts, shapeNeed } from '../features';
 import { dateWords } from '../readback';
-import type { SearchFeatures, StatePayload, Verdict } from '../types';
+import type { CustomNode, SearchFeatures, StatePayload, Verdict } from '../types';
 import { clean, mint } from './clean';
 import { append, fromPointer, items as itemsOf, itemPath, offsetOf, offsetOfLine, pathAt, pretty, set, value as parse, type Path, type Problem } from './doc';
-import { draftKey, dropDraft, keepDraft, readDraft, readTab, keepTab, sweepDrafts } from './drafts';
+import { draftKey, dropDraft, keepDraft, readDraft, readTab, keepTab, sweepDrafts } from '../drafts';
 import { FilterList, ItemForm, VerdictBox } from './ItemForm';
 import { JsonView, ProblemList } from './JsonView';
 import { PasteReview, reviewOf, type Reviewed } from './PasteReview';
 import { notSaved, problems as problemsOf, readable, savable, withRefusal } from './problems';
-import { aType, detailLabel, sentence, typeLabel, typesOf, type Item } from './project';
-import { controlOf, ROW_CONTROL, type LinkField } from './Row';
+import { aType, sentence, typeLabel, typesOf, type Item } from './project';
+import { controlOf, ROW_CONTROL, wholeName, type LinkField } from './Row';
 import { typeOptions, type Steer } from './search';
-import { appendItem, appendPaste, asItem, commitOf, moveInText, backLabel, detailsExample, emptyWords, hoistText, isObject, limitLine, linkedField, listTags, mergeWords, restorePaste, shapeNeed, takenIds, targetsOf, typeChangeWords, typedPaths, unexpectedKeys, valueAt } from './sheet';
+import { appendItem, appendPaste, asItem, commitOf, moveInText, backLabel, detailsExample, hoistText, isObject, limitLine, listTags, mergeWords, namedProblems, restorePaste, takenIds, targetsOf, typeChangeWords, typedPaths, unexpectedKeys, valueAt, withoutClashed } from './sheet';
 import { bytes, CUSTOM_MAX } from './validate';
 import { loadVocabulary, type VocabState } from './vocab';
-
-export type CustomNode = '#primary' | '#webpage' | '#identity';
 
 type Level = { kind: 'list' } | { kind: 'search'; change?: number } | { kind: 'item'; item: number } | { kind: 'review'; review: Reviewed; paste: string; before: string };
 
@@ -44,7 +42,7 @@ function moduleNodes(server: StatePayload): Map<string, Item> {
   for (const node of graph) {
     const id = typeof node['@id'] === 'string' ? node['@id'] : '';
     const name = id.slice(id.indexOf('#') + 1);
-    if (id.includes('#') && server.module_ids?.[name]) nodes.set(`#${name}`, node);
+    if (id.includes('#') && server.module_ids[name]) nodes.set(`#${name}`, node);
   }
   return nodes;
 }
@@ -102,7 +100,8 @@ export function CustomSheet(props: { node?: CustomNode; start?: 'search'; from?:
   const key = draftKey(server.target?.auto_save_key ?? 'site', server.langcode, path);
   const modules = useMemo(() => moduleNodes(server), [server]);
   // The type an added @type list keeps: the server's, as it decides it.
-  const mode = props.node ? { extend: server.extend_types?.[props.node] ?? typesOf(modules.get(props.node)) } : { origin: server.origin.url };
+  const moduleIds = Object.keys(server.module_ids);
+  const mode = props.node ? { ids: moduleIds, extend: server.extend_types?.[props.node] ?? typesOf(modules.get(props.node)) } : { ids: moduleIds, origin: server.origin.url };
   const template = server.target?.scope === 'template';
   const typeName = server.target?.label ?? '';
   const previewing = server.preview?.label ?? '';
@@ -284,7 +283,7 @@ export function CustomSheet(props: { node?: CustomNode; start?: 'search'; from?:
     url: server.preview?.url ?? '',
     langcode: server.langcode,
     taken: list.map((item) => item['@id']).filter((id): id is string => typeof id === 'string'),
-    moduleIds: Object.keys(server.module_ids ?? {}),
+    moduleIds,
   });
   const tidy = (current: string) => clean(current, cleanContext()).text;
   // The other hand-added texts of the scope, minified: they share 32 KB with
@@ -538,29 +537,28 @@ export function CustomSheet(props: { node?: CustomNode; start?: 'search'; from?:
   };
   const words = (verdict: Verdict) => shapeNeed(verdict, rules) ?? verdictText(server, verdict);
   const forItem = template && previewing ? `For ${previewing}: ` : '';
-  /** A name in a value, as this page or the previewed item fills it. */
-  const fill = (value: string) =>
-    value.replace(/\{(field\.[\w.]+|media\.[\w-]+|\w+)\}/g, (_, name: string) => {
-      if (name.startsWith('field.')) return linking?.fields.find((row) => row.name === linkedField(name))?.value ?? '';
-      if (name === 'sep') return ` ${server.separator} `;
-      return (server.facts as Record<string, { value?: string } | undefined>)[name]?.value ?? '';
-    });
 
   // JSON: a value the page gives instead, marked on its line.
-  const clashMarks = useMemo((): Problem[] => {
+  const clashes = useMemo(() => {
     if (!props.node || !ok || !isObject(data)) return [];
     const from = (at: string) => {
       const prop = server.registry[server.resolved?.schema.type ?? 'WebPage']?.props?.find((one) => one.key === at.replace(/\./g, '_'));
       return prop ? `the ${prop.label} field` : site ? 'the site settings' : 'the page';
     };
-    return mergeWords(nodeData, data, from).clashes.map((clash) => {
-      const at = clash.path.split('.');
-      const offset = offsetOf(text, at);
-      const line = text.slice(0, offset).split('\n').length;
-      const words = `comes from ${clash.from}, so it isn't changed here.${clash.leaf ? '' : ' Its other details are added.'}`;
-      return { tone: 'amber', line, offset, path: at, message: `Line ${line} · ${at.join(' › ')}: ${words}`, words };
-    });
+    return mergeWords(nodeData, data, from).clashes;
   }, [text, ok, nodeData]); // eslint-disable-line react-hooks/exhaustive-deps
+  const clashMarks = useMemo(
+    (): Problem[] =>
+      clashes.map((clash) => {
+        const at = clash.path.split('.');
+        const offset = offsetOf(text, at);
+        const line = text.slice(0, offset).split('\n').length;
+        const words = `comes from ${clash.from}, so it isn't changed here.${clash.leaf ? '' : ' Its other details are added.'}`;
+        return { tone: 'amber', line, offset, path: at, message: `Line ${line} · ${at.join(' › ')}: ${words}`, words };
+      }),
+    [clashes], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const advice = clashes.length ? withoutClashed(found, clashes) : found;
 
   // The verdicts of the node details are added to, as the server judged it.
   const nodeVerdicts = server.resolved?.schema.features.filter((one) => one.node?.endsWith(props.node ?? '-')) ?? [];
@@ -568,7 +566,7 @@ export function CustomSheet(props: { node?: CustomNode; start?: 'search'; from?:
   const withheld = server.resolved?.schema.nodes.some((node) => node.origin === 'main' && node.left_out === 'withheld') ? (server.extend_types?.['#primary'] ?? ['Thing']) : null;
   const targets = () => targetsOf({ modules, label: (short, node) => moduleLabel(server, short, node), withheld, list, pathOf: (index) => (props.node ? [] : itemPath(data, index)), rules });
   const hoist = (from: Path, to: Path) => {
-    const done = hoistText(textRef.current, from, to, { moduleIds: Object.keys(server.module_ids ?? {}), rules });
+    const done = hoistText(textRef.current, from, to, { moduleIds, rules });
     if (done) commit(done.text, `${done.name} is now its own item so both can use it.`);
   };
 
@@ -579,7 +577,7 @@ export function CustomSheet(props: { node?: CustomNode; start?: 'search'; from?:
     const current = textRef.current;
     const id = list[item]['@id'];
     if (typeof id === 'string') return { id, text: current, given: false };
-    const minted = mint(list[item], takenIds(list), Object.keys(server.module_ids ?? {}));
+    const minted = mint(list[item], takenIds(list), moduleIds);
     const next = set(current, [...itemPath(data, item), '@id'], minted);
     return savable(problemsFor(next)) ? { id: minted, text: next, given: true } : null;
   };
@@ -619,7 +617,7 @@ export function CustomSheet(props: { node?: CustomNode; start?: 'search'; from?:
     go(rest.length > 1 ? { kind: 'list' } : rest.length ? { kind: 'item', item: 0 } : { kind: 'search' }, rest.length > 1 ? `row:${Math.min(item, rest.length - 1)}` : rest.length ? 'level' : 'search');
   };
   const addType = (type: string) => {
-    const item = { '@type': type, '@id': mint({ '@type': type, name: typeLabel(type, rules) }, takenIds(list), Object.keys(server.module_ids ?? {})) };
+    const item = { '@type': type, '@id': mint({ '@type': type, name: typeLabel(type, rules) }, takenIds(list), moduleIds) };
     const next = appendItem(textRef.current, item);
     commit(next);
     // The first thing to fill takes focus.
@@ -672,7 +670,7 @@ export function CustomSheet(props: { node?: CustomNode; start?: 'search'; from?:
     let index = list.length;
     // A Q&A page is about one question: it opens as the main thing.
     if (type === 'QAPage') {
-      const question = { '@type': 'Question', '@id': mint({ '@type': 'Question', name: 'question' }, takenIds(list), Object.keys(server.module_ids ?? {})) };
+      const question = { '@type': 'Question', '@id': mint({ '@type': 'Question', name: 'question' }, takenIds(list), moduleIds) };
       const next = appendItem(textRef.current, question);
       schema.custom = next;
       schema.main = question['@id'];
@@ -716,7 +714,7 @@ export function CustomSheet(props: { node?: CustomNode; start?: 'search'; from?:
   const verdictLines = (item: Item) => verdictsOf(item).slice(0, 2);
   // The site's own items read by their names: "Humanify Studio as an employer".
   const findItem = (id: string) => list.find((one) => one['@id'] === id) ?? (id.includes('#') ? modules.get(`#${id.split('#').pop()}`) : undefined);
-  const say = (item: Item) => sentence(item, rules, findItem, fill);
+  const say = (item: Item) => sentence(item, rules, findItem, (value) => wholeName(value, linking?.fields));
   const limit = list.length >= 10;
   const limitWords = limitLine(list.length, size, CUSTOM_MAX);
   const unsavedAt = (index: number) => {
@@ -799,22 +797,32 @@ export function CustomSheet(props: { node?: CustomNode; start?: 'search'; from?:
           return one.path.length === 0 || JSON.stringify(one.path.slice(0, at.length)) === JSON.stringify(at);
         })
       : level.kind === 'list' || props.node
-        ? found
+        ? advice
         : [];
   /** A fix in Form: the changed row keeps focus. */
   const fixInForm = (problem: Problem) => {
     focusTo.current = problem.path.length ? `row-path:${problem.path.join('/')}` : 'level';
     commit(problem.fix!.apply(textRef.current));
   };
-  // The rows Form shows, read after each render: a problem without one is listed above the form.
+  // The rows Form shows: a problem without one is listed above the form.
+  // Read after each render, and whenever rows mount later: the tab's panel
+  // draws its rows after this sheet's own render.
   const [rowPaths, setRowPaths] = useState('');
-  useLayoutEffect(() => {
+  const readRows = () => {
     const panel = anchor.current?.closest('.seo-sheet')?.querySelector('.seo-cpanel[data-state="active"]');
-    const next = panel ? [...panel.querySelectorAll<HTMLElement>('.seo-crow[data-row]')].map((one) => one.dataset.row).join('\n') : '';
-    if (next !== rowPaths) setRowPaths(next);
-  });
+    setRowPaths(panel ? [...panel.querySelectorAll<HTMLElement>('.seo-crow[data-row]')].map((one) => one.dataset.row).join('\n') : '');
+  };
+  useLayoutEffect(readRows);
+  useEffect(() => {
+    const sheet = anchor.current?.closest('.seo-sheet');
+    if (!sheet) return;
+    const observer = new MutationObserver(readRows);
+    observer.observe(sheet, { childList: true, subtree: true, attributeFilter: ['data-state', 'data-row'] });
+    return () => observer.disconnect();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const rows = new Set(rowPaths.split('\n'));
   const unplaced = shownProblems.filter((one) => !one.path.length || !rows.has(one.path.join('/')));
+  const named = level.kind === 'list' ? namedProblems(unplaced, data) : unplaced;
 
   // The body of each level, in Form.
   let form: ReactNode;
@@ -847,6 +855,7 @@ export function CustomSheet(props: { node?: CustomNode; start?: 'search'; from?:
       <PasteReview
         review={level.review}
         rules={rules}
+        ids={moduleIds}
         onCancel={() => up()}
         onAdd={(chosen, report) => {
           const base = level.before.trim() === '' ? [] : itemsOf(parse(level.before)).filter(isObject);
@@ -1276,7 +1285,7 @@ export function CustomSheet(props: { node?: CustomNode; start?: 'search'; from?:
         >
           {tab === 'form' && unplaced.length > 0 && readable(text) && level.kind !== 'review' && (
             <ProblemList
-              problems={unplaced}
+              problems={named}
               text={text}
               readonly={readonly}
               form
@@ -1299,7 +1308,7 @@ export function CustomSheet(props: { node?: CustomNode; start?: 'search'; from?:
                 text={text}
                 data={data}
                 count={lastCount.current}
-                problems={clashMarks.length ? [...found, ...clashMarks].sort((a, b) => (a.tone === b.tone ? a.line - b.line : a.tone === 'red' ? -1 : 1)) : found}
+                problems={clashMarks.length ? [...advice, ...clashMarks].sort((a, b) => (a.tone === b.tone ? a.line - b.line : a.tone === 'red' ? -1 : 1)) : found}
                 rules={rules}
                 size={size}
                 readonly={readonly}

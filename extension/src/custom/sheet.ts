@@ -1,17 +1,18 @@
 /**
  * The sheet's decisions that need no screen: where Back goes, what added
- * details do, where a value can point, moving a described item to its own,
+ * details do and which advice they make moot, how a problem above the list
+ * names its item, where a value can point, moving a described item to its own,
  * the words of a shape and the fix that gives an item for a name.
  *
  * Pure, so that custom-sheet.test.ts, ref-menu.test.ts and item-list.test.ts
  * pin them.
  */
-import { kinds } from '../features';
-import type { ExpectsSpec, SearchFeatures, Verdict } from '../types';
+import { itemTypes } from '../features';
+import type { ExpectsSpec, SearchFeatures, Verdict, Vocabulary } from '../types';
 import { mint } from './clean';
-import { append, items as itemsOf, pretty, rawItems, set, swap, value as parse, type Path } from './doc';
-import { aType, detailLabel, sentence, typeLabel, typesOf, type Item } from './project';
-import { detailsOf, type Vocabulary } from './vocab';
+import { append, items as itemsOf, pretty, rawItems, set, swap, value as parse, type Path, type Problem } from './doc';
+import { aType, sentence, typeLabel, typesOf, type Item } from './project';
+import { detailsOf } from './vocab';
 
 export const isObject = (value: unknown): value is Item => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -78,22 +79,32 @@ export function mergeWords(node: Item | undefined, added: unknown, labelOf: (pat
   return { adds, clashes, unmatched };
 }
 
-/** The item types a shape names. */
-const itemTypes = (spec: ExpectsSpec | ''): string[] =>
-  spec === '' ? [] : kinds(typeof spec === 'string' ? spec : spec.is).filter(([kind]) => kind === 'item').flatMap(([, names]) => names);
-
-/** "an organization", "a person or organization". */
-export function describeShape(spec: ExpectsSpec): string {
-  const words = (itemTypes(spec).length ? itemTypes(spec) : ['item']).map((name) => name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase());
-  return `${/^[aeiou]/.test(words[0]) ? 'an' : 'a'} ${words.length > 1 ? `${words.slice(0, -1).join(', ')} or ${words[words.length - 1]}` : words[0]}`;
+/**
+ * Advice on a value the page gives instead changes nothing: its note
+ * (a `mergeWords()` clash) is enough. A clash on a value covers the entries
+ * of its list too; a clash on an object covers only its own place, since its
+ * other details are added. Red is kept: the server refuses it.
+ */
+export function withoutClashed(found: Problem[], clashes: { path: string; leaf: boolean }[]): Problem[] {
+  const covered = (one: Problem) => {
+    const at = one.path.join('.');
+    return clashes.some((clash) => at === clash.path || (clash.leaf && at.startsWith(`${clash.path}.`)));
+  };
+  return found.filter((one) => one.tone === 'red' || !covered(one));
 }
 
-/** A need of another shape, in words: "Needs item reviewed as an organization". */
-export function shapeNeed(verdict: Verdict, rules: SearchFeatures): string | null {
-  const first = verdict.missing?.[0];
-  if (verdict.verdict !== 'needs' || !first?.expects) return null;
-  const label = rules.facts[first.path]?.label ?? detailLabel(first.path.split('.').pop()!, rules);
-  return `Needs ${label.toLowerCase()} as ${describeShape(first.expects)}`;
+/**
+ * Above a list of several items, a problem inside an item names it: by its
+ * `@id`, as its row shows it, or "Item ‹n›" when it has none.
+ */
+export function namedProblems(found: Problem[], data: unknown): Problem[] {
+  if (!Array.isArray(data)) return found;
+  return found.map((one) => {
+    const at = one.path[0];
+    if (typeof at !== 'number' || !isObject(data[at])) return one;
+    const id = data[at]['@id'];
+    return { ...one, words: `${typeof id === 'string' ? id : `Item ${at + 1}`} · ${one.message.replace(/^Line \d+(?: · |: )/, '')}` };
+  });
 }
 
 /** The first item type a shape names: what "Describe it here" makes. */
@@ -235,38 +246,6 @@ export const appendItem = (text: string, item: Item): string => append(text, [pr
  */
 export const commitOf = (next: string, found: { tone: 'red' | 'amber' }[], stored: string): 'draft' | 'same' | 'store' =>
   found.some((one) => one.tone === 'red') ? 'draft' : next === stored ? 'same' : 'store';
-
-/** The field a link names: "field.field_score.value" is "field_score". */
-export const linkedField = (name: string): string => name.replace(/^field\./, '').split('.')[0];
-
-/**
- * A hand-added value its link left empty for the item checked: "No Score
- * for this book review, so its rating is left out." `field` names a field
- * by its machine name; `node` a node of the module's by its short id ("the
- * product"), for a reference to one that is not output.
- */
-export function emptyWords(entry: { path: string; name: string; status: string }, ctx: { field(name: string): string; thing: string; rules: SearchFeatures; node?(short: string): string }): string {
-  const parts = entry.path.split('.').filter((part) => !/^\d+$/.test(part));
-  // What goes: the object the value was in ("its rating"), else the value
-  // itself ("its item reviewed").
-  const what = parts.length > 1 ? detailLabel(parts[parts.length - 2], ctx.rules).toLowerCase().split(' ').pop()! : detailLabel(parts[0] ?? 'value', ctx.rules).toLowerCase();
-  if (entry.status === 'absent') {
-    const short = `#${entry.name.split('#').pop()}`;
-    const named = ctx.node?.(short) ?? 'The item it points to';
-    return `${named.charAt(0).toUpperCase()}${named.slice(1)} isn't output here, so its ${what} is left out.`;
-  }
-  const field = /^media\./.test(entry.name) ? 'The image' : ctx.field(linkedField(entry.name));
-  switch (entry.status) {
-    case 'hidden':
-      return `${field} is hidden for this ${ctx.thing}, so its ${what} is left out.`;
-    case 'gone':
-      return `${field} is gone, so its ${what} is left out.`;
-    case 'broken':
-      return `${field} can't be read for this ${ctx.thing}, so its ${what} is left out.`;
-    default:
-      return `No ${field} for this ${ctx.thing}, so its ${what} is left out.`;
-  }
-}
 
 /**
  * The details of an item its type doesn't expect: none of its own or its

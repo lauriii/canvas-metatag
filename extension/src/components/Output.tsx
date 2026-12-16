@@ -6,8 +6,7 @@ import { useApp } from '../App';
 import { retiredText } from '../checks';
 import { andList, catchingUp, unsent } from '../model';
 import { keyLabel } from '../tags';
-import type { GraphNode, Head, StatePayload } from '../types';
-import type { CustomNode } from '../custom/CustomSheet';
+import type { CustomNode, GraphNode, Head, StatePayload } from '../types';
 import { Btn, reveal } from './ui';
 
 /** The structured data test: it reads a published address, or pasted code. */

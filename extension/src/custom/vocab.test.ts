@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ancestors, detailsOf, loadVocabulary, score, typeWith, type Vocabulary } from './vocab';
+import type { Vocabulary } from '../types';
+import { ancestors, detailsOf, loadVocabulary, score, typeWith } from './vocab';
 
 const VOCAB = {
   release: '30.1',

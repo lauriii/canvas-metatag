@@ -2,6 +2,7 @@ import { InfoCircledIcon } from '@radix-ui/react-icons';
 import { useEffect, useRef, useState } from 'react';
 
 import { useApp } from '../App';
+import { countIssues } from '../checks';
 import { AI_SENDS, typeOf } from '../model';
 import type { Issue, Jump } from '../types';
 import { applySiteFix, fixedText } from './Field';
@@ -237,7 +238,6 @@ export function ChecksSheet() {
     );
   };
 
-  const counted = issues.filter((issue) => issue.severity !== 'info');
   const info = issues.filter((issue) => issue.severity === 'info');
   return (
     <>
@@ -253,7 +253,7 @@ export function ChecksSheet() {
           Checked against <em dir="auto">{server.preview?.label ?? ''}</em>
         </p>
       )}
-      {counted.length === 0 && info.length === 0 && (
+      {countIssues(issues) === 0 && info.length === 0 && (
         <p className="seo-sheet-intro">
           Everything this dialog can check looks right.
         </p>

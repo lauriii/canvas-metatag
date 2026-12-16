@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { MODULE_IDS } from '../data.test-helper';
 import { clean, mint } from './clean';
 
-const CTX = { home: 'https://www.example.com/', url: 'https://www.example.com/jobs', langcode: 'en' };
+const CTX = { home: 'https://www.example.com/', url: 'https://www.example.com/jobs', langcode: 'en', moduleIds: MODULE_IDS };
 
 describe('a paste, cleaned', () => {
   it('takes a script tag with @graph and @context apart, in one line', () => {
@@ -52,9 +53,9 @@ describe('a paste, cleaned', () => {
 
   it('gives items an id, never a module id or one already taken', () => {
     const taken = new Set(['#acme-logistics']);
-    expect(mint({ '@type': 'Organization', name: 'Acme Logistics' }, taken)).toBe('#acme-logistics-2');
-    expect(mint({ '@type': 'WebPage' }, new Set())).toBe('#web-page');
-    expect(mint({ '@type': 'Thing', name: 'Webpage' }, new Set())).toBe('#webpage-2');
+    expect(mint({ '@type': 'Organization', name: 'Acme Logistics' }, taken, MODULE_IDS)).toBe('#acme-logistics-2');
+    expect(mint({ '@type': 'WebPage' }, new Set(), MODULE_IDS)).toBe('#web-page');
+    expect(mint({ '@type': 'Thing', name: 'Webpage' }, new Set(), MODULE_IDS)).toBe('#webpage-2');
     const done = clean('{"@type": "Organization", "name": "Ålesund Café"}', CTX);
     expect(done.items[0]['@id']).toBe('#alesund-cafe');
     expect(done.report).toContain('gave 1 item a name so it can be linked');
@@ -86,9 +87,9 @@ describe('a paste, cleaned', () => {
 
 describe('an id from a name with the components\' prefix', () => {
   it('mints one that is not reserved, and ends', () => {
-    expect(mint({ '@type': 'Person', name: 'C. S. Lewis' }, new Set())).toBe('#item-c-s-lewis');
-    expect(mint({ '@type': 'Person', name: 'C. S. Lewis' }, new Set(['#item-c-s-lewis']))).toBe('#item-c-s-lewis-2');
-    expect(mint({ '@type': 'Thing', name: 'C-Level Executives' }, new Set())).toBe('#item-c-level-executives');
+    expect(mint({ '@type': 'Person', name: 'C. S. Lewis' }, new Set(), MODULE_IDS)).toBe('#item-c-s-lewis');
+    expect(mint({ '@type': 'Person', name: 'C. S. Lewis' }, new Set(['#item-c-s-lewis']), MODULE_IDS)).toBe('#item-c-s-lewis-2');
+    expect(mint({ '@type': 'Thing', name: 'C-Level Executives' }, new Set(), MODULE_IDS)).toBe('#item-c-level-executives');
   });
 
   it('cleans a paste of such an item without an @id', () => {

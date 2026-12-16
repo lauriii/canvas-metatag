@@ -230,6 +230,7 @@ is filled from the item's field, and `"{media.‹uuid›}"` from a media item; a
 value whose link gives nothing, or text that could not be typed there (such as
 an address starting with `javascript:`), is left out. Inside other text these names stay
 as written.
+Other brace text, such as `{title}`, is output as written.
 
 **Breadcrumbs.** Every page's structured data carries its place in the site
 as a `BreadcrumbList` (`#breadcrumb` on the page's address), built by

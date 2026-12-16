@@ -6,30 +6,7 @@
  * documents are offered, and every other type is edited by the shape of its
  * values.
  */
-
-export interface VocabType {
-  parents: string[];
-  about?: string;
-  pending?: true;
-  superseded?: string;
-}
-
-export interface VocabProperty {
-  domains: string[];
-  ranges: string[];
-  about?: string;
-  pending?: true;
-  superseded?: string;
-}
-
-export interface Vocabulary {
-  release: string;
-  licence: string;
-  attribution: string;
-  types: Record<string, VocabType>;
-  properties: Record<string, VocabProperty>;
-  members: Record<string, string[]>;
-}
+import type { Vocabulary } from '../types';
 
 /** Loading, loaded, absent from the site, or failed. */
 export type VocabState = { status: 'loading' } | { status: 'ready'; vocabulary: Vocabulary } | { status: 'none' } | { status: 'failed' };

@@ -718,7 +718,6 @@ final class SchemaGraph {
    *   breadcrumb? (the page's place in the site, Drupal's breadcrumb trail:
    *   {name, url}, the last one's url possibly ''; none on the front page
    *   and for fewer than two crumbs),
-   *   facts (name => text, the fixed names custom JSON-LD strings may use),
    *   scope ('page', the default, or 'template'), today (Y-m-d, for the
    *   dates of opening hours that have passed; '' keeps them) and address
    *   (on a template, what an address nobody set follows: types()).
@@ -1863,7 +1862,9 @@ final class SchemaGraph {
         if ($bare && str_starts_with($value, $ctx['home']) && !isset($index[$value])) {
           $found[] = $hit('dangling', $value);
         }
-        elseif (in_array($key, ['url', 'image', 'sameAs'], TRUE) && !Values::isHttpUrl($value)) {
+        // A field or media name left inside other text has its own advice
+        // (hand-inside in Checks): one cause, one problem.
+        elseif (in_array($key, ['url', 'image', 'sameAs'], TRUE) && !Values::isHttpUrl($value) && !preg_match('/\{(field|media)\.[^}]+\}/', $value)) {
           $found[] = $hit('relative', $value);
         }
       }
@@ -1981,18 +1982,18 @@ final class SchemaGraph {
   /**
    * Prepares hand-added JSON-LD, or added details, for one page.
    *
-   * Strings are filled: the fixed names anywhere in a text; a whole-value
-   * field link ("{field.field_score}") or media item ("{media.‹uuid›}") as
-   * the whole value, else kept as written. A short id of the site's own
-   * items ("#identity") points at it from any page; another "#name" is on
-   * the page's address. A nested object with one of the module's ids is a
-   * bare reference, or left out when that node is not in the graph. A value
-   * a fill empties is left out, and so is an object it leaves with nothing
-   * but its type, id and rating bounds, and an emptied list; each is
-   * reported (`empty`: {item|extend, path, name, status}).
+   * Strings are kept as written, except a whole-value field link
+   * ("{field.field_score}") or media item ("{media.‹uuid›}"), which is
+   * filled. A short id of the site's own items ("#identity") points at it
+   * from any page; another "#name" is on the page's address. A nested object
+   * with one of the module's ids is a bare reference, or left out when that
+   * node is not in the graph. A value a fill empties is left out, and so is
+   * an object it leaves with nothing but its type, id and rating bounds, and
+   * an emptied list; each is reported (`empty`: {item|extend, path, name,
+   * status}).
    *
    * @param array $ctx
-   *   See build(): home, url, facts and `fill`, callable(string $name,
+   *   See build(): home, url and `fill`, callable(string $name,
    *   string $expects): array{0: string, 1: mixed}, which reads a field link
    *   of the item being output as the shape the name expects (status ok,
    *   empty, hidden or broken). Text that starts with a refused scheme is
@@ -2011,10 +2012,9 @@ final class SchemaGraph {
    *   {extend} and `path`) and its key; gives the value to emit, or NULL.
    */
   private static function preparer(array $ctx, array $ours, array $present, callable $value, array &$report): \Closure {
-    $facts = $ctx['facts'] ?? [];
     $fill = $ctx['fill'] ?? NULL;
     $bounds = ['@type' => TRUE, '@id' => TRUE, 'bestRating' => TRUE, 'worstRating' => TRUE];
-    $prepare = static function (mixed $v, bool $top, array $where, ?string $key = NULL) use (&$prepare, &$report, $ctx, $ours, $present, $value, $facts, $fill, $bounds): mixed {
+    $prepare = static function (mixed $v, bool $top, array $where, ?string $key = NULL) use (&$prepare, &$report, $ctx, $ours, $present, $value, $fill, $bounds): mixed {
       if (is_string($v)) {
         if (preg_match('/^\{media\.([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\}$/D', $v, $m)) {
           $image = $value(['media' => $m[1]], 'image');
@@ -2040,7 +2040,7 @@ final class SchemaGraph {
           $report['empty'][] = $where + ['name' => "field.$m[1]", 'status' => $status === 'ok' ? 'empty' : $status];
           return NULL;
         }
-        return Values::fillFacts($v, $facts);
+        return $v;
       }
       if (!is_array($v)) {
         return $v;

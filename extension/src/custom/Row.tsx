@@ -109,6 +109,21 @@ export function enumLabel(value: string, all: string[]): string {
 /** A whole-value field link: "{field.field_score}" names "field_score". */
 export const linkOf = (value: unknown): string | null => (typeof value === 'string' ? (/^\{field\.([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)?)\}$/.exec(value)?.[1] ?? null) : null);
 
+/** A whole-value media item: "{media.‹uuid›}" names the UUID. */
+export const mediaOf = (value: unknown): string | null => (typeof value === 'string' ? (/^\{media\.([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\}$/.exec(value)?.[1] ?? null) : null);
+
+/**
+ * A value as the item list reads it: a whole field link as the previewed
+ * item's value of its field, a whole media item as nothing, so a sentence
+ * skips it, and any other text, braces included, as written, as the page
+ * outputs it.
+ */
+export function wholeName(value: string, fields: LinkField[] = []): string {
+  const link = linkOf(value);
+  if (link !== null) return fields.find((field) => field.name === link.split('.')[0])?.value ?? '';
+  return mediaOf(value) === null ? value : '';
+}
+
 /** The fields a template value can be linked to, with the previewed item's value. */
 export interface LinkField {
   name: string;
@@ -248,7 +263,8 @@ export function Row(props: RowProps) {
   const wrong = value !== undefined && value !== '' && !field && expects !== '' && !(typeof value === 'string' && itemOnly(expects)) && !Array.isArray(value) && !fits(value, expects, props.rules) && typeof value !== 'object' && !(typeof value === 'string' && /url/.test(typeof expects === 'string' ? expects : expects.is));
   const key = String(props.path[props.path.length - 1]);
   // Only a value typed into this text: never one the page gives, or a link.
-  const typedOnce = !!props.linking && fittingFields(props.linking.fields, expects, key).fit.length > 0 && !props.from && !props.readonly && !field && ((typeof value === 'string' && value.trim() !== '') || typeof value === 'number') && TYPED_ONCE.includes(key);
+  // A field name inside text has its own advice (problems.ts): one cause, one problem.
+  const typedOnce = !!props.linking && fittingFields(props.linking.fields, expects, key).fit.length > 0 && !props.from && !props.readonly && !field && ((typeof value === 'string' && value.trim() !== '' && !/\{(field|media)\.[^}]+\}/.test(value)) || typeof value === 'number') && TYPED_ONCE.includes(key);
   const mine = problemsAt(props.problems, props.path);
   const tone = mine.some((one) => one.tone === 'red') ? 'red' : mine.length ? 'amber' : undefined;
   const describedBy = [wrong && `${id}-wrong`, typedOnce && `${id}-once`, ...mine.map((_, index) => `${id}-p${index}`)].filter(Boolean).join(' ') || undefined;

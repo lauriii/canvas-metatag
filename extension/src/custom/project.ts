@@ -7,11 +7,11 @@
  * the downloaded vocabulary), then what also helps. Maps are built without a
  * prototype, so a "__proto__" key stays a row.
  */
-import { specOf } from '../features';
+import { detailLabel, specOf, words } from '../features';
 import { article } from '../model';
 import { dateWords, trailName } from '../readback';
-import type { ExpectsSpec, SearchFeatures } from '../types';
-import { ancestors, detailsOf, typeWith, type Vocabulary } from './vocab';
+import type { ExpectsSpec, SearchFeatures, Vocabulary } from '../types';
+import { ancestors, detailsOf, typeWith } from './vocab';
 
 export type Item = Record<string, unknown>;
 
@@ -60,23 +60,8 @@ export const typesOf = (item: unknown): string[] => {
   return (Array.isArray(type) ? type : [type]).filter((one): one is string => typeof one === 'string' && one !== '');
 };
 
-/** "ratingValue" as "Rating value". */
-export const words = (name: string): string => {
-  const spaced = name
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
-    .toLowerCase();
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
-};
-
 /** A type in plain words: "Employer rating", "Local business". */
 export const typeLabel = (type: string, rules: SearchFeatures): string => rules.labels?.[type] ?? words(type);
-
-/** Names every item has, said the same way on any item. */
-const GENERIC: Record<string, string> = { name: 'Name', description: 'Description', url: 'URL', image: 'Image', sameAs: 'Same as' };
-
-/** A detail in plain words: the rules file's label, else its name in words. */
-export const detailLabel = (name: string, rules: SearchFeatures): string => GENERIC[name] ?? rules.facts[name]?.label ?? words(name);
 
 /** One line about a type: the module's own, else schema.org's definition. */
 export const aboutOf = (type: string, rules: SearchFeatures, vocabulary: Vocabulary | null): string =>
@@ -270,8 +255,8 @@ export function sentence(item: Item, rules: SearchFeatures, find: (id: string) =
       // A link to another item reads as that item.
       if (isObject(at) && Object.keys(at).length === 1 && typeof at['@id'] === 'string') at = find(at['@id']) ?? at;
     }
-    // Names of fields and facts read as what they are filled with here;
-    // direction controls never turn the sentence around them.
+    // A whole field or media name reads as what fills it, other brace text
+    // as written; direction controls never turn the sentence around it.
     const text = typeof at === 'string' ? fill(at).replace(/[\u202A-\u202E\u2066-\u2069]/g, '').trim() : '';
     // A date reads as one: "4 December 2026, 10:00".
     return text !== '' ? (dateWords(text, 'en') ?? text) : typeof at === 'number' ? String(at) : null;

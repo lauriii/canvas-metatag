@@ -1099,8 +1099,6 @@ final class Resolver {
       'logo' => $this->logo($identity, $cacheability),
       'image' => $first ?? $image,
       'breadcrumb' => $trail,
-      'facts' => ['sep' => $identity['separator'], 'image' => $facts['image']['image']['url'] ?? '']
-      + array_map(static fn (array $fact): string => $fact['value'], array_diff_key($facts, ['image' => TRUE])),
       'fill' => $entity->getEntityTypeId() === 'node' ? fn (string $name, string $expects): array => $this->fill($name, $expects, $entity, $cacheability) : NULL,
       // An address nobody set follows the type's one Address field.
       'address' => $this->addressDefault($entity, (string) ($effective['schema']['type'] ?? 'WebPage'), $effective['schema']['props'] ?? [], $cacheability),

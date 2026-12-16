@@ -9,7 +9,7 @@ import { List, NavRow } from './SettingsList';
 import { Btn } from './ui';
 import { identityGaps } from '../checks';
 import { aiOffText, andList, currencyChoices, originNote, ownEndingNote, placesText, siteTexts, writtenRows } from '../model';
-import { detailLabel } from '../custom/project';
+import { detailLabel } from '../features';
 import type { SearchFeatures } from '../types';
 import { Field, useHeld } from './Field';
 import { Thumb } from './MediaPicker';

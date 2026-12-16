@@ -196,23 +196,6 @@ export const SparkleIcon = (props: SVGProps<SVGSVGElement>) => (
   </svg>
 );
 
-export const BracesIcon = (props: SVGProps<SVGSVGElement>) => (
-  <svg
-    width="15"
-    height="15"
-    viewBox="0 0 15 15"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden
-    {...props}
-  >
-    <path d="M5 2.5c-1.1 0-1.6.5-1.6 1.6v1.5c0 .8-.4 1.3-1.2 1.6.8.3 1.2.8 1.2 1.6v1.5c0 1.1.5 1.6 1.6 1.6M10 2.5c1.1 0 1.6.5 1.6 1.6v1.5c0 .8.4 1.3 1.2 1.6-.8.3-1.2.8-1.2 1.6v1.5c0 1.1-.5 1.6-1.6 1.6" />
-  </svg>
-);
-
 /** One sentence in a tinted box, with at most two buttons under it. */
 export function Notice(props: {
   tone?: 'amber' | 'neutral';
@@ -300,57 +283,6 @@ export function revealSpan(
   const start = first.getBoundingClientRect().top;
   scroller.scrollTop += block === 'start' ? start - top : start < top ? start - top : end > bottom ? end - bottom : 0;
   return true;
-}
-
-/**
- * A select's list that opens scrolled to its checked item starts on a whole
- * row: the nearest group heading below the cut, else the nearest option.
- * For a `Select.Content` ref; Radix scrolls the item in after positioning.
- */
-export function settleList(content: HTMLElement | null) {
-  if (!content) {
-    return;
-  }
-  requestAnimationFrame(() =>
-    requestAnimationFrame(() => {
-      const list = content.querySelector<HTMLElement>('.rt-SelectViewport');
-      const checked = list?.querySelector<HTMLElement>(
-        '[role="option"][data-state="checked"]',
-      );
-      if (!list || !checked || list.scrollTop === 0) {
-        return;
-      }
-      const rows = [
-        ...list.querySelectorAll('[role="option"], .rt-SelectLabel'),
-      ];
-      // The strip above the row shows the row before it: only as much as
-      // is padding, never the foot of its text.
-      const inset = Math.min(
-        parseFloat(getComputedStyle(list).paddingTop) || 0,
-        ...rows.map(
-          (row) => parseFloat(getComputedStyle(row).paddingBottom) || 0,
-        ),
-      );
-      const at = (element: Element) =>
-        element.getBoundingClientRect().top -
-        list.getBoundingClientRect().top +
-        list.scrollTop -
-        inset;
-      const fits = (y: number) =>
-        y >= list.scrollTop &&
-        y <= at(checked) &&
-        y <= list.scrollHeight - list.clientHeight;
-      const starts = (only?: string) =>
-        rows
-          .filter((row) => !only || row.matches(only))
-          .map(at)
-          .find(fits);
-      const y = starts('.rt-SelectLabel') ?? starts();
-      if (y !== undefined) {
-        list.scrollTop = y;
-      }
-    }),
-  );
 }
 
 /** A gray bar where text will be. */
