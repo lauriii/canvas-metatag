@@ -100,15 +100,17 @@ final class HeadlessContentController {
       if (!$draft) {
         $this->noteHost($request);
       }
-      // Owned: replaced wholesale, and followed by the page's breadcrumb
-      // trail for the frontend to draw. Canvas answers no member of that
-      // name (ARCHITECTURE §11). Nothing above this line changes the body.
+      // Owned: replaced wholesale, and followed by the module's
+      // `canvasMetatag` member, which carries the page's breadcrumb trail for
+      // the frontend to draw. Its presence says the head is the module's
+      // (docs/headless.schema.json). Canvas answers no member of that name
+      // (ARCHITECTURE §11). Nothing above this line changes the body.
       $data->head = $resolved['head'];
       $body = new \stdClass();
       foreach ($data as $key => $member) {
         $body->{$key} = $member;
         if ($key === 'head') {
-          $body->breadcrumb = $resolved['breadcrumb'];
+          $body->canvasMetatag = (object) ['contract' => 1, 'breadcrumb' => $resolved['breadcrumb']];
         }
       }
       $response->setData($body);

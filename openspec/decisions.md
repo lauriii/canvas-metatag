@@ -241,3 +241,9 @@ The SEO dialog's visual rules (tokens, components, review checklist) are in
     Drupal's breadcrumb builder, whatever renders on it, and the headless
     content API carries the same crumbs as `breadcrumb`. No detection and no
     setting. Supersedes item 3's "only where a breadcrumb block shows".
+    Its member name is superseded by item 23.
+23. mark-the-headless-contract (owner decision 12, 2026-12-13): the module's
+    member in the headless content API is
+    `canvasMetatag: {contract: 1, breadcrumb}`, right after `head`; its
+    presence means the module gave the head; no response header; no
+    transition for the bare member. Supersedes item 18's member name.

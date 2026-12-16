@@ -46,6 +46,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\user\UserInterface;
 use Drupal\views\Entity\View;
 use Drupal\Tests\canvas_metatag\Traits\PolicyNamesTrait;
+use Drupal\Tests\canvas_metatag\Unit\HeadlessSchemaTest;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -391,11 +392,11 @@ final class HeadlessHeadTest extends CanvasKernelTestBase {
     // A page under another: no crumbs without an address, the frontend's
     // where it has one.
     $this->createPage(['title' => 'Plans', 'path' => ['alias' => '/pricing/plans']]);
-    self::assertSame([], self::decodeResponse($this->content('/pricing/plans', drupal: 'https://cms.example.com'))['breadcrumb']);
+    self::assertSame([], self::decodeResponse($this->content('/pricing/plans', drupal: 'https://cms.example.com'))['canvasMetatag']['breadcrumb']);
     self::assertSame([
       ['name' => 'Home', 'url' => 'http://0177.0.0.1:3000/'],
       ['name' => 'Pricing', 'url' => 'http://0177.0.0.1:3000/pricing'],
-    ], self::decodeResponse($this->content('/pricing/plans', drupal: 'https://cms.example.test'))['breadcrumb']);
+    ], self::decodeResponse($this->content('/pricing/plans', drupal: 'https://cms.example.test'))['canvasMetatag']['breadcrumb']);
   }
 
   /**
@@ -488,11 +489,12 @@ final class HeadlessHeadTest extends CanvasKernelTestBase {
 
     $response = $this->content('/pricing');
     self::assertSame('MISS', $response->headers->get('X-Drupal-Dynamic-Cache'));
+    self::assertContract($response);
     $data = self::decodeResponse($response);
-    // The page's breadcrumb trail follows the head: none for a top-level
-    // page.
-    self::assertSame(['content', 'head', 'breadcrumb', 'route', 'context'], array_keys($data));
-    self::assertSame([], $data['breadcrumb']);
+    // The module's member follows the head, with the page's breadcrumb
+    // trail: none for a top-level page.
+    self::assertSame(['content', 'head', 'canvasMetatag', 'route', 'context'], array_keys($data));
+    self::assertSame(['contract' => 1, 'breadcrumb' => []], $data['canvasMetatag']);
     $head = $data['head'];
     // Exactly what the resolver says, and only the four keys of the API.
     $expected = $this->resolver()->resolve(Page::load($page->id()))['head'];
@@ -544,7 +546,9 @@ final class HeadlessHeadTest extends CanvasKernelTestBase {
     self::assertSame('MISS', $response->headers->get('X-Drupal-Dynamic-Cache'));
     self::assertSame('Pricing | Example Ltd', self::decodeResponse($response)['head']['title']);
     // The translation Canvas rendered.
-    $french = self::decodeResponse($this->content('/fr/tarifs'))['head'];
+    $fr = self::decodeResponse($this->content('/fr/tarifs'));
+    self::assertSame(1, $fr['canvasMetatag']['contract']);
+    $french = $fr['head'];
     self::assertSame('Tarifs | Example Ltd', $french['title']);
     self::assertSame(self::FRONTEND . '/fr/tarifs', $french['link'][0]['href']);
 
@@ -571,10 +575,10 @@ final class HeadlessHeadTest extends CanvasKernelTestBase {
     unset($GLOBALS['config']['system.date']);
     $this->container->get('config.factory')->clearStaticCache();
 
-    // Everything but `head` and the `breadcrumb` after it is byte for byte
-    // what Canvas answers without us, including the `{}` of a component
+    // Everything but `head` and the `canvasMetatag` after it is byte for
+    // byte what Canvas answers without us, including the `{}` of a component
     // without props.
-    self::assertStringNotContainsString('"breadcrumb":', $without);
+    self::assertStringNotContainsString('"canvasMetatag":', $without);
     $before = static fn (string $json): string => (string) strstr($json, ',"head":', TRUE);
     $after = static fn (string $json): string => substr($json, (int) strrpos($json, ',"route":'));
     self::assertNotSame('', $before($without));
@@ -631,7 +635,9 @@ final class HeadlessHeadTest extends CanvasKernelTestBase {
     // A preview token gets the page draft and the template draft.
     $this->setCurrentAccount($this->tokenAccount(TRUE));
     $response = $this->content('/pricing');
-    $head = self::decodeResponse($response)['head'];
+    $data = self::decodeResponse($response);
+    self::assertSame(1, $data['canvasMetatag']['contract']);
+    $head = $data['head'];
     self::assertSame('Draft words | Example', $head['title']);
     self::assertSame('noindex, max-image-preview:large', self::meta($head)['robots']);
     self::assertSame(['title', 'meta', 'link', 'script'], array_keys($head));
@@ -642,8 +648,12 @@ final class HeadlessHeadTest extends CanvasKernelTestBase {
     // The head is the full view's: a preview of another view mode keeps
     // Canvas's own.
     $view_mode = CanvasContentApiRequest::PREVIEW_VIEW_MODE_QUERY;
-    self::assertSame('Grace Hopper | Example', self::decodeResponse($this->content($node_path, [$view_mode => 'full']))['head']['title']);
-    self::assertSame(['title' => 'Hello'], self::decodeResponse($this->content($node_path, [$view_mode => 'teaser']))['head']);
+    $full = $this->content($node_path, [$view_mode => 'full']);
+    self::assertContract($full);
+    self::assertSame('Grace Hopper | Example', self::decodeResponse($full)['head']['title']);
+    $teaser = self::decodeResponse($this->content($node_path, [$view_mode => 'teaser']));
+    self::assertSame(['title' => 'Hello'], $teaser['head']);
+    self::assertArrayNotHasKey('canvasMetatag', $teaser);
     // Unless the frontend asks for the published state.
     $exclude = [CanvasContentApiRequest::EXCLUDE_AUTO_SAVE_QUERY => 'true'];
     self::assertSame('Pricing | Example', self::decodeResponse($this->content('/pricing', $exclude))['head']['title']);
@@ -814,7 +824,9 @@ final class HeadlessHeadTest extends CanvasKernelTestBase {
     // No breadcrumb placed: the frontend draws its own.
     $this->createPage(['title' => 'Shop', 'path' => ['alias' => '/shop']]);
     $page = $this->createPage(['title' => 'Lamps', 'path' => ['alias' => '/shop/lamps']]);
-    $data = self::decodeResponse($this->content('/shop/lamps'));
+    $response = $this->content('/shop/lamps');
+    self::assertContract($response);
+    $data = self::decodeResponse($response);
     $head = $data['head'];
     // The same trail as the coupled page, on the frontend.
     $expected = $this->resolver()->resolve(Page::load($page->id()))['head'];
@@ -832,12 +844,14 @@ final class HeadlessHeadTest extends CanvasKernelTestBase {
     self::assertSame([
       ['name' => 'Home', 'url' => self::FRONTEND . '/'],
       ['name' => 'Shop', 'url' => self::FRONTEND . '/shop'],
-    ], $data['breadcrumb']);
-    self::assertSame(array_map(static fn (array $item): array => ['name' => $item['name'], 'url' => $item['item']], $list['itemListElement']), $data['breadcrumb']);
+    ], $data['canvasMetatag']['breadcrumb']);
+    self::assertSame(array_map(static fn (array $item): array => ['name' => $item['name'], 'url' => $item['item']], $list['itemListElement']), $data['canvasMetatag']['breadcrumb']);
+    self::assertArrayNotHasKey('breadcrumb', $data);
     // A top-level page has none.
-    self::assertSame([], self::decodeResponse($this->content('/shop'))['breadcrumb']);
+    self::assertSame([], self::decodeResponse($this->content('/shop'))['canvasMetatag']['breadcrumb']);
     // A route that keeps Canvas's head gets no member.
-    self::assertArrayNotHasKey('breadcrumb', self::decodeResponse($this->content('/user/login')));
+    $login = self::decodeResponse($this->content('/user/login'));
+    self::assertArrayNotHasKey('canvasMetatag', $login);
   }
 
   /**
@@ -858,7 +872,7 @@ final class HeadlessHeadTest extends CanvasKernelTestBase {
     self::assertSame([
       ['name' => 'Home', 'url' => self::FRONTEND . '/'],
       ['name' => 'Oak desk lamp', 'url' => NULL],
-    ], $data['breadcrumb']);
+    ], $data['canvasMetatag']['breadcrumb']);
     self::assertSame([
       ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => self::FRONTEND . '/'],
       ['@type' => 'ListItem', 'position' => 2, 'name' => 'Oak desk lamp'],
@@ -953,6 +967,13 @@ final class HeadlessHeadTest extends CanvasKernelTestBase {
     self::assertArrayNotHasKey('canvas_metatag_headless', $requirements());
     $this->container->set(CanvasContentController::class, new \stdClass());
     self::assertSame(RequirementSeverity::Error, $requirements()['canvas_metatag_headless']['severity'] ?? NULL);
+  }
+
+  /**
+   * Asserts that a content API body keeps the headless contract.
+   */
+  private static function assertContract(Response $response): void {
+    self::assertSame([], HeadlessSchemaTest::errors(json_decode((string) $response->getContent())));
   }
 
   /**
